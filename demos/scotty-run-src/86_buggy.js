@@ -412,7 +412,9 @@ function updateBuggyBits() {
 // --- Sounds of the day, made on the spot like the rest of the game's ----------------
 function buggySound(kind, k = 1) {
   if (!audioCtx || muted) return;
-  const t = audioCtx.currentTime, out = audioCtx.createGain(); out.connect(audioCtx.destination);
+  const bus = soundOut(); if (!bus) return;
+  const t = audioCtx.currentTime, out = audioCtx.createGain(); out.connect(bus);
+  out.gain.value = { beep: 2.9, go: 2.1, shove: 2.8, bell: 5.6, cheer: 4.2, whoosh: 3.2, whistle: 3.5, shutter: 4.1 }[kind] || 1; // level with the other effects
   const tone = (type, f0, f1, at, len, vol) => { const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t + at); o.frequency.exponentialRampToValueAtTime(f1, t + at + len); g.gain.setValueAtTime(vol, t + at); g.gain.exponentialRampToValueAtTime(0.0008, t + at + len); o.connect(g); g.connect(out); o.start(t + at); o.stop(t + at + len + 0.02); };
   const hiss = (f, q, len, vol, rise = 0.01) => {
     const n = Math.floor(audioCtx.sampleRate * len), buf = audioCtx.createBuffer(1, n, audioCtx.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;

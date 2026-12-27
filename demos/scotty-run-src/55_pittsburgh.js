@@ -259,7 +259,7 @@ function pghHillside(g) { // Mount Washington, with the incline climbing it
   box(g, '#f0e0d0', sx + 40, sy - 78, 32, 78, 2); box(g, '#3d2a4e', sx + 44, sy - 74, 24, 74); glow(g, sx + 56, sy - 84, 30, '#ffe3a0', 0.7); box(g, '#f0e0d0', sx - 5, sy - 104, 122, 7, 2);
 }
 function pghSpan(ax, ay, bx, by, sag, n, fn) { const cx = (ax + bx) / 2, cy = (ay + by) / 2 + sag * 2; for (let i = 1; i < n; i++) { const t = i / n, u = 1 - t; fn(u * u * ax + 2 * u * t * cx + t * t * bx, u * u * ay + 2 * u * t * cy + t * t * by, i); } }
-const PGH_SPANS = [[1862, 640, 2112, 344, 26, 7], [2112, 344, 2816, 344, 200, 22], [2816, 344, 3560, 812, 56, 20]];
+const PGH_SPANS = [[1836, 660, 2112, 344, 26, 8], [2112, 344, 2816, 344, 200, 22], [2816, 344, 3560, 812, 56, 20]];
 function pghBridgeTowers(g) { // Scotty crosses one of the Three Sisters himself
   if (!inView(g, 1840, 1760)) return;
   for (const [ax, ay, bx, by, sag, n] of PGH_SPANS) {
@@ -364,7 +364,7 @@ function pghDigSite(g) { // some part of campus is always being built
 }
 function pghPurnell(g) { // the arts centre at the near end of the bridge
   if (!inView(g, 7590, 520)) return;
-  const x = 7690, y = 7 * T, w = 300; box(g, lin(g, x, 0, x + w, 0, ...PGH_BUFF), x, y - 218, w, 470); for (let j = 0; j < 58; j++) box(g, 'rgba(70,40,80,.09)', x, y - 214 + j * 8, w, 1.4);
+  const x = 7690, y = 5 * T, w = 300; box(g, lin(g, x, 0, x + w, 0, ...PGH_BUFF), x, y - 218, w, 598); for (let j = 0; j < 74; j++) box(g, 'rgba(70,40,80,.09)', x, y - 214 + j * 8, w, 1.4);
   box(g, '#ead6c2', x - 8, y - 226, w + 16, 11, 2); pghSnowLine(g, x - 8, x + w + 8, y - 227, 10); box(g, '#ead6c2', x, y - 126, w, 6);
   for (let i = 0; i < 3; i++) { const cx = x + 34 + i * 92; box(g, '#f0decb', cx - 4, y - 204, 56, 66, 3); box(g, lin(g, 0, y - 200, 0, y - 140, ['#ff8fa8', '#ffd98a', '#8fd0ff'][i], '#5a3b78'), cx, y - 200, 48, 58); g.fillStyle = 'rgba(40,20,60,.75)'; if (i === 0) { disc(g, 'rgba(40,20,60,.75)', cx + 24, y - 180, 6); poly(g, 'rgba(40,20,60,.75)', cx + 10, y - 142, cx + 22, y - 174, cx + 40, y - 186, cx + 30, y - 166, cx + 34, y - 142); } else if (i === 1) { disc(g, 'rgba(40,20,60,.75)', cx + 18, y - 178, 6); g.fillRect(cx + 12, y - 172, 12, 30); line(g, 'rgba(40,20,60,.75)', 3, cx + 26, y - 164, cx + 40, y - 172); disc(g, 'rgba(40,20,60,.75)', cx + 34, y - 156, 8, 11); } else { poly(g, 'rgba(40,20,60,.75)', cx + 8, y - 142, cx + 8, y - 182, cx + 22, y - 172, cx + 22, y - 182, cx + 38, y - 172, cx + 38, y - 142); } }
   for (let i = 0; i < 4; i++) { const cx = x + 22 + i * 70; glow(g, cx + 24, y - 56, 60, '#ffd27a', 0.45); box(g, lin(g, 0, y - 104, 0, y, '#fff3c4', '#ffc05c'), cx, y - 104, 50, 104, 2); for (const m of [16, 33]) box(g, '#7a5470', cx + m, y - 104, 2, 104); box(g, '#7a5470', cx, y - 70, 50, 3); }
@@ -381,8 +381,8 @@ function pghGates(g) {
   pghZinc(g, 9290, 96, 330, 490, 5); pghSnowLine(g, 9286, 9624, 96, 10); pghZinc(g, 9150, 268, 176, 320, 9); pghSnowLine(g, 9146, 9328, 268, 10);
   // glass lobby at the foot, where the bridge arrives
   glow(g, 9240, 520, 130, '#ffe0a0', 0.5); box(g, '#e9d9a8', 9166, 458, 140, 118, 3); box(g, lin(g, 0, 462, 0, 576, '#fff3c4', '#ffc766'), 9171, 463, 130, 113); for (let i = 1; i < 5; i++) box(g, '#4a4270', 9171 + i * 26, 463, 2.4, 113); box(g, '#4a4270', 9171, 512, 130, 3);
-  g.font = '21px ' + FD; g.textAlign = 'center'; g.fillStyle = '#ffe9b0'; g.fillText('GATES + HILLMAN', 9238, 448, 160); g.textAlign = 'left';
-  for (const m of [9382, 9574]) box(g, lin(g, m, 0, m + 8, 0, '#6f88b8', '#eaf3ff', '#7f94c4'), m, 150, 8, 430); box(g, 'rgba(190,225,255,.16)', 9390, 150, 184, 430); box(g, '#cfdcf6', 9376, 142, 212, 12, 3); disc(g, '#8b7a3c', 9480, 142, 13); disc(g, '#ffd977', 9480, 142, 9);
+  box(g, '#17143a', 9154, 424, 168, 32, 5); box(g, '#2c2856', 9157, 427, 162, 26, 4); g.font = '20px ' + FD; g.textAlign = 'center'; g.fillStyle = '#ffe9b0'; g.fillText('GATES + HILLMAN', 9238, 447, 150); g.textAlign = 'left';
+  for (const m of [9382, 9574]) box(g, lin(g, m, 0, m + 8, 0, '#6f88b8', '#eaf3ff', '#7f94c4'), m, 100, 8, 480); box(g, 'rgba(190,225,255,.16)', 9390, 100, 184, 480); box(g, '#cfdcf6', 9376, 92, 212, 12, 3); disc(g, '#8b7a3c', 9480, 98, 13); disc(g, '#ffd977', 9480, 98, 9);
 }
 function pghUnderBridge(g) { // the quiet path below: piers, a robot race course and a garden wall
   const x0 = PGH.bridge * T, x1 = PGH.gates * T, y = 832; if (!inView(g, x0 - 10, x1 - x0 + 20)) return;
@@ -397,7 +397,7 @@ function pghPlaza(g) { // the lawn in front of Hamerschlag Hall, dressed for a b
   if (!inView(g, 9780, 1400)) return;
   const y = 832; for (const [x, h] of [[9824, 150], [11060, 190], [11130, 140]]) pghPine(g, x, y + 2, h, '#27335f', '#3f4e86');
   box(g, lin(g, 0, 770, 0, y, '#4a4688', '#6d69ad'), 9950, 778, 1090, 60); box(g, '#dfe6ff', 9946, 772, 1098, 9, 4); // low wall behind which the crowd stands
-  for (let i = 0; i < 9; i++) { const x = 9966 + i * 120; box(g, i % 2 ? '#c41230' : '#f2f4ff', x, 790, 104, 28, 3); g.font = '19px ' + FD; g.textAlign = 'center'; g.fillStyle = i % 2 ? '#fff' : '#c41230'; g.fillText(['GO TARTANS', 'WOOF!', 'HOME AT LAST', 'NO CURVE', 'PLAID ALL DAY', 'HOOT MON', 'FINAL EXAM', 'ANDREW + ANDREW', 'SIT. STAY. WIN'][i], x + 52, 811, 96); } g.textAlign = 'left';
+  for (let i = 0; i < 9; i++) { const x = 9966 + i * 120; box(g, i % 2 ? '#c41230' : '#f2f4ff', x, 790, 104, 28, 3); g.font = '19px ' + FD; g.textAlign = 'center'; g.fillStyle = i % 2 ? '#fff' : '#c41230'; g.fillText(['GO TARTANS', 'WOOF!', 'HOME AT LAST', 'NO CURVE', 'PLAID ALL DAY', 'PAWS UP', 'FINAL EXAM', 'BARK LOUDER', 'SIT. STAY. WIN'][i], x + 52, 811, 96); } g.textAlign = 'left';
 }
 function pghWorld(g) { pghHillside(g); pghBridgeTowers(g); pghHollow(g); pghTunnel(g); pghCutScene(g); pghDigSite(g); pghPurnell(g); pghUnderBridge(g); pghGates(g); pghPlaza(g); }
 // ---- Terrain --------------------------------------------------------------------
@@ -549,12 +549,12 @@ function pghMover(g, w, t, m) {
   if (m.look === 'cart') { for (const x of [16, w - 16]) { line(g, '#1c1222', 4, x, 4, x, -346); for (let y = -340; y < 0; y += 17) { g.strokeStyle = '#a48fae'; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y, 3, 6, 0, 0, TAU); g.stroke(); } disc(g, '#1c1222', x, -350, 11); disc(g, '#d9b48a', x, -350, 5); } box(g, '#2a1a30', -2, 2, w + 4, 40, 6); box(g, lin(g, 0, 0, 0, 40, '#8fd0b8', '#3f8574', '#23524a'), 0, 4, w, 34, 5); for (let i = 0; i < 9; i++) poly(g, i % 2 ? '#ffd24d' : '#2a1a30', i * 22 - 4, 22, i * 22 + 18, 22, i * 22 + 10, 36, i * 22 - 12, 36); box(g, lin(g, 0, 0, 0, 11, '#fff0d6', '#c99a7a'), -3, 0, w + 6, 11, 4); return; }
   if (m.look === 'lift' || m.look === 'glasslift') {
     const glass = m.look === 'glasslift';
-    if (glass) { g.globalAlpha = 0.3; box(g, lin(g, 0, -120, w, 0, '#ffffff', '#8fc4ff', '#dff0ff'), 5, -128, w - 10, 128, 8); g.globalAlpha = 0.9; g.strokeStyle = '#dbe9ff'; g.lineWidth = 3; roundPath(g, 5, -128, w - 10, 128, 8); g.stroke(); g.globalAlpha = 1; cable(w / 2, -128, 142 - m.y); }
+    if (glass) { g.globalAlpha = 0.3; box(g, lin(g, 0, -80, w, 0, '#ffffff', '#8fc4ff', '#dff0ff'), 5, -84, w - 10, 84, 8); g.globalAlpha = 0.9; g.strokeStyle = '#dbe9ff'; g.lineWidth = 3; roundPath(g, 5, -84, w - 10, 84, 8); g.stroke(); g.globalAlpha = 1; cable(w / 2, -84, 98 - m.y); }
     else { for (const x of [26, w - 26]) cable(x, 4, 116 - m.y); line(g, '#b99bc8', 4, 26, -66, w - 26, -66); line(g, '#b99bc8', 3, 26, -36, w - 26, -36); }
     box(g, '#1b1736', -2, 2, w + 4, 34, 6); box(g, lin(g, 0, 0, 0, 34, glass ? '#eaf5ff' : '#f0c36a', glass ? '#7fa6e0' : '#b0762a', '#3a3060'), 0, 3, w, 30, 5); if (glass) { for (let i = 0; i < 8; i++) { g.globalAlpha = 0.55 + 0.45 * Math.sin(t * 0.08 + i); box(g, '#9ff0ff', 10 + i * 23, 17, 14, 6, 3); } g.globalAlpha = 1; } else for (let i = 0; i < 9; i++) poly(g, i % 2 ? '#ffd24d' : '#2b2038', i * 22 - 2, 16, i * 22 + 20, 16, i * 22 + 12, 31, i * 22 - 10, 31); box(g, lin(g, 0, 0, 0, 10, '#ffffff', '#b9c2e2'), -4, 0, w + 8, 10, 4); return;
   }
   // the crane's load: a snow-dusted steel beam
-  cable(w / 2, -86, -m.y - 60); for (const x of [16, w - 16]) line(g, '#3a3470', 4, w / 2, -72, x, 4); disc(g, '#ffd24d', w / 2, -80, 11); disc(g, '#8a5a10', w / 2, -80, 5);
+  cable(w / 2, -86, -m.y - 60); for (const x of [16, w - 16]) line(g, '#a9b2dc', 3.4, w / 2, -72, x, 4); disc(g, '#ffd24d', w / 2, -80, 11); disc(g, '#8a5a10', w / 2, -80, 5);
   box(g, '#5a1626', 0, 2, w, 36, 3); box(g, lin(g, 0, 0, 0, 14, '#ff9a5a', '#d9562e'), 0, 0, w, 12, 3); box(g, '#a33a28', 6, 12, w - 12, 15); box(g, lin(g, 0, 26, 0, 38, '#ff8a4d', '#a83c22'), 0, 26, w, 11, 3); for (let x = 18; x < w; x += 26) disc(g, '#ffd0a8', x, 32, 2.6); pghSnowLine(g, 0, w, 3, 8);
 }
 function pghCrumble(g, w, t, wear) {
@@ -724,7 +724,7 @@ function pghFloodlights(g, t) { // two masts; they come up to full power for the
 function pghTunnelLife(g, t) { // origin at the start of the tunnel: breathing pipes, gauges, a resident mouse
   const o = PGH.tunnel * T;
   PGH_CAGES.forEach((x, i) => { if (onScreen(x - 80, 160)) glow(g, x - o, 482, 74 + Math.sin(t * 0.07 + i) * 4 - (Math.sin(t * 0.31 + i * 9) > 0.97 ? 34 : 0), '#ffd27a', 0.75); });
-  for (let i = 0; i < 9; i++) { const x = 90 + i * 262, u = ((t * 0.55 + i * 47) % 110) / 110; if (!onScreen(o + x - 40, 90)) continue; g.globalAlpha = Math.sin(u * Math.PI) * 0.5; disc(g, '#ffe9dc', x + u * 40 + Math.sin(i) * 9, 392 - u * 46, 9 + u * 20, 7 + u * 13); } g.globalAlpha = 1;
+  for (let i = 0; i < 9; i++) { const x = 90 + i * 262, u = ((t * 0.55 + i * 47) % 110) / 110; if (!onScreen(o + x - 40, 90)) continue; streakCloud(g, x + u * 46 + Math.sin(i) * 9, 392 - u * 52, 16 + u * 38, 13 + u * 26, '#fff0e4', Math.sin(u * Math.PI) * 0.75); }
   const mx = 420 + ((t * 0.6) % 1400), pause = Math.sin(t * 0.011) > 0.5; if (onScreen(o + mx - 20, 40)) { g.save(); g.translate(mx, 350 - (pause ? 0 : Math.abs(Math.sin(t * 0.4)) * 1.6)); disc(g, '#c9b3b8', 0, -7, 12, 7.5); disc(g, '#c9b3b8', 11, -10, 6.4, 5.4); disc(g, '#e8a8b0', 9, -16, 4); disc(g, '#17101c', 13.5, -11, 1.4); g.strokeStyle = '#c9b3b8'; g.lineWidth = 2; g.beginPath(); g.moveTo(-11, -6); g.quadraticCurveTo(-24, -2, -29, -13 + Math.sin(t * 0.1) * 3); g.stroke(); box(g, '#d5203a', 2, -9, 5, 8, 2); g.restore(); }
   for (let i = 0; i < 25; i++) if (Math.sin(t * 0.07 + i * 2.3) > 0.4 && onScreen(77 * T, 130)) box(g, ['#6cf5c8', '#ffd24d', '#ff7a6a'][i % 3], 77 * T - o + 19 + (i % 2) * 58 + (i % 5) * 7, 412 + Math.floor(i / 5) * 14, 4, 5);
 }
@@ -863,6 +863,7 @@ function pghDeanThrow(b) {
     const shift = Math.floor(player.x / T) * 4 + b.inning; // the booked tiles start under Scotty, so standing still never works
     pghLightTiles(b, shift, PGH_FLY_WAIT);
     if (late) pghLightTiles(b, shift + 2, PGH_FLY_WAIT + 62); // a double-header
+    b.attackTimer = late ? -80 : -24; // one thing at a time: let the fly balls land
   } else bossShoot({ kind: 'hat', x: hand - 24, y: GROUND_Y - 48, w: 48, h: 18, vx: dir * 10.5, vy: 0, life: 230, turn: -dir * 0.105 });
   playSound('whoosh');
 }
@@ -963,7 +964,7 @@ const top = 592, low = 776, ground = x => x < 3200 ? 829 : x < 5560 ? top - 6 : 
     haze(g, w, 260, 960, alphaHex('#5a4f90', 0.1), alphaHex('#4a4488', 0.18));
   } },
   { f: 0.6, live(x0, t) { // the cloud factory at work
-    PGH_STACKS.forEach((m, i) => { const x = x0 + 2330 + m, y = 838 - 304 + (i % 2) * 24; if (x < -260 || x > W + 60) return; for (let k = 0; k < 6; k++) { const u = ((t * 0.32 + k * 20 + i * 9) % 120) / 120; ctx.globalAlpha = Math.sin(Math.min(1, u * 1.2) * Math.PI) * 0.6; disc(ctx, k % 2 ? '#e6def4' : '#cfc4e6', x + u * 96 + Math.sin(i + k) * 6, y - u * 118, 9 + u * 32, 7 + u * 24); } }); ctx.globalAlpha = 1;
+    PGH_STACKS.forEach((m, i) => { const x = x0 + 2330 + m, y = 838 - 304 + (i % 2) * 24; if (x < -260 || x > W + 60) return; for (let k = 0; k < 6; k++) { const u = ((t * 0.32 + k * 20 + i * 9) % 120) / 120; if (u < 0.83) streakCloud(ctx, x + u * 96 + Math.sin(i + k) * 6, y - u * 118, 20 + u * 62, 17 + u * 48, k % 2 ? '#f2ecff' : '#d6cbec', Math.sin(u * 1.2 * Math.PI) * 0.85); } });
   } },
   { f: 1, y0: 0, h: H, paint(g) { pghWorld(g); } },
   { f: 1, live(x0, t) { // on the title screen a snowy hill stands where the tunnel would be cut open
@@ -987,7 +988,7 @@ const PGH_FRONT = [
 // ---- Everyday life, in front of the scenery and behind Scotty ------------------------------------
 const PGH_PROPS = [
   { c: 17, y: 0, w: 1100, paint(g, t) { // the second car balances the first, as on every incline
-    const s = 1 - (1 - Math.cos(TAU * t / 420)) / 2; g.globalAlpha = 0.62; putSprite(g, sprite('pghCar', 232, 220, q => { q.translate(-96, -30); pghCar(q, 192); }), 768 + s * 512 + 96 + 34 - 17 * T, 704 - s * 320 + 30 - 17, 0.94); g.globalAlpha = 1;
+    const s = 1 - (1 - Math.cos(TAU * t / 420)) / 2; putSprite(g, sprite('pghCarFar', 232, 220, q => { q.translate(-96, -30); pghCar(q, 192); q.globalCompositeOperation = 'source-atop'; q.fillStyle = 'rgba(84,72,140,.5)'; q.fillRect(-40, -40, 300, 260); }), 768 + s * 512 + 96 + 34 - 17 * T, 704 - s * 320 + 30 - 17, 0.9);
   } },
   { c: 6.7, w: 160, paint(g) { // a parking chair. In Pittsburgh it holds the space you dug out, and everyone respects it
     putSprite(g, sprite('pghChair', 130, 130, q => { q.translate(0, 62); q.globalAlpha = 0.95; pghSnowLine(q, -58, -30, -2, 12); pghSnowLine(q, 32, 60, -2, 14); const c = '#8a94c8'; for (const [a, b, e, f] of [[-16, -2, 12, -44], [16, -2, -12, -44], [-16, -44, -20, -88]]) line(q, c, 4.4, a, b, e, f); for (let i = 0; i < 3; i++) box(q, i % 2 ? '#e8ecff' : '#5f86c8', -18, -48 + i * 4, 34, 4, 1); for (let i = 0; i < 4; i++) box(q, i % 2 ? '#e8ecff' : '#5f86c8', -24, -86 + i * 8, 7, 7, 1); pghSnowLine(q, -19, 17, -48, 6); box(q, '#fff6df', -13, -34, 30, 19, 2); q.font = '10.5px ' + FD; q.textAlign = 'center'; q.fillStyle = '#c41230'; q.fillText('SAVED', 2, -21); }), 0, -62);
@@ -1015,14 +1016,14 @@ registerCity({
     '000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000',
     '000000000000000000000000060000000000000000000000000000000000222222222222222222222222222222222220000000000000000000000000000000000000000000000000000000060000000000000000000000',
     '00000000000000000000000022000000300000300000R000000000000000222222222222222222222222222222222220000000000000300000000000000000000000000000000000000000220000000000000000000000',
-    '000000000000000000000000000000000000000000000000000000000000222222222222222222222222222222222220000000000000000000000000000000000000000000000000000000220000000000000000000000',
-    '0000000000000000000000000004000022000000000220000000000000000000000000000000200000000000000000000002000000000e00000030000000000000000e0000000000000000220000000000000000000000',
-    '000000000000000000000001111110000000000000000000000000000000000000000000000020000000000000e00000000200000004000000000000000000000000000300000000000030220300000000000000000000',
+    '000000000000000000000000000000000000000000000000000000000000222222222222222222222222222222222220000000000000000000003000000000000000000000000000000000220000000000000000000000',
+    '0000000000000000000000000004000022000000000220000000000000000000000000000000200000000000000000000002000000000e00000000001111000000000e0000000000000000220000000000000000000000',
+    '000000000000000000000001111110000000000000000000000000000000000000000000000020000000000000e00000000200000004000000000000111100000000000300000000000030220300000000000000000000',
     '000000000000000000000001111110000000000000000000000000000000000000000000000020R03300000000000000000200600111100000000000111100003003000000030000000000220000000000000000000000',
     '000000000000000000003001111110000000000000e00000000000000000000030000000000022222220000000000000030200009111100c00000000111100000000000000000400000000220000000000000000000000',
     '000000000000000003002201111113000000000000000000000000000000000000000000000000000000000000000000000111111111111110000300111188222222222222222222881111110000000000000000000000',
-    '000000000000000000000001111110000000003000000000003000000000000022000300003000000000022000030000000111111111111110002200111100000000000000000000001111110000000300000000000000',
-    '000000003000000000000001111110000000000000000000000000000000000022000200000000000000022000000000000111111111111110000000111100000000000000000000001111111000000000000000005000',
+    '000000000000000000000001111110000000003000000000003000000000000022000300003000000000022000030000000111111111111110000000111100000000000000000000001111110000000300000000000000',
+    '000000003000000000000001111110000000000000000000000000000000000022000200000000000000022000000000000111111111111110002200111100000000000000000000001111111000000000000000005000',
     '0000000040111000090040011111100000000000000c000000000000000000v0220v020v0888000v0c0702200000000000011111111111111000000011110000030000R000030000071111111000040000000000000000',
     '111111111111111111111111111110iiiiiii00iiiiiii00000000011111111111111111100011111111111000000011111111111111111111111111111111111111111111111111111111111111111111111111111111',
     '111111111111111111111111111110111111100111111100000000011111111111111111100011111111111000000011111111111111111111111111111111111111111111111111111111111111111111111111111111',
@@ -1034,7 +1035,7 @@ registerCity({
     { look: 'barge', c: 46, r: 12.9, w: 4, dc: 5, dr: 0, period: 440, phase: 0 },
     { look: 'cart', c: 87, r: 12.4, w: 3, dc: 4, dr: 0, period: 320, phase: 0.2 },
     { look: 'lift', c: 95.4, r: 12.9, w: 3, dc: 0, dr: -7.9, period: 540, phase: 0 },
-    { look: 'crane', c: 113, r: 9.5, w: 3, dc: 4, dr: -2.5, period: 320, phase: 0.4 },
+    { look: 'crane', c: 113, r: 9.5, w: 3, dc: 4, dr: -4.5, period: 360, phase: 0.4 },
     { look: 'glasslift', c: 146.6, r: 8.9, w: 3, dc: 0, dr: -5.9, period: 540, phase: 0 },
   ],
   checkpoints: [27, 58, 76, 101, 120, 146],
@@ -1048,7 +1049,7 @@ registerCity({
   ],
   state: { fence: 0 },
   start() { this.state.fence = 0; pghWall = 1; },
-  tick() { const s = this.state; if (s.fence < 1 && (s.fence > 0 || (player.x > 107.5 * T && player.x < 122 * T))) s.fence = Math.min(1, s.fence + 1 / 150); },
+  tick() { const s = this.state; if (s.fence < 1 && (s.fence > 0 || (player.x > 107.5 * T && player.x < 122 * T))) { s.fence = Math.min(1, s.fence + 1 / 150); if (s.fence === 1) popText(111 * T, 9 * T - 110, 'FRESH PAINT!', '#ffd24d'); } },
   sky(g) {
     g.fillStyle = lin(g, 0, 0, 0, PGH_RIVER, [0, '#141a4a'], [0.35, '#38397f'], [0.62, '#7a5ba0'], [0.84, '#d98a92'], [1, '#ffc996']); g.fillRect(0, 0, W, H);
     const r = seeded(8); for (let i = 0; i < 110; i++) { g.globalAlpha = 0.2 + r() * 0.6; disc(g, '#fff', r() * W, r() * 320, 0.6 + r() * 1.2); } g.globalAlpha = 1;

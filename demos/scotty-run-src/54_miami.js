@@ -42,9 +42,19 @@ function miaDayNight(f, y0, h, paint) {
   return { f, live(x0) {
     const n = miaNight(-x0 / f), bag = miaBag().streams, w = Math.ceil(W + (165 * T - W) * f) + 4;
     const get = k => bag[f + k] || (bag[f + k] = makeStream(w, y0, h, (g, q) => paint(g, q, k), scene.scale));
-    if (n < 1) drawStream(get('day'), x0);
-    if (n > 0) { ctx.globalAlpha = n; drawStream(get('night'), x0); ctx.globalAlpha = 1; }
+    if (n < 1) drawStream(get('day'), x0); else if (bag[f + 'day']) freeStream(bag[f + 'day']);
+    if (n === 1) drawStream(get('night'), x0); else if (n > 0) miaFade(get('night'), x0, n); else if (-x0 / f > 2600) miaReady(get('night'), x0); else if (bag[f + 'night']) freeStream(bag[f + 'night']);
   } };
+}
+function miaSeen(L, x) { return [Math.max(0, Math.floor(-x / SLICE)), Math.min(Math.ceil(L.w / SLICE) - 1, Math.floor((W - x) / SLICE))]; }
+function miaFade(L, x, a) { // see-through slices have to meet edge to edge on whole pixels, or their overlap shows as a line
+  const px = v => Math.round(v * renderScale) / renderScale, [first, last] = miaSeen(L, x); ctx.globalAlpha = a;
+  for (let i = first; i <= last; i++) { const c = L.slices.get(i) || paintSlice(L, i), l = px(x + i * SLICE); ctx.drawImage(c, 0, 0, Math.round(SLICE * L.scale), c.height, l, L.y0, px(x + (i + 1) * SLICE) - l, c.height / L.scale); }
+  ctx.globalAlpha = 1; for (const i of [...L.slices.keys()]) if (i < first - 1 || i > last + 1) { freeCanvas(L.slices.get(i)); L.slices.delete(i); }
+  miaReady(L, x);
+}
+function miaReady(L, x) { // paint what will be needed next, one slice a frame
+  const [first, last] = miaSeen(L, x); for (let i = first; i <= last + 1 && sliceBudget > 0; i++) if (i < L.w / SLICE && !L.slices.has(i)) { sliceBudget--; paintSlice(L, i); return; }
 }
 
 // --- Sky -----------------------------------------------------------------
@@ -189,12 +199,11 @@ function miaWarehouse(g, x, y, w, h, i) { // sawtooth sheds and water tanks behi
   else { box(g, miaMix(c, '#ffffff', 0.25), x - 6, y - h - 8, w + 12, 12, 3); const tx = x + w * 0.62; for (const m of [-24, 0, 24]) line(g, d, 5, tx + m, y - h - 6, tx + m * 0.7, y - h - 54); box(g, lin(g, tx - 36, 0, tx + 36, 0, '#5a3a78', '#c9739a', '#6a3f80'), tx - 36, y - h - 118, 72, 66, 5); poly(g, '#4a2f70', tx - 42, y - h - 116, tx, y - h - 146, tx + 42, y - h - 116); }
   for (let q = 0; q < Math.floor(w / 58); q++) { glow(g, x + 34 + q * 58, y - h + 42, 34, '#ffc46a', 0.35); box(g, '#3a2168', x + 16 + q * 58, y - h + 24, 38, 32, 3); box(g, q % 3 ? '#ffd58a' : '#7a63c0', x + 19 + q * 58, y - h + 27, 32, 26, 2); box(g, '#3a2168', x + 34 + q * 58, y - h + 27, 2.5, 26); }
 }
-function miaScaffoldTower(g, x, y, w, floors, seed) { // an open frame with a few lamps: nothing here is finished
-  const fh = 74, r = seeded(seed), c = '#6a55b0', c2 = '#a78be0';
-  if (!inView(g, x - 20, w + 40)) return;
-  for (let f = 0; f <= floors; f++) { box(g, lin(g, 0, y - f * fh - 10, 0, y - f * fh, '#8f78cf', '#3d2f86'), x - 8, y - f * fh - 10, w + 16, 9, 2); }
-  for (let q = 0; q <= Math.floor(w / 74); q++) { const px = x + q * (w / Math.floor(w / 74)); box(g, lin(g, px - 5, 0, px + 5, 0, c2, '#3d2f86'), px - 5, y - floors * fh - 26, 10, floors * fh + 26); for (let f = 0; f < 3; f++) line(g, '#c98a5e', 2, px - 3 + f * 3, y - floors * fh - 26, px - 3 + f * 3, y - floors * fh - 44 - f * 5); }
-  g.globalAlpha = 0.75; for (let f = 0; f < floors; f++) for (let q = 0; q < Math.floor(w / 74); q++) { const px = x + q * (w / Math.floor(w / 74)), s = w / Math.floor(w / 74); if (r() < 0.45) { line(g, c, 3, px, y - f * fh, px + s, y - (f + 1) * fh); line(g, c, 3, px + s, y - f * fh, px, y - (f + 1) * fh); } if (r() < 0.4) { glow(g, px + s / 2, y - f * fh - 46, 56, '#ffcf7a', 0.65); disc(g, '#fff6d8', px + s / 2, y - f * fh - 52, 4); line(g, '#2a1f60', 2, px + s / 2, y - f * fh - 64, px + s / 2, y - f * fh - 56); } } g.globalAlpha = 1;
+function miaSurvey(g, x, y, w, seed) { // stakes, ribbons and a tripod: the site has been measured, and that is all
+  if (!inView(g, x - 40, w + 80)) return;
+  const r = seeded(seed), n = Math.round(w / 62); g.strokeStyle = 'rgba(174,246,255,.75)'; g.lineWidth = 2; g.beginPath(); for (let i = 0; i < n; i++) { const a = x + i * w / n, b = x + (i + 1) * w / n; g.moveTo(a, y - 34); g.quadraticCurveTo((a + b) / 2, y - 26, b, y - 34); } g.stroke();
+  for (let i = 0; i <= n; i++) { const px = x + i * w / n, c = i % 2 ? '#ff6fae' : '#ffd23f'; line(g, '#e8d2f0', 4, px, y, px, y - 42); poly(g, c, px, y - 43, px + 17, y - 38 - r() * 4, px + 14, y - 32, px, y - 31); }
+  const tx = x + w * 0.58; for (const m of [-20, 0, 20]) line(g, '#ffb43f', 4, tx + m, y, tx + m * 0.12, y - 66); box(g, '#ffd97a', tx - 11, y - 86, 24, 20, 4); disc(g, '#5fe0ff', tx + 14, y - 76, 5); glow(g, tx + 14, y - 76, 34, '#5fe0ff', 0.7);
 }
 function miaTowerCrane(g, x, y, h, dir, reach) {
   if (!inView(g, x - reach - 40, reach * 2 + 80)) return;
@@ -210,9 +219,9 @@ function miaMainStreet(g, w) {
   // Act 2: warehouses, seen over the top of the painted walls
   [[2110, 300, 356], [2430, 260, 420], [2716, 320, 372], [3060, 250, 436], [3330, 330, 364], [3680, 210, 400]].forEach(([x, bw, bh], i) => miaWarehouse(g, x, y, bw, bh, i));
   if (inView(g, 2110, 300)) { miaNeon(g, '#2ff0e0', 3.5, q => roundPath(q, 2136, y - 268, 248, 84, 14)); g.save(); g.shadowColor = '#ff4fa3'; g.shadowBlur = 18 * g.view.scale; miaText(g, 'WYNWOOD', 2260, y - 224, 46, '#fff0f8', { line: 6, ink: '#c22f86' }); miaText(g, 'WALLS THIS WAY', 2244, y - 196, 19, '#ffe27a', { body: true }); g.restore(); poly(g, '#ffe27a', 2336, y - 210, 2350, y - 202, 2336, y - 194); }
-  // Act 3: a building site at night. Open frames only.
+  // Act 3: an empty site at night, pegged out and waiting. Nothing has been built.
   miaTowerCrane(g, 4040, y, 520, 1, 330); miaTowerCrane(g, 5060, y, 470, -1, 300); miaTowerCrane(g, 5700, y, 540, -1, 260);
-  miaScaffoldTower(g, 3950, y, 300, 3, 5); miaScaffoldTower(g, 4820, y, 230, 4, 6); miaScaffoldTower(g, 5560, y, 300, 3, 8);
+  miaSurvey(g, 3960, y, 430, 5); miaSurvey(g, 4680, y, 380, 6); miaSurvey(g, 5200, y, 820, 8);
   for (const [x, c, c2] of [[4300, '#c44a7e', '#7c2a68'], [4420, '#2a9aa8', '#1c5a86'], [4366, '#e08a3f', '#94466a'], [5120, '#7a5bd0', '#43328c'], [5240, '#c44a7e', '#7c2a68']]) { const up = x === 4366 ? 58 : 0; if (inView(g, x, 116)) { box(g, lin(g, x, 0, x + 114, 0, c, c2), x, y - 58 - up, 114, 57, 3); for (let i = 1; i < 9; i++) box(g, 'rgba(20,8,60,.28)', x + i * 12.4, y - 54 - up, 4, 49); } }
   for (const [x, h, l] of [[-10, 250, 16], [285, 290, -18], [606, 268, 20], [985, 300, -16], [1330, 262, 18], [1722, 300, -20], [2066, 330, 16], [2400, 470, -14], [3040, 480, 16], [3660, 450, -18], [3900, 300, 18], [4600, 320, -16], [4700, 270, 14], [5420, 330, 18], [6060, 320, -16]]) { const night = miaStep(2300, 4000, x); if (inView(g, x - 120, 240)) palmTree(g, x, y, h, { lean: l, seed: x + 90, trunk: miaMix('#6a4a72', '#1c1244', night), leaf: miaMix('#2f7d72', '#1c1550', night), light: miaMix('#d6f08a', '#ff5fae', night) }); }
   miaOldCar(g, 500, y, '#2fc4c0', '#16788c'); miaOldCar(g, 1560, y, '#ff7f9c', '#b03a72');
@@ -380,11 +389,11 @@ function miaFacadePicture() {
     for (let i = 0; i <= 10; i++) { const a = Math.PI + i / 10 * Math.PI, c = Math.cos(a), s = Math.sin(a); line(g, MIA_INK, 3.5, 92 + c * 66, 88 + s * 66, 92 + c * 88, 88 + s * 88); } for (let i = 0; i < 4; i++) for (const m of [4, 158]) line(g, MIA_INK, 3, m, 92 + i * 27, m + 22, 92 + i * 27);
     g.fillStyle = lin(g, 0, 26, 0, h, '#120a2c', '#1a1040', '#2a1a58'); g.beginPath(); g.moveTo(26, h); g.lineTo(26, 88); g.arc(92, 88, 66, Math.PI, 0); g.lineTo(158, h); g.fill(); g.strokeStyle = MIA_INK; g.lineWidth = 4; g.stroke();
     poly(g, '#4a3f86', 40, h, 82, 116, 102, 116, 146, h); poly(g, '#ffe27a', 88, h, 91, 158, 95, 158, 98, h); poly(g, '#ffe27a', 90.4, 148, 91.4, 132, 93.4, 132, 94.6, 148); disc(g, '#fff6c8', 92, 112, 11); glow(g, 92, 112, 40, '#ffe9a0', 0.8);
-    miaText(g, 'THIS WAY!', 262, 58, 30, '#ffffff', { line: 9 }); poly(g, '#ffffff', 192, 80, 222, 64, 222, 74, 312, 74, 312, 86, 222, 86, 222, 96); g.strokeStyle = MIA_INK; g.lineWidth = 3; g.stroke();
     for (const [x, y, r, c] of [[356, 152, 20, '#2ff0e0'], [430, 60, 15, '#ff4f86'], [700, 150, 22, '#ffd23f'], [672, 44, 14, '#2ff0e0'], [488, 164, 13, '#ffd23f']]) miaSplat(g, x, y, r, c, x);
     for (const x of [330, 346, 402, 620, 636, 742]) { const l = 26 + (x * 7 % 50); box(g, MIA_NEON[x % 6], x, 0, 9, l, 5); disc(g, MIA_NEON[x % 6], x + 4.5, l - 3, 6.5); }
     g.globalAlpha = 0.13; for (let y = 0; y < h; y += 16) { box(g, MIA_INK, 0, y, w, 2); for (let x = (y / 16 % 2) * 20; x < w; x += 40) box(g, MIA_INK, x, y, 2, 16); } g.globalAlpha = 1;
     g.fillStyle = lin(g, 0, 0, 0, h, 'rgba(40,14,90,.38)', 'rgba(40,14,90,.10)', 'rgba(40,14,90,.30)'); g.fillRect(0, 0, w, h); box(g, 'rgba(255,255,255,.35)', 0, 0, 4, h); box(g, 'rgba(20,6,50,.4)', w - 7, 0, 7, h);
+    g.save(); g.translate(330, 66); g.rotate(-0.03); box(g, 'rgba(20,6,50,.45)', -122, -36, 252, 84, 14); box(g, '#ffd23f', -126, -42, 252, 84, 14); box(g, lin(g, 0, -38, 0, 38, '#3a2596', '#241466'), -121, -37, 242, 74, 11); for (const m of [-112, 112]) disc(g, '#fff6e2', m, -28, 3.5); miaText(g, 'NOT A TUNNEL', 0, -1, 32, '#ffd23f', { line: 5, ink: '#140830' }); miaText(g, 'It is only paint.', 0, 27, 23, '#ffffff', { body: true }); g.restore(); // nailed to the wall by an honest artist
   });
 }
 function miaHolePicture() { // what is left when a small dog leaves in a hurry
@@ -483,7 +492,7 @@ function miaHoarding(g, x, y, w, h) { // FUTURE HOME OF CMU MIAMI
   g.save(); g.beginPath(); g.rect(x, y - h, w, 24); g.clip(); g.fillStyle = tartanFill(g); g.fillRect(x, y - h, w, 24); g.restore(); box(g, '#ffffff', x, y - h + 24, w, 3);
   g.save(); g.beginPath(); g.rect(x, y - 26, w, 26); g.clip(); box(g, '#ffc62e', x, y - 26, w, 26); for (let i = -1; i < w / 34; i++) poly(g, '#1a1436', x + i * 34, y, x + i * 34 + 17, y, x + i * 34 + 37, y - 26, x + i * 34 + 20, y - 26); g.restore();
   miaText(g, 'FUTURE HOME OF', x + w / 2, y - h + 62, 31, '#bfeeff', { max: w - 40 }); miaText(g, 'CMU MIAMI', x + w / 2, y - h + 126, 70, '#ffffff', { line: 10, ink: '#0c1c50', max: w - 60 });
-  g.setLineDash([9, 8]); g.strokeStyle = '#8fe6ff'; g.lineWidth = 2.5; roundPath(g, x + w / 2 - 176, y - h + 140, 352, 34, 8); g.stroke(); g.setLineDash([]); miaText(g, 'PLANNED CAMPUS, WYNWOOD', x + w / 2, y - h + 165, 23, '#ffe27a', { body: true, max: 330 });
+  g.setLineDash([9, 8]); g.strokeStyle = '#8fe6ff'; g.lineWidth = 2.5; roundPath(g, x + w / 2 - 176, y - h + 140, 352, 34, 8); g.stroke(); g.setLineDash([]); miaText(g, 'PLANNED CAMPUS, WYNWOOD', x + w / 2, y - h + 165, 23, '#ffe27a', { body: true, max: 330 }); miaText(g, 'Still on the drawing board', x + w / 2, y - h + 204, 24, '#d8fbff', { body: true, max: w - 60 });
   for (const m of [0.16, 0.5, 0.84]) { const lx = x + w * m; g.strokeStyle = '#8a7ac8'; g.lineWidth = 4; g.beginPath(); g.moveTo(lx - 20, y - h); g.quadraticCurveTo(lx - 20, y - h - 30, lx, y - h - 26); g.stroke(); poly(g, '#c9bcf0', lx - 12, y - h - 30, lx + 14, y - h - 26, lx + 10, y - h - 14, lx - 14, y - h - 18); glow(g, lx, y - h + 4, 120, '#fff0b8', 0.35); }
 }
 function miaDecor(g) { // painted once, behind the terrain
@@ -495,8 +504,8 @@ function miaDecor(g) { // painted once, behind the terrain
     const pipe = (a, b, c, d) => { line(g, '#8a4a2f', 10, a, b, c, d); line(g, '#ffb43f', 6, a, b, c, d); line(g, '#ffe6a0', 2, a - 1, b - 1, c - 1, d - 1); }; for (const c of [69.4, 71.6]) pipe(c * T, 400, c * T, 208); pipe(65.6 * T, 230, 72.2 * T, 230); pipe(65.6 * T, 206, 72.2 * T, 206); for (let i = 0; i < 7; i++) pipe((65.6 + i * 0.94) * T, i % 2 ? 230 : 206, (66.54 + i * 0.94) * T, i % 2 ? 206 : 230); pipe(69.4 * T, 300, 68 * T, 232); pipe(69.4 * T, 392, 71.6 * T, 300);
   }
   miaTowerCrane(g, 109.9 * T, y, 716, -1, 420); // the crane that lifts the first girder
-  miaTowerCrane(g, 124.6 * T, y, 716, -1, 400);
-  miaHoarding(g, 110.4 * T, y, 566, 268);
+  miaTowerCrane(g, 124.6 * T, y, 716, -1, 500);
+  miaHoarding(g, 110.4 * T, y, 566, 290);
   // site fence, then the party somebody has started beside it
   for (const [a, b] of [[130.2, 140.6]]) if (inView(g, a * T, (b - a) * T)) for (let c = a; c < b - 1; c += 2) { const x = c * T; g.save(); g.beginPath(); g.rect(x + 4, y - 96, 120, 92); g.clip(); g.globalAlpha = 0.5; for (let i = -8; i < 12; i++) { line(g, '#8f86d0', 1.3, x + i * 12, y, x + i * 12 + 96, y - 96); line(g, '#8f86d0', 1.3, x + i * 12, y - 96, x + i * 12 + 96, y); } g.restore(); g.strokeStyle = '#a59ae0'; g.lineWidth = 4; roundPath(g, x + 3, y - 98, 122, 96, 6); g.stroke(); box(g, '#5a4f90', x - 8, y - 9, 22, 9, 3); }
   for (const [c, a, c1] of [[147.4, -0.1, '#ff4fa3'], [158.6, 0.08, '#2ff0e0']]) miaParasol(g, c * T, y, 118, a, miaMix(c1, '#2a1458', 0.25), '#b9a8e0');
@@ -739,7 +748,8 @@ const MIA_SAYS = {
 };
 const MIA_TELL = { 1: 48, 2: 50, 3: 44, 4: 42 };
 const MIA_PLAN = [[1, 2, 4, 3], [4, 1, 2, 4, 3]]; // his repertoire, before and after he puts the party glasses on
-function miaBossSize(b) { b.big = 1; b.x -= 14; b.w = 108; b.h = 128; b.y = GROUND_Y - b.h; b.mode = 0; b.clock = 0; b.line = 0; b.done = 0; b.startX = goalX - 390; b.patrol = 230; b.vx = -2.6; }
+function miaBossSize(b) { for (const e of enemies) if (e.alive && e.x > goalX - 26 * T) { e.alive = false; dust(e.x + 28, e.y + 50, 8, 3); } // everybody else goes to the beach
+  b.big = 1; b.x -= 14; b.w = 108; b.h = 128; b.y = GROUND_Y - b.h; b.mode = 0; b.clock = 0; b.line = 0; b.done = 0; b.startX = goalX - 390; b.patrol = 230; b.vx = -2.6; }
 function miaBossUpdate(b) {
   if (!b.big) miaBossSize(b);
   const wild = b.phase === 2, mid = b.x + b.w / 2, dir = player.x + 24 > mid ? 1 : -1, pace = wild ? 3.6 : 2.6, tell = MIA_TELL[b.mode];
@@ -910,15 +920,15 @@ registerCity({
     '00000000000000000000000000000000000e0000000000000000000000000000000000300000222000300e0000000000000000000000000000000000000000000000000000000000000000000000000000000',
     '000000000000000000000033000000000000000000301110000000000000000000000111000000000000000000000000000000000000000000000000001111030000000000000000000000000000000000000',
     '000000000000000000000222200000000000000000001110000000000000000000000111003000000000000000000000000000000000000000000000001111000000e00000000000000000000000000000000',
-    '00000000000000000000000000000000000000000000111000000000000000003000011100000000000000000003000c03000000000300000030000000111100000000000060c000000000000000000000000',
+    '0000000000000000000000000000000000000000000011100000000000000000300001110000000000000000000340000c300000000300000030000000111100000000000060c000000000000000000000000',
     '000000003000003000000000000000000300300000001110000000000000030000000111000000000000000022222222222203000000000000000000001111000000002222222200000000000000000000000',
     '000000022200000000000000003000000000000000001110000000000000000000000111088800000000000000000000000000000000000000000000001111000000000000000000000000000000000000000',
     '000000000000000000000000000000300000000000001110000000000000110000000111000088000000000000300R00300000000000000000000000001111000000030003000000000300000000000000500',
-    '0000000000040000000704000000000000000000000011100c00000004001190v0000111000000000000000000000000000000400000000000900400001111000000000v000v0000400000000000000000000',
-    '111111111111100011111111000011110000001111111111111110011111111111111111000000011111100111111111111111111000001111111111111111000111111111111111111111111111111111111',
-    '111111111111100011111111000011110000001111111111111110011111111111111111000000011111100111111111111111111000001111111111111111000111111111111111111111111111111111111',
+    '0000000000040000000704000000000000000000000011100c00000000001190v0000111000000000000000000000000000000000000000000900400001111000000000v000v0040000000000000000000000',
+    '111111111111100111111111000011110000001111111111111110011111111111111111000000011111100111111111111111111000001111111111111111000111111111111111111111111111111111111',
+    '111111111111100111111111000011110000001111111111111110011111111111111111000000011111100111111111111111111000001111111111111111000111111111111111111111111111111111111',
   ],
-  checkpoints: [39, 56, 79, 100, 111, 130],
+  checkpoints: [29, 39, 56, 79, 100, 111, 130],
   movers: [
     { c: 24, r: 13, w: 2, dc: 2, period: 240, look: 'surf' }, { c: 32, r: 13, w: 3, dc: 3, period: 340, look: 'lilo' },
     { c: 41, r: 13, w: 3, dr: -8, period: 480, look: 'jet' }, { c: 66, r: 13, w: 3, dr: -8, period: 480, look: 'cradle' },
@@ -927,9 +937,7 @@ registerCity({
   drafts: [{ c: 81, r: 4, w: 2, h: 9 }],
   signs: [
     { c: 3.4, lines: ['WELCOME TO MIAMI', 'Sun, sea and murals'], w: 330 },
-    { c: 17.6, lines: ['FLAMINGO FLOAT', 'Hop on. Hold on.'], w: 290 },
-    { c: 83.7, lines: ['NOT A TUNNEL', 'It is only paint.'], w: 250 },
-    { c: 104.0, lines: ['GOING UP', 'Hop on a girder'], w: 250 },
+    { c: 17.4, lines: ['FLAMINGO FLOAT', 'Hop on. Hold on.'], w: 290 },
   ],
   state: { w0: 0, w1: 0, w2: 0, w3: 0, w4: 0, w5: 0, y0: 700, y1: 700, y2: 700, y3: 700, y4: 700, y5: 700, hide: 0, hole: 0 },
   start() { const s = this.state; for (let i = 0; i < 6; i++) { s['w' + i] = 0; s['y' + i] = 700; } s.hide = s.hole = 0; },

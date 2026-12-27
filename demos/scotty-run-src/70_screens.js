@@ -384,6 +384,15 @@ function drawBossIntro() {
   ctx.restore();
 }
 
+// --- Paused: carry on, or leaf through the scrapbook ------------------------------
+const PAUSE_BOOK = { x: W / 2 - 230, y: 640, w: 460, h: 82 };
+function hasScrapbook() { return typeof openScrapbook === 'function' && typeof loreCount === 'function'; }
+function pauseTap(x, y) { // anywhere but the scrapbook button carries on
+  const b = PAUSE_BOOK; pressed[hasScrapbook() && x > b.x - 16 && x < b.x + b.w + 16 && y > b.y - 14 && y < b.y + b.h + 18 ? 'KeyL' : 'Space'] = true;
+}
+function pauseMenu(go) { return go('Continue') + (hasScrapbook() ? `<button data-tap="KeyL"><b>Scrapbook ${loreCount()}/15</b>Relics found, and hints for the rest</button>` : ''); }
+function openPauseBook() { if (hasScrapbook()) openScrapbook(currentLevel + 1); } // at this city's page; closing it returns to the pause
+
 // --- Banners ----------------------------------------------------------------
 function drawBanner(title, subtitle, dim, color = RED, age = 99) { // `age`: frames since it should appear
   if (age < 0) return;
@@ -405,6 +414,7 @@ function drawBanner(title, subtitle, dim, color = RED, age = 99) { // `age`: fra
     relics.forEach((r, i) => relicPip(W / 2 + 92 + i * 42, y + 324, 17, i < relics.filter(q => q.collected).length));
     line(ctx, 'rgba(255,255,255,.3)', 2, W / 2 + 34, y + 306, W / 2 + 34, y + 342);
   } else label(subtitle, W / 2, y + 208, 38, '#fff', { outline: 10 });
+  if (paused && hasScrapbook() && /pauseTap/.test(String(tapScreen))) bigButton(PAUSE_BOOK, 'SCRAPBOOK  ' + loreCount() + '/15', '', 'L', ['#ffe58a', '#f0a51e', '#8a5205'], INK);
   ctx.restore();
 }
 function drawBossDefeated() {

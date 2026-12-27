@@ -5,7 +5,7 @@
 //   3  golden hour: the robot yard, the great wind tunnel, fog on the hills, Dudley
 // ============================================================
 const SVX = { door: 52 * T, out: 104 * T, lab0: 65 * T, lab1: 75 * T, inlet: 121 * T, outlet: 143 * T, arena: 145 * T, screen: 152.5 * T };
-const svState = { cover: 1, mode: 0, clock: 0, turn: 0, quiz: -1, base: 0, lean: 1, line: 0, lineT: 0, flee: 0, finals: 0, dir: -1 }; // numbers only
+const svState = { cover: 1, mode: 0, clock: 0, turn: 0, quiz: -1, base: 0, lean: 1, line: 0, lineT: 0, flee: 0, finals: 0, begun: 0, dir: -1 }; // numbers only
 function svAct(x) { return gameState === 'title' || x < SVX.door ? 1 : x < SVX.out ? 2 : 3; }
 function svHere(g) { const m = g.getTransform(); return m.e / m.a + camera.x; } // world x of a live painter's origin
 function svMix(a, b, k) { // blend two hex colours
@@ -313,12 +313,13 @@ function svHangarNear(g) { // world-scale fittings behind the action
   // yesterday's machine room, behind the crumbling racks
   const rx = 77.4 * T; if (inView(g, rx, 640)) {
     for (let i = 0; i < 7; i++) svRack(g, rx + i * 78, 470 + (i % 3) * 14, 74, 500, 40 + i);
+    for (let i = 0; i < 7; i++) box(g, lin(g, 0, 470, 0, 640, 'rgba(8,18,30,.18)', 'rgba(8,18,30,.6)'), rx + i * 78, 470 + (i % 3) * 14, 74, 500, 5); // shade, so that the ledges in front stand clear
     box(g, '#0a1622', rx + 86, 404, 372, 58, 7); box(g, '#22384b', rx + 90, 408, 364, 50, 5); svText(g, 'LEGACY SYSTEMS', rx + 272, 434, 25, '#ffc861'); svText(g, 'It works. Nobody knows why.', rx + 272, 453, 16, '#b9d3e2', FB); for (const m of [120, 424]) line(g, '#0a1622', 4, rx + m, 404, rx + m, 124);
   }
-  if (inView(g, a + 60, 260)) { const bx = a + 186; for (const m of [-84, 84]) line(g, '#0a1622', 4, bx + m, 124, bx + m, 420); box(g, '#0a1622', bx - 112, 416, 224, 118, 6); box(g, lin(g, 0, 420, 0, 530, '#2f5268', '#22384b'), bx - 106, 422, 212, 106, 4); svText(g, 'SAFETY FIRST', bx, 462, 29, '#ffd24d'); svText(g, 'Snacks a close second', bx, 491, 19, '#e6f2f6', FB); paw(g, bx, 513, 0.72, '#ff8c9e'); }
+  if (inView(g, a + 60, 260)) { const bx = a + 186; for (const m of [-84, 84]) line(g, '#0a1622', 4, bx + m, 124, bx + m, 284); box(g, '#0a1622', bx - 112, 280, 224, 118, 6); box(g, lin(g, 0, 284, 0, 394, '#2f5268', '#22384b'), bx - 106, 286, 212, 106, 4); svText(g, 'SAFETY FIRST', bx, 326, 29, '#ffd24d'); svText(g, 'Snacks a close second', bx, 355, 19, '#e6f2f6', FB); paw(g, bx, 377, 0.72, '#ff8c9e'); }
   // maintenance bay
   const mx = 87 * T; if (inView(g, mx, 560)) {
-    box(g, '#7f2234', mx + 250, 744, 92, 88, 5); for (let i = 0; i < 4; i++) { box(g, '#a63a4d', mx + 255, 750 + i * 19, 82, 15, 2); box(g, '#d9c7a4', mx + 284, 756 + i * 19, 24, 3, 1); } for (const m of [264, 328]) disc(g, '#101c28', mx + m, 832, 7);
+    box(g, '#33485c', mx + 250, 744, 92, 88, 5); for (let i = 0; i < 4; i++) { box(g, '#4b5a72', mx + 255, 750 + i * 19, 82, 15, 2); box(g, '#8398a8', mx + 284, 756 + i * 19, 24, 3, 1); } for (const m of [264, 328]) disc(g, '#101c28', mx + m, 832, 7);
     line(g, '#27435a', 6, mx + 392, 832, mx + 412, 756, mx + 450, 832); disc(g, '#27435a', mx + 414, 716, 45); disc(g, '#4a6b80', mx + 414, 716, 34); for (let i = 0; i < 9; i++) { const q = i / 9 * TAU; g.save(); g.translate(mx + 414, 716); g.rotate(q); box(g, '#5f8196', -7, -52, 14, 26, 3); for (let j = 0; j < 3; j++) box(g, '#1d3345', -8, -50 + j * 7, 16, 2.5); g.restore(); } disc(g, '#8ea9b8', mx + 414, 716, 11); // a radial engine on its stand
   }
   if (inView(g, 58 * T, 260)) { const bx = 59.9 * T; box(g, '#22384b', bx - 60, 700, 120, 132, 4); for (let j = 0; j < 3; j++) { box(g, '#3b5c74', bx - 56, 742 + j * 42, 112, 5); for (let i = 0; i < 4; i++) box(g, ['#a05a44', '#5f8196', '#c9a24a', '#4f7f6a'][(i + j) % 4], bx - 50 + i * 26, 742 + j * 42 - 20 - (i * 7 % 12), 20, 20 + (i * 7 % 12), 2); } }
@@ -478,7 +479,7 @@ function svScreen(g, t) { // the open-air lecture screen; during a quiz it shows
   }), 0, -320);
   if (quiz) {
     label('POP QUIZ', 0, y + 46, 34, '#ff8fa0', { font: FD }); label(quiz.q, 0, y + 124, 72, '#ffffff', { font: FD, max: w - 60 });
-    quiz.a.forEach((a, i) => { const x = -w / 2 + 128 + i * 252, out = S.clock > svWindup() - 84 && i !== quiz.ok; g.globalAlpha = out ? 0.45 : 1; box(g, SV_ZONE[i], x - 112, y + 160, 224, 118, 14); box(g, 'rgba(255,255,255,.28)', x - 104, y + 165, 208, 8, 4); disc(g, '#14304a', x - 76, y + 219, 27); label('ABC'[i], x - 76, y + 233, 38, SV_ZONE[i], { font: FD }); label(a, x + 32, y + 235, 46, '#14304a', { font: FD, max: 140 }); g.globalAlpha = 1; if (out) { line(g, '#ff4d5e', 9, x - 96, y + 176, x + 96, y + 264); line(g, '#ff4d5e', 9, x + 96, y + 176, x - 96, y + 264); } });
+    quiz.a.forEach((a, i) => { const x = -w / 2 + 128 + i * 252, out = S.clock > svWindup() - 94 && i !== quiz.ok; g.globalAlpha = out ? 0.45 : 1; box(g, SV_ZONE[i], x - 112, y + 160, 224, 118, 14); box(g, 'rgba(255,255,255,.28)', x - 104, y + 165, 208, 8, 4); disc(g, '#14304a', x - 76, y + 219, 27); label('ABC'[i], x - 76, y + 233, 38, SV_ZONE[i], { font: FD }); label(a, x + 32, y + 235, 46, '#14304a', { font: FD, max: 140 }); g.globalAlpha = 1; if (out) { line(g, '#ff4d5e', 9, x - 96, y + 176, x + 96, y + 264); line(g, '#ff4d5e', 9, x + 96, y + 176, x - 96, y + 264); } });
   } else if (gameState === 'bossFight' || gameState === 'bossDefeated') {
     const won = gameState === 'bossDefeated', n = boss ? boss.maxHP - Math.max(0, boss.hp) : 0; label(won ? 'CLASS DISMISSED' : boss && boss.phase === 2 ? 'FINALS WEEK' : 'TODAY: DODGING 101', 0, y + 124, 66, won ? '#8ff3b0' : boss && boss.phase === 2 ? '#ff9f7a' : '#8fe6ff', { font: FD, max: w - 60 });
     label(won ? 'Beautifully done.' : 'Lessons learned', 0, y + 178, 32, '#e6f4fa'); for (let i = 0; i < 4; i++) { disc(g, i < n || won ? '#ffd24d' : 'rgba(255,255,255,.16)', -108 + i * 72, y + 232, 24); if (i < n || won) paw(g, -108 + i * 72, y + 232, 1.1, '#7a4a10'); }
@@ -606,9 +607,9 @@ function svCar(g, w, t, m) { // drives itself. Would like you to know that it pa
   const k = t * 0.18; box(g, '#17273a', w / 2 - 12, 14, 24, 6, 2); g.globalAlpha = 0.5; glow(g, dir > 0 ? w + 16 : -16, 78, 40, '#fff3c4', 0.8); g.globalAlpha = 1; disc(g, '#7df5e0', w / 2 + Math.cos(k) * 9, 17, 2.4);
 }
 function svCrumble(g, w, t, wear) { // yesterday's server, holding on
-  const i = Math.round(svHere(g) / T), hot = wear > 0; box(g, '#0b1520', 0, -1, w, 33, 5); box(g, lin(g, 0, 0, 0, 30, hot ? '#8a5a4e' : '#8aa0ae', hot ? '#4f2f35' : '#40576a'), 2, 1, w - 4, 28, 4);
-  box(g, lin(g, 0, 0, 0, 9, '#ffffff', hot ? '#ff9f7a' : '#bfe6f2'), 1, 0, w - 2, 8, 4); for (let k = 0; k < 4; k++) box(g, 'rgba(6,14,24,.7)', 6 + k * 5, 13, 3, 12); disc(g, (t + i * 13) % (hot ? 8 : 44) < (hot ? 4 : 20) ? '#ff4d5e' : '#5d1a26', w - 9, 14, 3); disc(g, (t + i * 7) % 60 < 40 ? '#ffc93c' : '#6b4a1a', w - 9, 23, 2.6);
-  svText(g, ['v0.9', 'BETA', 'OLD', 'v1.0'][i % 4], w / 2 + 6, 24, 12, '#ffe2a8'); line(g, '#0b1520', 3, 14, 30, 12, 40, 18, 46); line(g, i % 2 ? '#c43a4f' : '#2f8fa0', 3, w - 22, 30, w - 18, 42, w - 26, 50);
+  const i = Math.round(svHere(g) / T), hot = wear > 0; box(g, '#0b1520', 0, -1, w, 33, 5); box(g, lin(g, 0, 0, 0, 30, hot ? '#f0a27c' : '#f3e2b8', hot ? '#a34a3a' : '#b08f58'), 2, 1, w - 4, 28, 4); // that particular shade of beige
+  box(g, lin(g, 0, 0, 0, 9, '#ffffff', hot ? '#ffb08a' : '#fff3d0'), 1, 0, w - 2, 8, 4); for (let k = 0; k < 4; k++) box(g, 'rgba(70,46,24,.75)', 6 + k * 5, 13, 3, 12); disc(g, (t + i * 13) % (hot ? 8 : 44) < (hot ? 4 : 20) ? '#ff4d5e' : '#5d1a26', w - 9, 14, 3); disc(g, (t + i * 7) % 60 < 40 ? '#ffc93c' : '#6b4a1a', w - 9, 23, 2.6);
+  svText(g, ['v0.9', 'BETA', 'OLD', 'v1.0'][i % 4], w / 2 + 6, 25, 13, '#5a3a1c'); line(g, '#0b1520', 3, 14, 30, 12, 40, 18, 46); line(g, i % 2 ? '#c43a4f' : '#2f8fa0', 3, w - 22, 30, w - 18, 42, w - 26, 50);
   line(g, 'rgba(6,14,24,.75)', 2, 34, 1, 30, 9, 37, 16, 33, 29); if (hot) { line(g, 'rgba(6,14,24,.8)', 2.4, 16, 1, 22, 12, 15, 29); for (let k = 0; k < 3; k++) { const q = (t * 0.13 + k * 0.33) % 1; disc(g, '#ffd98a', w * (0.2 + k * 0.3), 30 + q * 26, 2.6 * (1 - q)); } }
 }
 function svBeanbag(g, t, sq) { // every campus has one
@@ -648,7 +649,7 @@ function svSign(g, lines, w, h) { // freeway green
 const SV_SAY = ['', 'Open your books!', 'Required reading!', 'Pop quiz!', 'Excellent footwork!', 'Now show your working!', 'Finals week, everyone!', 'Splendid. Class dismissed!', 'Correct! Top marks!', 'Not quite. Try again!'];
 const SV_COVERS = ['#c41230', '#2f7fc4', '#2f9e5b', '#8a4fb0', '#d9822b'];
 function svSay(i, n = 90) { svState.line = i; svState.lineT = n; }
-const svWindup = () => { const two = boss && boss.phase === 2; return [0, two ? 38 : 46, two ? 58 : 70, two ? 122 : 146][svState.mode]; };
+const svWindup = () => { const two = boss && boss.phase === 2; return [0, two ? 38 : 46, two ? 68 : 72, two ? 136 : 150][svState.mode]; };
 function svBook(g, w, h, c) { // closed textbook, spine to the left
   box(g, '#ffffff', -w / 2 - 3, -h / 2 - 3, w + 6, h + 6, 6); box(g, svMix(c, '#000000', 0.45), -w / 2, -h / 2, w, h, 4); box(g, '#fff6e2', -w / 2 + 5, -h / 2 + 2.5, w - 7, h - 5, 2); for (let i = 1; i < 4; i++) line(g, 'rgba(150,120,80,.4)', 1, -w / 2 + 6, -h / 2 + 3 + i * (h - 6) / 4, w / 2 - 3, -h / 2 + 3 + i * (h - 6) / 4);
   box(g, c, -w / 2, -h / 2, w - 1, h * 0.26, 3); box(g, c, -w / 2, h / 2 - h * 0.26, w - 1, h * 0.26, 3); box(g, c, -w / 2, -h / 2, w * 0.2, h, 3); box(g, 'rgba(255,255,255,.45)', -w / 2 + 3, -h / 2 + 2, w - 9, 2, 1); box(g, '#ffd76a', -w / 2 + w * 0.06, -h * 0.2, w * 0.07, h * 0.4, 1);
@@ -667,6 +668,7 @@ function svUpdateDudley(b) {
       if (a > 36) p.life = 1;
     } else if (p.kind === 3 && p.y + p.vy + p.h > GROUND_Y - 4) dust(p.x + p.w / 2, GROUND_Y, 2, 2);
   }
+  if (!S.begun) { S.begun = 1; b.attackTimer = Math.max(b.attackTimer, b.attackCooldown - 45); }
   if (two && !S.finals) { S.finals = 1; svSay(6, 110); }
   if (S.flee > 0) { S.flee--; b.vx = S.dir * 6.5; if (b.x < b.startX - b.patrol + 8 || b.x > b.startX + b.patrol - 8) S.flee = 0; return; }
   if (!S.mode) { if (Math.abs(b.vx) !== pace) b.vx = (Math.sign(b.vx) || S.dir) * pace; if (two && b.animTimer % 118 === 0 && !b.vy) b.vy = -11.5; return; }
@@ -675,12 +677,13 @@ function svUpdateDudley(b) {
   if (S.mode === 1) {
     b.vx = 0; const n = two ? 3 : 2, gap = two ? 17 : 24;
     if (c >= ready && (c - ready) % gap === 0 && (c - ready) / gap < n) {
-      const far = Math.abs(me - mid) + ((c - ready) / gap - 0.5) * 70; bossShoot({ x: mid + side * 26 - 18, y: b.y - 30, vx: side * Math.max(3.2, Math.min(7.4, far / 50)), vy: -7.5, gravity: 0.34, bounces: 2, w: 36, h: 28, life: 190, kind: 1, i: (S.turn + c) % 5 }); playSound('jump');
+      const far = Math.abs(me - mid) + ((c - ready) / gap - 0.5) * 70; const close = Math.abs(me - mid) < 150; // never point-blank: with Scotty beside him, the book sails clear
+      bossShoot({ x: mid + side * (close ? 78 : 26) - 18, y: b.y - (close ? 44 : 30), vx: side * Math.max(close ? 5 : 3.2, Math.min(7.4, far / 50)), vy: -7.5, gravity: 0.34, bounces: 2, w: 36, h: 28, life: 190, kind: 1, i: (S.turn + c) % 5 }); playSound('jump');
     }
     if (c > ready + n * gap + 6) svEndLesson(b);
   } else if (S.mode === 2) {
     b.vx = 0;
-    if (c === ready) { const n = two ? 9 : 8; for (const lean of two ? [S.lean, -S.lean] : [S.lean]) for (let i = 0; i < n; i++) bossShoot({ x: S.base - 20, y: GROUND_Y - 40 - i * 40, w: 40, h: 30, life: 60, kind: 2, base: S.base, lean, i }); playSound('crumble'); screenShake = reducedMotion ? 0 : 3; }
+    if (c === ready) { const n = two ? 6 : 8; for (const lean of two ? [S.lean, -S.lean] : [S.lean]) for (let i = 0; i < n; i++) bossShoot({ x: S.base - 20, y: GROUND_Y - 40 - i * 40, w: 40, h: 30, life: 60, kind: 2, base: S.base, lean, i }); playSound('crumble'); screenShake = reducedMotion ? 0 : 3; }
     if (c > ready + 52) svEndLesson(b);
   } else {
     b.vx = c < 50 ? 0 : S.dir * pace * 0.7; if (b.x <= b.startX - b.patrol) S.dir = 1; else if (b.x >= b.startX + b.patrol) S.dir = -1;
@@ -692,18 +695,18 @@ function svUpdateDudley(b) {
 }
 function svEndLesson(b) { svState.mode = 0; svState.clock = 0; b.attackTimer = 0; b.vx = svState.dir * 3; }
 function svTeach(b) { // start the next lesson; every one gives at least 38 frames of warning
-  const S = svState; S.dir = Math.sign(b.vx) || S.dir; S.mode = (b.phase === 2 ? [2, 1, 3, 1] : [1, 2, 3, 1])[S.turn++ % 4]; S.clock = 0; svSay(S.mode, 80);
-  if (S.mode === 2) { const me = player.x + 24, mid = b.x + b.w / 2; S.lean = Math.sign(me - mid) || 1; S.base = S.lean > 0 ? Math.max(mid + 74, me - 250) : Math.min(mid - 74, me + 250); if (b.phase === 2) S.base = S.lean > 0 ? Math.max(mid + 74, me - 150) : Math.min(mid - 74, me + 150); }
+  const S = svState; S.dir = Math.sign(b.vx) || S.dir; S.mode = (b.phase === 2 ? [2, 3, 2, 1] : [1, 3, 2, 1])[S.turn++ % 4]; S.clock = 0; svSay(S.mode, 80);
+  if (S.mode === 2) { const me = player.x + 24, mid = b.x + b.w / 2; S.lean = Math.sign(me - mid) || 1; S.base = S.lean > 0 ? Math.max(mid + 74, me - 250) : Math.min(mid - 74, me + 250); if (b.phase === 2) S.base = S.lean > 0 ? Math.max(mid + 74, me - 180) : Math.min(mid - 74, me + 180); }
   if (S.mode === 3) S.quiz = (S.quiz + 1) % SV_QUIZ.length;
 }
 function svStomped(b) { // well played: he hops clear, puts his book up and carries on teaching
-  const S = svState; S.mode = 0; S.clock = 0; S.dir = b.x > b.startX ? -1 : 1; S.flee = 44; b.vy = -12; b.attackTimer = b.attackCooldown - 58; if (b.hp > Math.ceil(b.maxHP / 2)) svSay(4, 90); else if (b.phase === 2) svSay(5, 90);
+  const S = svState; S.mode = 0; S.clock = 0; S.dir = Math.sign(b.x + 16 - player.x) || 1; if (Math.abs(b.x + S.dir * 150 - b.startX) > b.patrol) S.dir *= -1; S.flee = 44; // away from Scotty if there is room b.vy = -12; b.attackTimer = b.attackCooldown - 58; if (b.hp > Math.ceil(b.maxHP / 2)) svSay(4, 90); else if (b.phase === 2) svSay(5, 90);
 }
 function svLessonMarks(g) { // floor markings and the tottering tower; origin at the middle of the arena, on the ground
   if (gameState !== 'bossFight' || !boss || !boss.alive) return;
   const S = svState, X = x => x - SVX.screen, ready = svWindup();
   if (S.mode === 3) {
-    const ok = SV_QUIZ[S.quiz].ok, late = Math.min(1, Math.max(0, (S.clock - ready + 84) / 24)), beat = 0.5 + 0.5 * Math.sin(S.clock * (0.2 + 0.2 * S.clock / ready));
+    const ok = SV_QUIZ[S.quiz].ok, late = Math.min(1, Math.max(0, (S.clock - ready + 94) / 24)), beat = 0.5 + 0.5 * Math.sin(S.clock * (0.2 + 0.2 * S.clock / ready));
     for (let z = 0; z < 3; z++) {
       const x = X(svZoneX(z)) + 6, w = 420, bad = z !== ok, col = bad && late > 0 ? svMix(SV_ZONE[z], '#ff2d46', late) : SV_ZONE[z], a = bad ? 0.3 + late * beat * 0.35 : 0.34 + late * 0.2;
       g.globalAlpha = a; g.fillStyle = lin(g, 0, -330, 0, 0, alphaHex(col, 0), col); g.fillRect(x, -330, w, 330); g.globalAlpha = 1; box(g, col, x, -10, w, 10, 4);
@@ -711,7 +714,7 @@ function svLessonMarks(g) { // floor markings and the tottering tower; origin at
     }
   }
   if (S.mode === 2 && S.clock < ready) {
-    const k = Math.min(1, S.clock / 22), n = boss.phase === 2 ? 9 : 8, reach = 24 + n * 40, pulse = 0.5 + 0.5 * Math.sin(S.clock * 0.35), sides = boss.phase === 2 ? [S.lean, -S.lean] : [S.lean], bx = X(S.base);
+    const k = Math.min(1, S.clock / 22), n = boss.phase === 2 ? 6 : 8, reach = 24 + n * 40, pulse = 0.5 + 0.5 * Math.sin(S.clock * 0.35), sides = boss.phase === 2 ? [S.lean, -S.lean] : [S.lean], bx = X(S.base);
     for (const m of sides) { // where it will land
       g.globalAlpha = (0.13 + pulse * 0.13) * k; g.fillStyle = '#ff2d46'; g.beginPath(); g.moveTo(bx, 0); g.arc(bx, 0, reach, -Math.PI / 2, m > 0 ? 0 : -Math.PI, m < 0); g.closePath(); g.fill(); g.globalAlpha = 1;
       box(g, '#7a0b1f', Math.min(bx, bx + m * reach), -12, reach, 12, 3); for (let i = 0; i < n + 1; i++) { const x = bx + m * (10 + i * 38 + (S.clock * 1.4 % 38)); if (Math.abs(x - bx) < reach - 20) poly(g, '#ffd24d', x, -11, x + m * 11, -6, x, -1, x + m * 9, -1, x + m * 20, -6, x + m * 9, -11); }
@@ -780,12 +783,12 @@ registerCity({
     '0000000000000000R0030000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000022000000000000000000000000000000000000000000',
     '000000000000000000000000003030000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000030000000000000000000000000000000000',
     '000000000000000000000000002220000000000000000030000000000000000000000004000000000000000000000000300000300000000000000000000000300111000001100000000000000000000000000',
-    '000000000000000000000000000000000000000000000222000000000000000118822222222000000000000000000000000001110000000000000000000000000111003001100000000000000000000000000',
-    '000000000000000000000000000000000000000000000000000e000000000001100000000000000003000000000000000000011100000000033000000000000001110000011000e0000000000000000000000',
-    '00000000303000000000300000000003000300000030000000000000033000011000000000000000000000000600e000000001110000000000000000000000300111000001100000060000000000000000000',
-    '000000002220000030000000000400000000000002220000000000000000000110000000000000000088000022000000000001110000000000000000000000000111000001100000222000000000000000000',
-    '000000000000001111100000001110000000000000000000000000000110000110000000000000088000000000000000000001110000000000000000000000000111000001100000000000000000000005000',
-    '0000000000400011111000007011100000000000004000000000000c011000011070R030300000000000000000004000000001110000009999990000v00000000111000001100v0v000c00000000000000000',
+    '0000000000000000000000000000000000000000000002220000e000000000011882222222200000000000000000e00000000111000000000000000000000000011100300110000e000000000000000000000',
+    '000000000000000000000000000000000000000000000000000000000000000110000000000000000030000000000000000001110000000003300000000000000111000001100000000000000000000000000',
+    '000000003030000000003000000000030003000000300000000000000330000110000000000000000000000006000000000001110000000000000000000000300111000001100000060000000000000000000',
+    '000000002220000030000000000400000000000002220000000000000000000110000000000000000008880022000000000001110000000000000000000000000111000001100000222000000000000000000',
+    '000000000000001111100000001110000000000000000000000000000110000110000000000000088800000000000000000001110000000000000000000000000111000001100000000000000000000005000',
+    '0000000000400011111000007011100000000000004000000000000c011000011070R03030000000000000000000c00000000111000000999999900000v0000001110000011000v0000000000000000000000',
     '111111111111111111110011111110000000011111111001111111111111111111111111111111000000001111111111111111111111111111111111111100000111000001111111111111111111111111111',
     '111111111111111111110011111110000000011111111001111111111111111111111111111111000000001111111111111111111111111111111111111100000111000001111111111111111111111111111',
   ],
@@ -795,7 +798,7 @@ registerCity({
     { c: 60, r: 12.6, dr: -5.8, period: 500, skin: 'crane' },
     { c: 71, r: 3, dc: 8, period: 480, skin: 'crane' },
     { c: 96.4, r: 12.6, dc: 1.5, dr: -5.6, period: 540, skin: 'crane' },
-    { c: 106.4, r: 11, w: 4, dc: 7, period: 520, skin: 'car' },
+    { c: 106.4, r: 11, w: 4, dc: 8, period: 540, skin: 'car' },
   ],
   drafts: [{ c: 124, r: 3, w: 5, h: 12 }, { c: 132, r: 3, w: 5, h: 12 }],
   checkpoints: [39, 76, 105, 139],
@@ -812,11 +815,13 @@ registerCity({
       const r = seeded(8); for (let i = 0; i < 46; i++) { const x = (77.4 - 81) * T + Math.floor(r() * 7) * 78 + 56 - r() * 10, y = -340 + Math.floor(r() * 13) * 25, p = 40 + r() * 80, c = ['#7dff9a', '#ffc93c', '#ff5a6a', '#6fd8ff'][Math.floor(r() * 4)]; if ((t + i * 17) % p > p * 0.45) { g.globalAlpha = 0.8; box(g, c, x, y, 5, 4, 1); } } g.globalAlpha = 1;
     } },
   ],
-  start() { Object.assign(svState, { cover: 1, mode: 0, clock: 0, turn: 0, quiz: -1, base: 0, lean: 1, line: 0, lineT: 0, flee: 0, finals: 0, dir: -1 }); },
+  start() { Object.assign(svState, { cover: 1, mode: 0, clock: 0, turn: 0, quiz: -1, base: 0, lean: 1, line: 0, lineT: 0, flee: 0, finals: 0, begun: 0, dir: -1 }); },
   state: svState,
   tick() {
     const mid = player.x + 24, inside = mid > SVX.lab0 && mid < SVX.lab1 && player.y > 8.4 * T;
     svState.cover += ((inside ? 0 : 1) - svState.cover) * 0.13;
+    const lid = mid > SVX.inlet - 20 && mid < SVX.outlet + 20 ? 124 : mid > SVX.door && mid < SVX.out ? 10 : -999; // indoors there is a roof, so nobody leaps out of sight
+    if (player.y < lid && !player.dead) { player.y = lid; player.vy = Math.max(player.vy, 0); }
     if (player.dead || gameMode === 2 || mid < SVX.inlet + 100 || mid > SVX.outlet) return; // a steady headwind in the tunnel
     const push = player.onGround ? (player.vx > 0.5 ? 2.4 : 0) : 2.6; // standing still, he digs his paws in
     player.x -= push;
@@ -944,7 +949,8 @@ registerCity({
     box(g, '#25445c', -9, 11, 46, 25, 4); box(g, lin(g, -9, 11, 37, 36, '#7fe9f2', '#3aa7dc'), -6.5, 13.5, 41, 20, 2); line(g, '#ffffff', 2.4, 4, 19, 0, 23.5, 4, 28); line(g, '#ffffff', 2.4, 24, 19, 28, 23.5, 24, 28); line(g, '#ffffff', 2.4, 16, 18, 12, 29); box(g, '#c9d6de', -14, 35, 56, 5, 2.5);
   },
   boss: {
-    name: 'Dudley', title: 'Sr. Associate Dean for Education', hp: 4, speed: 3, cooldown: 110, shotSpeed: 4, glow: '#7fd0ff', guard: 330,
+    name: 'Dudley', title: 'Sr. Associate Dean for Education', hp: 4, speed: 3, cooldown: 110, shotSpeed: 4, glow: '#7fd0ff', guard: 330, near: true, // every lesson gives 38 frames of warning or more
+   
     paint: paintDudley, projectile: svProjectile, attack: svTeach, update: svUpdateDudley, stomped: svStomped,
   },
 });

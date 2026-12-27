@@ -331,10 +331,10 @@ let castStomps = 0;
 function castQuip(e) { const q = CAST_QUIPS[e.type] || ['NICE!']; return q[(castStomps - 1) % q.length]; }
 function castStomped(e) { // called once, at the moment of the stomp
   const s = castMind(e), x = e.x + e.w / 2, y = e.y + 26; s.stomp = frameCount; s.floor = castFloor(x, e.y + e.h - 6); castStomps++;
-  if (e.type === 'profRedPen') for (let i = 0; i < 5; i++) fxAdd({ x: x + (i - 2) * 9, y, vx: (i - 2) * 1.3, vy: -3.4 - (i % 2) * 1.6, g: 0.11, drag: 0.97, kind: 'confetti', look: 'sheet', life: 74 + i * 6, size: 1 });
-  else if (e.type === 'flyer') for (let i = 0; i < 7; i++) fxAdd({ x: x + (i - 3) * 8, y, vx: (i - 3) * 0.9, vy: -1.6 - (i % 3), g: 0.05, drag: 0.96, kind: 'confetti', look: 'feather', life: 62 + i * 5, size: 1 });
-  else if (e.type === 'charger') for (let i = 0; i < 14; i++) { const a = -Math.PI * (0.1 + 0.8 * i / 13); fxAdd({ x, y: y + 8, vx: Math.cos(a) * 5, vy: Math.sin(a) * 6.4, g: 0.24, kind: 'bit', look: 'drop', color: i % 3 ? '#6b3a1c' : '#c99058', size: 3 + i % 4, life: 44 }); }
-  else for (let i = 0; i < 7; i++) fxAdd({ x, y, vx: (i - 3) * 1.4, vy: -4 - (i % 3), g: 0.2, kind: 'bit', look: 'cog', color: i % 2 ? '#e9b13c' : '#c3cad8', size: 4 + i % 3, life: 46 });
+  if (e.type === 'profRedPen') for (let i = 0; i < 5; i++) fxAdd({ under: true, x: x + (i - 2) * 9, y, vx: (i - 2) * 1.3, vy: -3.4 - (i % 2) * 1.6, g: 0.11, drag: 0.97, kind: 'confetti', look: 'sheet', life: 74 + i * 6, size: 1 });
+  else if (e.type === 'flyer') for (let i = 0; i < 7; i++) fxAdd({ under: true, x: x + (i - 3) * 8, y, vx: (i - 3) * 0.9, vy: -1.6 - (i % 3), g: 0.05, drag: 0.96, kind: 'confetti', look: 'feather', life: 62 + i * 5, size: 1 });
+  else if (e.type === 'charger') for (let i = 0; i < 14; i++) { const a = -Math.PI * (0.1 + 0.8 * i / 13); fxAdd({ under: true, x, y: y + 8, vx: Math.cos(a) * 5, vy: Math.sin(a) * 6.4, g: 0.24, kind: 'bit', look: 'drop', color: i % 3 ? '#6b3a1c' : '#c99058', size: 3 + i % 4, life: 44 }); }
+  else for (let i = 0; i < 7; i++) fxAdd({ under: true, x, y, vx: (i - 3) * 1.4, vy: -4 - (i % 3), g: 0.2, kind: 'bit', look: 'cog', color: i % 2 ? '#e9b13c' : '#c3cad8', size: 4 + i % 3, life: 46 });
 }
 const CAST_LOOK = { // extra particle looks, see FX_LOOK in 60_items.js
   sheet(p, x) { ctx.save(); ctx.translate(x, p.y); ctx.rotate(Math.sin(p.life * 0.09) * 0.7); ctx.scale(1, 0.45 + Math.abs(Math.cos(p.life * 0.11)) * 0.55); putSprite(ctx, sprite('cast:sheet', 26, 30, g => { box(g, '#b7b3cc', -9.6, -12, 20, 25, 1.6); box(g, '#ffffff', -10.4, -13, 20, 25, 1.6); for (let i = 0; i < 3; i++) line(g, '#c3c0d6', 1.3, -7, 2 + i * 3.6, 6 - i * 2, 2 + i * 3.6); g.font = '13px ' + FD; g.textAlign = 'center'; g.fillStyle = '#1f9f5f'; g.fillText('A+', 0, -1.4); }), 0, 0); ctx.restore(); },

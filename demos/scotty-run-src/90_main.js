@@ -56,7 +56,7 @@ function savedRun() { const r = store.get('run'); return r && CITIES[r.level] &&
 
 function update() {
   if (paused) {
-    if (pressed.Space) paused = false;
+    if (pressed.Space) paused = false; else if (pressed.KeyL) openPauseBook();
     pressed = {};
     return;
   }

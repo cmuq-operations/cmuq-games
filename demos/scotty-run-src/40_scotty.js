@@ -430,6 +430,7 @@ function dust(x, y, n, v) {
   fxSurface(x, y, n, v);
 }
 function drawScotty(x, y, facing, animFrame, invincible) {
+  drawParticles(true); // scores and flashes go behind him
   if (!player.dead && invincible > 0 && screenShakeAge() > 12 && Math.floor(invincible / 4) % 2 === 0) return;
   const A = anim, rim = city().rim, flying = !player.onGround, speed = Math.min(1, Math.abs(player.vx) / 4), hurt = gameMode !== 2 && screenShakeAge() < 26;
   const hold = fxHold(); // a stomp lingers for an instant, in the drawing only

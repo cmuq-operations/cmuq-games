@@ -215,17 +215,17 @@ const fxRnd = (a, b) => a + Math.random() * (b - a);
 // Everything the core announces with a floating score lands here, and gets its flourish
 function popText(x, y, text, color = '#fff') {
   let size = 30;
-  if (text === '+100') { const n = fxCoin(x); if (n) { size = 28 + Math.min(n, 10) * 1.6; color = FX_LADDER[Math.min(n, FX_LADDER.length) - 1]; } }
-  else if (text === '+200') { size = 26; fxStomp(x, y); x -= player.facing * 62; y += 14; } // beside him, not across him
+  if (text === '+100') { y -= 14; const n = fxCoin(x); if (n) { size = 28 + Math.min(n, 10) * 1.6; color = FX_LADDER[Math.min(n, FX_LADDER.length) - 1]; } }
+  else if (text === '+200') { size = 28; fxStomp(x, y); x -= player.facing * 74; y += 14; } // on the side he is not heading for
   else if (text === '+500') { fx.pause = { f: frameCount, x: player.x, y: player.y }; fxBurst(x, y + 50, 9, '#ffd24d', 5); }
   else if (text === '+2 LIVES' || text === '+250') fxShield(x, y + 34);
   else if (text === '+250 EXTRA CREDIT') fxRelic(x, y + 34);
-  const note = { x, y, vx: 0, vy: -1.5, life: 50, max: 50, color, size: 0, kind: 'text', text, font: size };
+  const note = { x, y, vx: 0, vy: -1.5, life: 50, max: 50, color, size: 0, kind: 'text', text, font: size, under: true };
   if (text === '+100') { if (fx.note && Math.abs(fx.note.x - x) < 130) fx.note.life = Math.min(fx.note.life, 7); fx.note = note; } // one tally at a time along a row of coins
   particles.push(note);
 }
-function fxWord(x, y, text, color, size = 27, life = 58) { particles.push({ x, y, vx: 0, vy: -1.5, life, max: life, color, size: 0, kind: 'text', text, font: size, pop: true }); }
-function fxBurst(x, y, n, color, v, look = 'star') { for (let i = 0; i < n; i++) { const a = (i + Math.random() * 0.6) / n * TAU; fxAdd({ x, y, vx: Math.cos(a) * v * fxRnd(0.7, 1.2), vy: Math.sin(a) * v * fxRnd(0.7, 1.2), color, look, life: 26 + Math.random() * 12, size: fxRnd(7, 12), drag: 0.92 }); } }
+function fxWord(x, y, text, color, size = 27, life = 58) { particles.push({ x, y, vx: 0, vy: -1.5, life, max: life, color, size: 0, kind: 'text', text, font: size, pop: true, under: true }); }
+function fxBurst(x, y, n, color, v, look = 'star') { for (let i = 0; i < n; i++) { const a = (i + Math.random() * 0.6) / n * TAU; fxAdd({ x, y, vx: Math.cos(a) * v * fxRnd(0.7, 1.2), vy: Math.sin(a) * v * fxRnd(0.7, 1.2), color, look, life: 26 + Math.random() * 12, size: fxRnd(7, 12), drag: 0.92, under: true }); } }
 function fxCoin(x) { // returns how many coins he has caught in a row
   const c = collectibles.find(c => c.collected && !c.shown && Math.abs(c.x + 24 - x) < 1);
   if (!c) return 0;
@@ -243,16 +243,16 @@ function fxStomp(x, y) {
   if (!e) return;
   if (gameMode !== 2) fx.pause = { f: frameCount, x: player.x, y: player.y };
   castStomped(e);
-  fxAdd({ x, y: e.y + 10, look: 'impact', life: 8, size: 62 });
+  fxAdd({ x, y: e.y + 10, look: 'impact', life: 8, size: 62, under: true });
   fxBurst(x, e.y + 14, 4, '#ffd24d', 6);
-  fxWord(x - player.facing * 62, y - 11, castQuip(e), '#ffe9b0', 21, 40);
+  fxWord(x - player.facing * 74, y - 13, castQuip(e), '#ffe9b0', 25, 44);
 }
 function fxShield(x, y) {
-  fxAdd({ x, y, look: 'halo', life: 28, color: '#ffd24d', size: 96 });
-  for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; fxAdd({ x, y, vx: Math.cos(a) * 3.2, vy: Math.sin(a) * 3.2 - 1, look: 'heart', life: 44, size: fxRnd(8, 13), color: i % 2 ? '#ff5f78' : '#ffffff', drag: 0.94 }); }
+  fxAdd({ x, y, look: 'halo', life: 28, color: '#ffd24d', size: 96, under: true });
+  for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; fxAdd({ x, y, vx: Math.cos(a) * 3.2, vy: Math.sin(a) * 3.2 - 1, look: 'heart', life: 44, size: fxRnd(8, 13), color: i % 2 ? '#ff5f78' : '#ffffff', drag: 0.94, under: true }); }
 }
 function fxRelic(x, y) {
-  fxAdd({ x, y, look: 'halo', life: 40, color: '#aef5ff', size: 170 }); fxAdd({ x, y, look: 'halo', life: 30, color: '#ffffff', size: 100 });
+  fxAdd({ x, y, look: 'halo', life: 40, color: '#aef5ff', size: 170, under: true }); fxAdd({ x, y, look: 'halo', life: 30, color: '#ffffff', size: 100, under: true });
   fxBurst(x, y, 16, '#aef5ff', 7, 'glint'); fxBurst(x, y, 8, '#ffffff', 4, 'glint');
 }
 function fxHold() { // offset that keeps Scotty planted on an enemy for a few frames
@@ -301,7 +301,7 @@ function fxSplash(x, up) {
 function fxStep() { // once per game step
   fx.tick++;
   for (const p of particles) { if (p.g) p.vy += p.g; if (p.drag) { p.vx *= p.drag; p.vy *= p.drag; } }
-  if (screenShakeAge() === 1 && gameMode !== 2) { fxAdd({ x: player.x + 24 + player.facing * 22, y: player.y + 26, look: 'impact', life: 8, size: 42 }); fxAdd({ x: player.x + 24, y: player.y + 28, look: 'halo', life: 14, size: 58, color: '#ff8a80' }); }
+  if (screenShakeAge() === 1 && gameMode !== 2) { fxAdd({ x: player.x + 24 + player.facing * 22, y: player.y + 26, look: 'impact', life: 8, size: 42, under: true }); fxAdd({ x: player.x + 24, y: player.y + 28, look: 'halo', life: 14, size: 58, color: '#ff8a80', under: true }); }
   // in and out of the water at the bottom of a pit
   const x = player.x + 24, wet = player.y + 40 > 908;
   if (wet !== fx.wet && Math.abs(player.vy) > 2) fxSplash(x, player.vy < 0);
@@ -348,9 +348,13 @@ const FX_LOOK = { // (x, y on screen, a = life left 1..0, q = 1 - a)
 };
 Object.assign(FX_LOOK, CAST_LOOK);
 const FX_PLAIN = { '#FFD700': 'glint', '#ffd700': 'glint', '#aef5ff': 'glint', '#ff4444': 'star', '#ffffff': 'star', '#4af': 'star' }; // sprays from the core
-function drawParticles() {
+// Words, rings and flashes marked `under` are drawn by drawScotty just before he is, so nothing ever hides him
+function drawParticles(under = false) {
   ctx.lineCap = 'round';
   for (const p of particles) {
+    const back = p.under || p.ring || (!p.look && !p.kind && FX_PLAIN[p.color] && p.size !== 6); // the core's own sprays go behind him too
+    if (under ? !back : back && p.seen === frameCount) continue;
+    if (under) p.seen = frameCount;
     const x = p.x - camera.x, a = Math.max(0, Math.min(1, p.life / 40));
     if (p.look !== 'coin' && (x < -160 || x > W + 160) && p.kind !== 'text') continue;
     ctx.globalAlpha = a;

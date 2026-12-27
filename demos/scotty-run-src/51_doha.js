@@ -814,7 +814,7 @@ function dohaDecor(g, width) {
   const M = (a, b, x) => dohaMix(a, b, dohaTone(x));
   // --- the Corniche
   if (inView(g, 0, DOHA_SOUQ)) {
-    for (const c of [3.2, 14.2, 43.2]) dohaLamp(g, c * T, GROUND_Y, 176, 0);
+    for (const c of [3.2, 16.4, 43.2]) dohaLamp(g, c * T, GROUND_Y, 176, 0);
     for (const c of [23.35, 28.6, 33.4, 41.6, 44.5]) dohaBollard(g, c * T, GROUND_Y);
     if (inView(g, 500, 160)) { const x = 548; box(g, '#6b3a48', x - 44, 802, 88, 7, 3); box(g, '#8a4e52', x - 44, 778, 88, 6, 3); box(g, '#8a4e52', x - 44, 790, 88, 5, 3); for (const m of [-34, 34]) box(g, '#4a2640', x + m - 3, 780, 6, 52, 2); } // bench
     for (const [x, s] of [[956, 0.9], [1004, 0.7], [2716, 0.95], [2690, 0.6]]) dohaTrap(g, x, GROUND_Y, s);
@@ -856,8 +856,8 @@ function dohaDecor(g, width) {
     const wall = (x, w, h, color, holes) => { if (!inView(g, x, w)) return; const c = dohaMix(color, '#2a2468', 0.24); box(g, lin(g, x, 0, x + w, 0, dohaMix(c, '#ffc9a0', 0.16), c), x, GROUND_Y - h, w, h); box(g, '#e9dcff', x, GROUND_Y - h, w, 3); for (const [hx, hy, s] of holes) { box(g, dohaMix(c, '#120c38', 0.6), x + hx - 3, GROUND_Y - hy - 3, s + 6, s + 6); box(g, lin(g, 0, GROUND_Y - hy, 0, GROUND_Y - hy + s, '#ffe6a8', '#f0a860'), x + hx + 6, GROUND_Y - hy + 6, s - 6, s - 6); } };
     wall(112.4 * T, 300, 96, '#e8923a', [[24, 72, 40], [84, 72, 40], [234, 72, 40]]); wall(117.3 * T, 120, 168, '#a83a72', [[34, 140, 52]]);
     wall(128.2 * T, 170, 120, '#4a56b8', [[24, 94, 46], [96, 94, 46]]); wall(131 * T, 330, 178, '#e06a4e', [[36, 150, 54], [120, 150, 54], [204, 150, 54], [36, 74, 54], [204, 74, 54]]); wall(135.4 * T, 104, 128, '#a83a72', [[30, 98, 44]]);
-    for (const [x, h, l] of [[116.4, 232, 12], [130.6, 262, -14], [136.6, 214, 10]]) if (inView(g, x * T - 130, 260)) palmTree(g, x * T, GROUND_Y, h, { lean: l, seed: x * 10, trunk: '#241d58', leaf: '#241d58', light: '#8a80d8' });
-    for (const c of [119.2, 128.5, 136.4]) dohaLamp(g, c * T, GROUND_Y, 168, 1);
+    for (const [x, h, l] of [[116.4, 232, 12], [129.4, 262, -14], [136.6, 214, 10]]) if (inView(g, x * T - 130, 260)) palmTree(g, x * T, GROUND_Y, h, { lean: l, seed: x * 10, trunk: '#241d58', leaf: '#241d58', light: '#8a80d8' });
+    for (const c of [119.2, 130.4, 136.4]) dohaLamp(g, c * T, GROUND_Y, 168, 1);
   }
   if (inView(g, 139 * T, width)) dohaCampusFront(g);
 }
@@ -883,15 +883,15 @@ function dohaCampusFront(g) { // the CMU-Q building, home
 }
 // --- Things that move, light up or look back at you ------------------------
 const DOHA_GLASS = ['#ffb03a', '#3fc0b8', '#f0587a', '#8f7af4'];
-const DOHA_STRINGS = [[79 * T, 86.4 * T, 548, 556, 7], [86.4 * T, 93.9 * T, 556, 540, 7], [103 * T, 107 * T, 540, 600, 5]], DOHA_PARTY = [[128.5 * T, 133.4 * T, 648, 520, 11], [153.2 * T, 160 * T, 392, 366, 15]]; // lantern strings: x0, x1, y0, y1, gaps
-const DOHA_LAMPS = [[3.2, 176], [14.2, 176], [43.2, 176], [119.2, 168], [128.5, 168], [136.4, 168]];
+const DOHA_STRINGS = [[79 * T, 86.4 * T, 548, 556, 7], [86.4 * T, 93.9 * T, 556, 540, 7], [103 * T, 107 * T, 540, 600, 5]], DOHA_PARTY = [[130.4 * T, 133.4 * T, 648, 520, 7], [153.2 * T, 160 * T, 392, 366, 15]]; // lantern strings: x0, x1, y0, y1, gaps
+const DOHA_LAMPS = [[3.2, 176], [16.4, 176], [43.2, 176], [119.2, 168], [130.4, 168], [136.4, 168]];
 function dohaHang(a, b, y0, y1, t) { return [a + (b - a) * t, y0 + (y1 - y0) * t + Math.sin(t * Math.PI) * 46]; }
 function dohaLitUp(x, t) { // lamps come on just ahead of Scotty, with a flicker
   const k = (player.x + 430 - x) / 130; return k <= 0 ? 0 : k >= 1 ? 1 : k * (0.55 + 0.45 * Math.sin(t * 0.9 + x));
 }
 function dohaLitLantern(i) { return sprite('dohaLit' + i, 110, 110, g => { g.translate(0, -10); dohaLantern(g, 0, 0, 1, DOHA_GLASS[i], true); }); }
 function dohaCat(g, t) { // asleep on the carpets, one eye on the dog
-  const near = Math.abs(player.x - 100.9 * T) < 260 && player.y > 500, x = 100.9 * T, y = GROUND_Y - 85, look = player.x < x ? -1 : 1, br = Math.sin(t * 0.05) * 1.2;
+  const near = Math.abs(player.x - 100.9 * T) < 260 && player.y > 500, x = 100.9 * T, y = GROUND_Y - 73, look = player.x < x ? -1 : 1, br = Math.sin(t * 0.05) * 1.2;
   g.translate(x, y); g.strokeStyle = '#e8a05a'; g.lineWidth = 6; g.beginPath(); g.moveTo(24, -5); g.quadraticCurveTo(44, -6, 44 + Math.sin(t * 0.06) * 5, -24 + Math.sin(t * 0.06) * 6); g.stroke();
   g.fillStyle = lin(g, 0, -28, 0, 0, '#ffc27a', '#d07f3e'); g.beginPath(); g.ellipse(2, -11, 28, 13 + br, 0, 0, TAU); g.fill(); for (let i = 0; i < 4; i++) line(g, '#b8652e', 3, 2 + i * 7, -23, 0 + i * 7, -14);
   const hx = look * 17, hy = -23; disc(g, '#ffbf76', hx, hy, 12, 10.5); poly(g, '#ffbf76', hx - 11, hy - 4, hx - 9, hy - 18, hx - 1, hy - 9); poly(g, '#ffbf76', hx + 11, hy - 4, hx + 9, hy - 18, hx + 1, hy - 9);
@@ -935,10 +935,10 @@ function dohaPit(g, w, t) {
   if (c > 100) { // the sunken court at Education City: a lit pool with the tram line across it
     box(g, lin(g, 0, -34, 0, 90, '#4a4596', '#2a2468'), -6, -30, w + 12, 120); box(g, '#e9dcff', -6, -32, w + 12, 3);
     for (let x = 22; x < w - 30; x += 72) { box(g, '#1c1850', x - 3, -11, 40, 40); box(g, lin(g, 0, -8, 0, 26, '#ffe6a8', '#f0955c'), x + 3, -5, 31, 31); }
-    box(g, lin(g, 0, 78, 0, B, '#4fd0d8', '#2a6fb0', '#1a2f78'), -6, 78, w + 12, B); 
-    for (let i = 0; i < 9; i++) { const x = (i * 71 + t * 0.5) % (w - 50), y = 86 + (i * 17 % 36); g.globalAlpha = 0.35 + 0.25 * Math.sin(t * 0.05 + i); box(g, '#e6ffff', x, y, 34 + i % 3 * 12, 2, 1); } g.globalAlpha = 1;
-    for (let x = 40; x < w; x += 92) { box(g, '#2a2468', x, 62, 14, 40); box(g, '#8a80d8', x, 62, 3, 40); }
-    box(g, '#1c1850', -6, 54, w + 12, 11); box(g, '#cfc6ff', -6, 53, w + 12, 3.5);
+    box(g, lin(g, 0, 84, 0, B, '#4fd0d8', '#2a6fb0', '#1a2f78'), -6, 84, w + 12, B); 
+    for (let i = 0; i < 9; i++) { const x = (i * 71 + t * 0.5) % (w - 50), y = 91 + (i * 17 % 32); g.globalAlpha = 0.35 + 0.25 * Math.sin(t * 0.05 + i); box(g, '#e6ffff', x, y, 34 + i % 3 * 12, 2, 1); } g.globalAlpha = 1;
+    for (let x = 40; x < w; x += 92) { box(g, '#2a2468', x, 70, 14, 40); box(g, '#8a80d8', x, 70, 3, 40); }
+    box(g, '#1c1850', -6, 65, w + 12, 11); box(g, '#e4dcff', -6, 63, w + 12, 4); // the track is sound enough to stand on
     return;
   }
   const deep = c > 30 && c < 41, a = dohaTone(c * T);
@@ -1007,12 +1007,21 @@ function dohaMover(g, w, t, m) {
       q.strokeStyle = '#ffe6b8'; q.lineWidth = 1.4; q.fillStyle = 'rgba(255,230,184,.16)'; q.beginPath(); q.moveTo(-15, 20); q.quadraticCurveTo(-20, 42, 0, 43); q.quadraticCurveTo(20, 42, 15, 20); q.fill(); q.stroke(); for (const x of [-7, 0, 7]) disc(q, '#e8b0a8', x, 36 - Math.abs(x) * 0.4, 5, 3.6);
     }), w / 2, 0); return;
   }
+  if (m.look === 'track') return; // drawn with the pool
+  if (m.look === 'net') { // a fishing net strung under the surface, corks along the top
+    putSprite(g, sprite('dohaNet' + w, w + 20, 90, q => {
+      const a = -w / 2, sag = x => 34 + Math.sin((x - a) / w * Math.PI) * 6; q.save(); q.beginPath(); q.moveTo(a, 2); q.lineTo(-a, 2); q.lineTo(-a, 32); for (let x = -a; x >= a; x -= 20) q.lineTo(x, sag(x)); q.closePath(); q.clip(); q.globalAlpha = 0.75; for (let x = a - 40; x < -a; x += 13) { line(q, '#ffe0b0', 1.4, x, 0, x + 42, 42); line(q, '#ffe0b0', 1.4, x + 42, 0, x, 42); } q.restore();
+      line(q, '#8a5240', 6.5, a, 3, -a, 3); line(q, '#ffe6b8', 3.4, a, 2, -a, 2);
+    }), w / 2, 0);
+    for (let i = 0; i < w / 58; i++) { const x = 20 + i * 58, y = GROUND_Y + DOHA_WATER - m.y - 3 + Math.sin(t * 0.045 + i) * 2.4; line(g, 'rgba(255,230,184,.55)', 1.6, x, y, x, 2); disc(g, '#e8485a', x, y, 8, 6.5); disc(g, '#fff1dc', x, y - 1.5, 8, 2.2); }
+    return;
+  }
   if (m.look === 'tram') {
-    putSprite(g, sprite('dohaTram' + w, w + 70, 230, q => {
-      const a = -w / 2; glow(q, w / 2 - 4, 58, 60, '#ffe6a6', 0.75);
-      box(q, lin(q, 0, 0, 0, 82, '#ffffff', '#ded4f6', '#8f83cc'), a, 0, w, 80, 15); box(q, '#c41230', a + 3, 56, w - 6, 8); box(q, '#4a4596', a + 8, 72, w - 16, 9, 4);
-      for (let i = 0; i < 5; i++) { const x = a + 16 + i * (w - 26) / 5, door = i === 2; box(q, '#3a3480', x, 15, (w - 26) / 5 - 9, door ? 57 : 37, 6); box(q, lin(q, 0, 16, 0, 60, '#fff3c4', '#ffc878'), x + 3, 18, (w - 26) / 5 - 15, door ? 52 : 31, 4); if (door) line(q, '#3a3480', 3, x + 23, 18, x + 23, 70); else { q.fillStyle = '#5a3a68'; q.beginPath(); q.arc(x + 24, 49, 12, Math.PI, 0); q.fill(); disc(q, '#5a3a68', x + 24, 32, 6.5); if (i === 1) { poly(q, '#2a1c48', x + 12, 27, x + 24, 22, x + 36, 27, x + 24, 32); line(q, '#ffd24d', 1.8, x + 35, 27, x + 35, 34); } } }
-      for (const x of [a + 46, a + 88, w / 2 - 88, w / 2 - 46]) { disc(q, '#2a2458', x, 83, 7); disc(q, '#b8aee8', x, 83, 3); }
+    putSprite(g, sprite('dohaTram' + w, w + 70, 190, q => {
+      const a = -w / 2, n = 6, s = (w - 26) / n; glow(q, w / 2 - 4, 42, 60, '#ffe6a6', 0.75);
+      box(q, lin(q, 0, 0, 0, 58, '#ffffff', '#ded4f6', '#8f83cc'), a, 0, w, 57, 14); box(q, '#c41230', a + 3, 43, w - 6, 6); box(q, '#4a4596', a + 8, 51, w - 16, 8, 4);
+      for (let i = 0; i < n; i++) { const x = a + 16 + i * s, door = i === 2 || i === 3; box(q, '#3a3480', x, 13, s - 8, door ? 42 : 28, 5); box(q, lin(q, 0, 14, 0, 46, '#fff3c4', '#ffc878'), x + 3, 16, s - 14, door ? 37 : 22, 3); if (door) line(q, '#3a3480', 3, x + s / 2 - 4, 16, x + s / 2 - 4, 53); else for (const [d, cap] of [[15, i === 1], [37, i === 4]]) { q.fillStyle = '#5a3a68'; q.beginPath(); q.arc(x + d, 38, 8.5, Math.PI, 0); q.fill(); disc(q, '#5a3a68', x + d, 26, 5); if (cap) { poly(q, '#2a1c48', x + d - 9, 22, x + d, 18, x + d + 9, 22, x + d, 26); line(q, '#ffd24d', 1.5, x + d + 8, 22, x + d + 8, 28); } } }
+      for (const x of [a + 46, a + 84, w / 2 - 84, w / 2 - 46]) { disc(q, '#2a2458', x, 60, 6.6); disc(q, '#b8aee8', x, 60, 2.8); }
       box(q, lin(q, 0, 0, 0, 12, '#ffffff', '#cbbcf0'), a - 3, 0, w + 6, 11, 5);
     }), w / 2, 0); return;
   }
@@ -1071,29 +1080,32 @@ registerCity({
     '0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000',
     '0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000',
     '00000000000000000000000000000000000000000000000000000000000000000000000000000000003000003000000000000000000000000000000000000000000000R0000000000000000000000000',
-    '0000000000000000000000000000000000000000000000000000000000000000000000300000000000000300000300000000000000000000000000000000000000000222000000000000000000000000',
+    '0000000000000000000000000000000000000000000000000000000000000000000000300000000000000300000300000000000000000000000000000000e00000000222000000000000000000000000',
     '0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000040000000000000000000000000000000000000000003000060000000000000',
-    '0000000000000000000000000000000000030000000000000000000000000000000000301111111000000000000000222222222000000000000000000000e00000000000000000040000000000000000',
+    '0000000000000000000000000000000000030000000000000000000000000000000000301111111000000000000000222222222000000000000000000000000000000000000000040000000000000000',
     '0000000000000000000000000000000000022000000000000000000000000000000000001111111000000000000000000000000888800000000000000000000000000000003011111110300000000000',
     '0000000000000000000000000000000000000000000000000000000000000000000000001111111000000000000000000000000000000006000000000000000000000000000011111110000000000000',
     '0000000000000000030000000030000300000000000000000030000000000000300000001111111000000000000000000000000000000400000000000030003000000000000011111111110300000000',
-    '00000000000300000000000030000022200000000000000300003000000000000090011111111110011100011100000000R0000000011111000000000000000000000000007011111111110003000000',
+    '00000000000300000000000030000022200000000000000300000300000000000090011111111110011100011100000000R0000000011111000000000000000000000000007011111111110003000000',
     '0000000000000000000000000000000000000000000000000000000000000001111111111111111001110001110000000000000000011111000000000000000000000000011111111111111110000000',
-    '00000003001110000400000000000000000000000000000000000000000040011111111111111110011100011100000300000300700111110000040000000000000000c0011111111111111110000500',
-    '1111111111111111111111110000111111000000011110000000001111111111111111111111111111111111111111111111111111111111111111110000000011111111111111111111111111111111',
-    '111111111111111111111111000011111100000R011110000000001111111111111111111111111111111111111111111111111111111111111111110000000011111111111111111111111111111111',
+    '0000000300111000040000000000000000000000000000000000000000004001111111111111111001110001110000030000030070011111000004000000000000000000c11111111111111110000500',
+    '1111111111111111111111110000111111000000011110000000000111111111111111111111111111111111111111111111111111111111111111110000000011111111111111111111111111111111',
+    '111111111111111111111111000011111100000R011110000000000111111111111111111111111111111111111111111111111111111111111111110000000011111111111111111111111111111111',
   ],
   movers: [
     { c: 24.5, r: 13.42, w: 3, dr: 0.12, period: 260, look: 'skiff' },             // a soft landing under the first double jump
-    { c: 34.4, r: 12.75, w: 4, dr: 0.2, period: 230, look: 'moored' },
-    { c: 38.7, r: 12.6, w: 2, dr: 1.8, period: 330, phase: 0.1, look: 'diver' },    // ride it down for the pearl
-    { c: 45.1, r: 12.75, w: 5, dc: 3.8, period: 480, look: 'dhow' },
-    { c: 120.05, r: 12.5, w: 6, dc: 1.9, period: 400, look: 'tram' },
+    { c: 34.2, r: 12.92, w: 4, dr: 0.12, period: 230, look: 'moored' },
+    { c: 38.5, r: 12.95, w: 2, dr: 1.45, period: 330, phase: 0.1, look: 'diver' },    // ride it down for the pearl
+    { c: 45.1, r: 14, w: 9.8, look: 'net' },                                        // nobody drowns on their first day
+    { c: 45.05, r: 12.95, w: 5, dc: 4.9, period: 480, look: 'dhow' },
+    { c: 120.05, r: 14, w: 7.9, look: 'track' },
+    { c: 120.05, r: 12.95, w: 6, dc: 1.9, period: 400, look: 'tram' },
   ],
   drafts: [{ c: 69, r: 3.5, w: 3, h: 6.5, lift: 0.95 }, { c: 81, r: 3, w: 3, h: 7, lift: 0.95 }, { c: 87, r: 3, w: 3, h: 7, lift: 0.95 }],
-  checkpoints: [29, 56, 74, 113, 130],
+  checkpoints: [29, 56, 74, 113, 128],
   signs: [
     { c: 6.2, w: 330, get lines() { return ['YALLA, SCOTTY!', isTouchUI() ? 'Arrows to run, JUMP to jump' : '\u2190 \u2192 to run, SPACE to jump']; }, hideFor: 2 },
+    { c: 14, w: 270, lines: ['BOP!', 'Land on top of them'], hideFor: 2 },
     { c: 20.6, w: 300, lines: ['JUMP TWICE!', 'Jump again in the air'], hideFor: 2 },
     { c: 115.3, w: 320, lines: ['CMU-Q THIS WAY', 'Follow the smell of karak'] },
     ...dohaLiveList,

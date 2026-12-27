@@ -156,40 +156,43 @@ const Sound = (() => {
   // so coins, relics and flags are always in tune with the music
   let coinRun = 0, lastCoin = -9;
   const FX = {
-    jump: [0.90, 1, 40, 0, 0, p => p.part('jump', p.vary(0.07))],
-    doubleJump: [0.77, 1, 40, 0, 0.1, p => p.part('doubleJump', p.vary(0.07))],
-    bounce: [1.08, 2, 60, 0, 0.1, p => { p.part('boing', p.vary(0.05)); p.part('dust', 1, 0.6); }],
-    land: [0.81, 0, 90, 0, 0, p => p.part('dust', p.vary(0.14))],
-    step: [0.51, 0, 70, 0, 0, p => p.part('paw', p.vary(0.2), 0.8 + rnd() * 0.3)],
+    jump: [0.56, 1, 40, 0, 0, p => p.part('jump', p.vary(0.07))],
+    doubleJump: [0.51, 1, 40, 0, 0.1, p => p.part('doubleJump', p.vary(0.07))],
+    bounce: [0.69, 2, 60, 0, 0.1, p => { p.part('boing', p.vary(0.05)); p.part('dust', 1, 0.6); }],
+    land: [0.42, 0, 90, 0, 0, p => p.part('dust', p.vary(0.14))],
+    step: [0.22, 0, 70, 0, 0, p => p.part('paw', p.vary(0.2), 0.8 + rnd() * 0.3)],
     coin: [0.63, 2, 35, 0, 0.15, p => {
       coinRun = p.now - lastCoin < 0.75 ? coinRun + 1 : 0; lastCoin = p.now;
       const k = coinRun < 8 ? coinRun : 5 + coinRun % 3; // climbs the scale, then dances at the top
       p.note('coin', k + 6, 0.75); p.note('coin', k + 8, 1, 0.065);
     }],
     shield: [0.40, 2, 80, 0.15, 0.4, p => { for (let i = 0; i < 6; i++) p.note('harp', i + 2, 0.8, i * 0.045); p.note('glock', 10, 0.5, 0.27); p.part('shimmer', 1, 0.35, 0.1); }],
-    relic: [0.38, 3, 150, 0.45, 0.6, p => { [0, 2, 4, 5, 7, 9].forEach((s, i) => { p.note('glock', s + 3, 0.7, i * 0.085); p.note('harp', s, 0.8, i * 0.085); }); p.note('bell', 5, 0.55, 0.5); p.part('shimmer', 1, 0.6, 0.2); }],
-    checkpoint: [0.42, 2, 150, 0.2, 0.35, p => { p.part('whoosh', 1.5, 0.45); p.note('bell', 3, 0.8, 0.04); p.note('bell', 5, 1, 0.17); p.note('glock', 10, 0.4, 0.17); }],
-    stomp: [1.48, 2, 50, 0, 0, p => { p.part('thud', p.vary(0.06)); p.part('squash', p.vary(0.1), 0.8); }],
-    hit: [1.61, 3, 80, 0.4, 0, p => { p.part('ouch', p.vary(0.05)); p.part('thud', 0.9, 0.7); }],
-    bossHit: [1.83, 3, 60, 0.3, 0.15, p => { p.part('smack', p.vary(0.05)); p.part('squash', 0.7, 0.4, 0.02); }],
-    bossDefeat: [0.76, 3, 300, 0.12, 0.35, p => { // the opening of the victory tune is in C, whatever came before
-      p.key = 60; p.scale = SCALE.major; p.part('smack', 0.8, 0.7); [0, 2, 3, 5].forEach((s, i) => { p.note('brass', s, 0.62, i * 0.1, i < 3 ? 0.11 : 0.6); p.note('glock', s + 5, 0.4, i * 0.1); }); p.note('timp', -5, 0.8, 0.3); p.part('shimmer', 1, 0.5, 0.3); }],
-    clang: [1.01, 2, 80, 0.1, 0.25, p => p.part('clang', p.vary(0.05))],
-    crumble: [0.61, 1, 90, 0, 0, p => p.part('crack', p.vary(0.12))],
+    relic: [0.41, 3, 150, 0.45, 0.6, p => { [0, 2, 4, 5, 7, 9].forEach((s, i) => { p.note('glock', s + 3, 0.7, i * 0.085); p.note('harp', s, 0.8, i * 0.085); }); p.note('bell', 5, 0.55, 0.5); p.part('shimmer', 1, 0.6, 0.2); }],
+    checkpoint: [0.45, 2, 150, 0.2, 0.35, p => { p.part('whoosh', 1.5, 0.45); p.note('bell', 3, 0.8, 0.04); p.note('bell', 5, 1, 0.17); p.note('glock', 10, 0.4, 0.17); }],
+    stomp: [1.00, 2, 50, 0, 0, p => { p.part('thud', p.vary(0.06)); p.part('squash', p.vary(0.1), 0.8); }],
+    hit: [1.07, 3, 80, 0.4, 0, p => { p.part('ouch', p.vary(0.05)); p.part('thud', 0.9, 0.7); }],
+    bossHit: [1.04, 3, 60, 0.3, 0.15, p => { p.part('smack', p.vary(0.05)); p.part('squash', 0.7, 0.4, 0.02); }],
+    bossDefeat: [0.76, 3, 300, 0.12, 0.35, p => {
+      if (!/ending|buggy|scrapbook/.test(p.scene)) { p.key = 60; p.scale = SCALE.major; } // the victory tune follows, and it is in C
+      p.part('smack', 0.8, 0.7); [0, 2, 3, 5].forEach((s, i) => { p.note('brass', s, 0.62, i * 0.1, i < 3 ? 0.11 : 0.6); p.note('glock', s + 5, 0.4, i * 0.1); }); p.note('timp', -5, 0.8, 0.3); p.part('shimmer', 1, 0.5, 0.3); }],
+    clang: [0.63, 2, 80, 0.1, 0.25, p => p.part('clang', p.vary(0.05))],
+    crumble: [0.57, 1, 90, 0, 0, p => p.part('crack', p.vary(0.12))],
     whoosh: [0.26, 1, 150, 0, 0.1, p => p.part('whoosh', p.vary(0.14))],
-    throw: [0.51, 1, 60, 0, 0, p => p.part('swish', p.vary(0.12))],
-    charge: [0.65, 2, 120, 0, 0, p => p.part('growl', p.vary(0.05))],
-    warn: [0.44, 2, 160, 0, 0, p => { p.note('chip', 8, 0.8, 0, 0.07); p.note('chip', 8, 1, 0.13, 0.09); }],
+    throw: [0.39, 1, 60, 0, 0, p => p.part('swish', p.vary(0.12))],
+    charge: [0.64, 2, 120, 0, 0, p => p.part('growl', p.vary(0.05))],
+    warn: [0.49, 2, 160, 0, 0, p => { p.note('chip', 8, 0.8, 0, 0.07); p.note('chip', 8, 1, 0.13, 0.09); }],
     rage: [0.79, 3, 400, 0.4, 0.3, p => { p.part('roar', p.vary(0.04)); p.part('thunder', 1.7, 0.35); }],
-    splash: [0.64, 2, 120, 0, 0.15, p => p.part('splash', p.vary(0.08))],
+    splash: [0.47, 2, 120, 0, 0.15, p => p.part('splash', p.vary(0.08))],
     cheer: [0.49, 2, 500, 0.2, 0.2, p => p.part('cheer', p.vary(0.04))],
-    bell: [0.74, 2, 90, 0.1, 0.5, p => p.note('bell', 5, 1)],
+    bell: [0.61, 2, 90, 0.1, 0.5, p => p.note('bell', 5, 1)],
     engine: [0.30, 0, 110, 0, 0, p => p.part('engine', p.vary(0.04))], // calls every 15 frames or so blend into one hum
-    click: [0.91, 1, 30, 0, 0, p => p.part('click', p.vary(0.04))],
+    click: [0.37, 1, 30, 0, 0, p => p.part('click', p.vary(0.04))],
     page: [0.27, 1, 90, 0, 0.1, p => p.part('page', p.vary(0.08))],
     paint: [0.36, 1, 90, 0, 0.05, p => p.part('paint', p.vary(0.14))],
-    steam: [0.24, 1, 120, 0, 0.1, p => p.part('steam', p.vary(0.08))],
-    thunder: [1.07, 2, 400, 0.25, 0.3, p => p.part('thunder', p.vary(0.1))],
+    spray: [0.32, 1, 60, 0, 0, p => p.part('swish', 0.8 * p.vary(0.12))],
+    splat: [0.56, 1, 60, 0, 0.1, p => { p.part('squash', 1.3 * p.vary(0.1)); p.part('splash', 1.7, 0.6); }],
+    steam: [0.22, 1, 120, 0, 0.1, p => p.part('steam', p.vary(0.08))],
+    thunder: [1.20, 2, 400, 0.25, 0.3, p => p.part('thunder', p.vary(0.1))],
   };
 
   // ========================================================================
@@ -248,7 +251,7 @@ const Sound = (() => {
 
     // --- Kigali: two marimbas that interlock, ikembe thumb piano, flute, and a row of ingoma drums, in 12/8
     kigali: {
-      bpm: 114, beat: 3, key: 65, scale: 'major', vol: 0.77, form: 'I A B C D E',
+      bpm: 114, beat: 3, key: 65, scale: 'major', vol: 0.76, form: 'I A B C D E',
       ch: {
         ma: ['marimba', 'a', 0.32, -0.45, 0.18, 60], mb: ['marimba', 'a', 0.33, 0.45, 0.18, 65], ike: ['kalimba', 'm', 0.46, 0, 0.25, 0], mar: ['marimba', 'm', 0.57, -0.1, 0.2, 0], flu: ['nay', 'm', 0.27, 0.1, 0.4, 0], glo: ['glock', 'm', 0.19, 0.3, 0.4, 0],
         str: ['warm', 'p', 0.082, 0, 0.35, 53], bas: ['bass', 'b', 0.40, 0, 0.03, 36],
@@ -264,7 +267,7 @@ const Sound = (() => {
 
     // --- Silicon Valley: sunny synth funk with a clavinet, a busy bass and a computer thinking out loud
     valley: {
-      bpm: 108, swing: 0.12, key: 64, scale: 'major', vol: 0.76, form: 'I A B C D E',
+      bpm: 108, swing: 0.12, key: 64, scale: 'major', vol: 0.75, form: 'I A B C D E',
       ch: {
         syn: ['lead', 'm', 0.25, 0, 0.22, 0, { echo: [3, 0.28] }], dbl: ['epiano', 'm', 0.33, 0.15, 0.2, 0], clv: ['clav', 's', 0.18, -0.4, 0.08, 59], epi: ['epiano', 's', 0.20, 0.35, 0.2, 57], chp: ['chip', 'a', 0.073, 0.45, 0.25, 71], brs: ['brass', 's', 0.17, 0.2, 0.2, 59],
         str: ['warm', 'p', 0.083, 0, 0.3, 56], bas: ['synbass', 'b', 0.27, 0, 0, 33],
@@ -280,7 +283,7 @@ const Sound = (() => {
 
     // --- Miami: warm electro in C minor, a son clave underneath, brass answering the synth, and sunset chords in the middle
     miami: {
-      bpm: 114, key: 60, scale: 'minor', vol: 0.76, form: 'I A B C D E',
+      bpm: 114, key: 60, scale: 'minor', vol: 0.77, form: 'I A B C D E',
       ch: {
         syn: ['lead', 'm', 0.25, 0, 0.25, 0, { echo: [3, 0.28] }], trp: ['brass', 'm', 0.32, 0.08, 0.28, 0], hrn: ['brass', 's', 0.20, -0.2, 0.22, 60], pno: ['piano', 'a', 0.29, 0.35, 0.18, 67], epi: ['epiano', 'm', 0.42, -0.2, 0.3, 0],
         str: ['warm', 'p', 0.081, 0, 0.35, 55], bas: ['synbass', 'b', 0.24, 0, 0, 36],
@@ -327,7 +330,7 @@ const Sound = (() => {
 
     // --- The buggy race: banjo rolls, whistle and handclaps, and a lift of a whole tone for the last lap
     buggy: {
-      bpm: 158, key: 62, scale: 'major', vol: 0.83, form: 'I A B C D E',
+      bpm: 158, key: 62, scale: 'major', vol: 0.82, form: 'I A B C D E',
       ch: {
         whi: ['whistle', 'm', 0.25, 0.05, 0.25, 12], fid: ['fiddle', 'm', 0.26, -0.1, 0.2, 0], ban: ['banjo', 'a', 0.24, 0.35, 0.1, 57], bjm: ['banjo', 'm', 0.47, 0.2, 0.12, 0], gtr: ['guitar', 's', 0.21, -0.35, 0.1, 52],
         str: ['strings', 'p', 0.067, 0, 0.3, 57], bas: ['bass', 'b', 0.39, 0, 0.02, 38],
@@ -354,15 +357,16 @@ const Sound = (() => {
       C: { n: 8, c: 'C|Am G|F|G|C|Am F|Dm G|C', brs: CALL + '| 4:3 5:1 6:4 8:4 6:4 | 9:4 7:1 9:3 5:8 | 1:4 5:4 6:1 8:3 10:4 | 10:3 9:1 8:4 6:1 8:3 6:4 | 4 6 9:1 8:3 7 9 12:1 9:3 | 8:1 10:3 8:8 -:4', pip: '1:4^ 5:4 6:1 8:3 5:4^ | 3 5 6:1 3:3 2:8 | 4:3^ 5:1 6:4 8:4^ 6:4 | 5:4 2:1 5:3 5:8^ | 1:4^ 5:4 6:1 8:3 8:4^ | 8:3 6:1 5:4 6:1 8:3 6:4 | 4 6 6:1 8:3 5 5 7:1 7:3 | 8:4^ 8:8 -:4', whi: '-:112 | -:8 8 5 6 7', mlt: '0.2.1.3.2.1.3.2.', str: 1, hrp: '0.1.2.3.4.3.2.1.', bas: '1...5...1...5...', tmp: '1.......1.......|1.......1...1.1.', kik: 'x...x...x...x...', snr: 'o.xoo.x.o.xoo.xx', clp: '....x.......x...', tmb: '..x...x...x...x.', crs: 'x||||x|||', fill: { snr: 'o.x.x...o.xxxxxx', kik: 'x...x...x.......' } },
     },
 
-    // --- Commencement: harp and strings, then the pipes, then everybody
+    // --- Commencement: the pipes lead the procession for four bars (12 seconds, up to the moment the caps fly), then everybody plays
     ending: {
-      bpm: 76, key: 62, scale: 'major', vol: 0.94, form: 'I A B C D',
+      bpm: 79, key: 62, scale: 'major', vol: 0.87, form: 'I J A B C D',
       ch: {
         pip: ['pipes', 'm', 0.22, 0, 0.35, 0], drn: ['drone', 'm', 0.13, 0, 0.2, -24], fid: ['strings', 'm', 0.39, -0.08, 0.4, 0, { a: 0.12, r: 0.3 }], hrn: ['brass', 'm', 0.22, -0.2, 0.35, -12, { a: 0.06 }], brs: ['brass', 'm', 0.25, 0.1, 0.35, 0, { a: 0.04 }], bel: ['bell', 'm', 0.41, 0.25, 0.45, 0], glo: ['glock', 'm', 0.20, 0.3, 0.45, 12],
         hrp: ['harp', 'a', 0.28, -0.3, 0.35, 57], str: ['strings', 'p', 0.077, 0, 0.45, 54], bas: ['bass', 'b', 0.39, 0, 0.05, 38], cel: ['strings', 'b', 0.14, 0, 0.3, 38, { a: 0.15 }], tmp: ['timp', 'b', 0.39, 0.05, 0.3, 38],
         snr: ['pipesnare', 'd', 0.25, -0.1, 0.25], kik: ['ingoma', 'd', 0.34, 0, 0.15], crs: ['crash', 'd', 0.100, 0, 0.35],
       },
-      I: { n: 4, c: 'D5|D5|G/D|A', bel: '1:4 5:4 6:1 8:3 5:4 | -:16 | 4:8 6:8 | 5:12 -:4', drn: '1:64', str: 1, hrp: '|0...1...2...3...|0.1.2.3.4.3.2.1.|0.1.2.3.4.3.2.1.' },
+      I: { n: 4, c: 'D|Bm A|G|A', pip: '1:4^ 5:4 6:1 8:3 5:4^ | 3 5 6:1 3:3 2:8^ | 4:4^ 6:4 8:6^ 6 | 5:6^ 3 2:8', drn: '1:64', bel: '1:16 | 3:8 2:8 | 6:16 | 5:8 9:8', str: 1, cel: '1---------------|1-------1-------', hrp: '0...1...2...3...|0.1.2.3.2.1.2.1.|0.1.2.3.4.3.2.1.|0.1.2.3.4.3.2.1.', tmp: '1...............|1...............|1.......1.......|1...1...1.1.1111', fill: { snr: 'o...o.o.o.o.xxxx' } },
+      J: { n: 4, c: 'D|Bm G|Em A|D', brs: '1:4 5:4 6:1 8:3 10:4 | 10:3 9:1 8:4 6:4 8:4 | 4:4 6:4 5:1 3:3 2:4 | 1:14 -', pip: '1:4^ 5:4 6:1 8:3 8:4^ | 6:3 5:1 3:4^ 6:4 8:4^ | 4:4 6:4 5:1 3:3 2:4^ | 1:16^', fid: '10:8 12:8 | 10:8 11:8 | 9:8 7:8 | 8:16', hrn: '8:8 5:8 | 6:8 4:8 | 6:8 7:8 | 8:16', drn: '1:64', bel: '8:16|8:8 6:8|4:8 7:8|8:16', glo: '8 5 6 8 10 8 6 5 | -:48', hrp: '0.1.2.3.4.3.2.1.', str: 1, cel: '1-------1-------', tmp: '1.......1...1...', kik: 'x.......x.......', snr: 'x.xoo.xox.xoo.xx', crs: 'x|||', fill: { snr: 'x...............', kik: 'x...............', tmp: '1...............' } },
       A: { n: 8, c: 'D|Bm A|G|A|D|Bm G|Em A|D', fid: CALL + '| 4:4 6:4 8:6 6 | 5:6 3 2:8 | 1:4 5:4 6:1 8:3 10:4 | 10:3 9:1 8:4 6:4 8:4 | 4:4 6:4 5:1 3:3 2:4 | 1:12 -:4', hrp: '0.1.2.3.4.3.2.1.', str: 1, bas: '1-------5-------|1-------1-------', glo: '-:60 8 9 | 10:4 -:44 | -:8 5 6 8:4' },
       B: { n: 8, c: 'D|Bm A|G|A|D|Bm G|Em A|D', pip: '1:4^ 5:4 6:1 8:3 5:4^ | 3 5 6:1 3:3 2:8^ | 4:4^ 6:4 8:6^ 6 | 5:6^ 3 2:8 | 1:4^ 5:4 6:1 8:3 8:4^ | 6:3 5:1 3:4^ 6:4 8:4^ | 4:4 6:4 5:1 3:3 2:4^ | 1:12 -:4', drn: '1:128', hrn: '3:8 5:8 | 5:8 7:8 | 6:8 8:8 | 7:8 5:8 | 8:8 5:8 | 6:8 4:8 | 6:8 7:8 | 8:12 -:4', str: 1, cel: '1---------------|1-------1-------', tmp: '1...........1...', hrp: '0...1...2...1...', kik: 'x.......x.......', snr: '................|........o.oxo.xx' },
       C: { n: 8, c: 'G|D/F#|Em|A|G|D|Em A|A7', fid: '6:6 5 4:4 6:4 | 5:6 3 1:8 | 2:4 4:4 6:4 4:4 | 5:12 -:4 | 8:6 6 4:4 6:4 | 10:6 9 8:4 5:4 | 6:4 4:4 5:4 2:4 | 7:8 9:8', hrn: '4:8 6:8 | 5:8 3:8 | 4:8 2:8 | 5:8 7:8 | 6:8 4:8 | 5:8 8:8 | 6:8 7:8 | 5:8 7:8', bel: '-:48|-:12 9:4 | -:48 | -:8 12:8', hrp: '0.1.2.3.4.3.2.1.', str: 1, cel: '1-------1-------', bas: '1-------5-------', tmp: '|||||||1...1...1.1.1111', fill: { snr: 'o...o...o.o.oxxx' } },
@@ -371,7 +375,7 @@ const Sound = (() => {
 
     // --- Game over and the Pass/No Pass choice: the call at half speed, hopeful rather than sad
     quiet: {
-      bpm: 76, key: 63, scale: 'major', vol: 1.03, form: 'A B',
+      bpm: 76, key: 63, scale: 'major', vol: 1.09, form: 'A B',
       ch: { epi: ['epiano', 'm', 0.57, -0.05, 0.4, 0], box: ['musicbox', 'm', 0.30, 0.25, 0.5, 12], hrp: ['harp', 'a', 0.27, -0.3, 0.4, 58], str: ['warm', 'p', 0.11, 0, 0.4, 55], bas: ['bass', 'b', 0.38, 0, 0.05, 39] },
       A: { n: 8, c: 'Eb|Cm7|AbM7|Bb|Eb/G|Ab|Fm7 Bb|Eb', epi: '1:8 5:8 | 6 8:6 5:8 | 3:4 5:4 6 3:6 | 2:16 | 1:8 5:8 | 6 8:6 9:8 | 8:4 6:4 5:4 2:4 | 1:16', hrp: '0...1...2...1...', str: 1, bas: '1---------------|1-----------5---', box: '-:48 | -:8 5 6 8:4 | -:48 | -:4 5 8 9:4 -:4' },
       B: { n: 8, c: 'Cm|Gm|Ab|Eb|Fm|Cm|AbM7|Bb', epi: '5:8 4:4 3:4 | 2:12 3:4 | 4:8 3:4 1:4 | 5:16 | 6:8 5:4 4:4 | 3:8 5:8 | 6:4 5:4 3:4 1:4 | 2:16', box: '-:48 | -:4 5 6 8:4 5:4 | -:32 | -:8 10:4 8:4 | 9:4 7:4 5:8', hrp: '0.1.2.1.3.1.2.1.', str: 1, bas: '1-----------5---' },
@@ -379,7 +383,7 @@ const Sound = (() => {
 
     // --- The scrapbook: a small waltz for music box, thumb piano and guitar
     scrapbook: {
-      bpm: 100, bar: 12, key: 65, scale: 'major', vol: 0.93, form: 'A B',
+      bpm: 100, bar: 12, key: 65, scale: 'major', vol: 0.94, form: 'A B',
       ch: { box: ['musicbox', 'm', 0.55, 0.1, 0.4, 0], kal: ['kalimba', 'm', 0.63, -0.15, 0.3, 0], nay: ['nay', 'm', 0.12, 0.1, 0.5, 0], gtr: ['guitar', 'a', 0.29, -0.3, 0.25, 53], str: ['warm', 'p', 0.081, 0, 0.4, 53], bas: ['bass', 'b', 0.36, 0, 0.05, 36], shk: ['shaker', 'd', 0.11, 0.3, 0.1] },
       A: { n: 16, c: 'F|F|Dm|C|Bb|F|Gm|C|F|F/A|Dm|C|Bb|C|F|F', box: '1:4 5:4 6:1 8:3 | 5:8 3:4 | 5:4 6:1 3:3 1:4 | 2:12 | 4:4 6:4 8:4 | 8 6 5:8 | 4:4 3 4 6:4 | 5:12 | 1:4 5:4 6:1 8:3 | 9:8 8:4 | 8:4 6:1 5:3 3:4 | 5:4 2:8 | 4:4 3 4 6:4 | 5:4 6 5 2:4 | 2:1 1:11 | -:12', kal: '-:36 | -:4 5 6 7:4 | -:36 | -:4 7 6 5 2 | -:36 | -:4 9 7 5:4 | -:36 | 5 6 8 9 10:4', gtr: '....0.1.2.1.', bas: '1-------....', str: 1 },
       B: { n: 16, c: 'Dm|Am|Bb|F|Gm|Dm|Bb|C|Dm|Am|Bb|F|Gm|C|F|C', kal: '6:6 5 3:4 | 5:8 3:4 | 4:6 5 6:4 | 5:12 | 4:4 6:4 9:4 | 8:6 6 3:4 | 4:4 5:4 6:4 | 5:4 7:4 9:4 | 10:6 9 8:4 | 10:4 7:4 5:4 | 6:6 8 6:4 | 5:12 | 4 5 6 4 2:4 | 2:4 3 2 5,:4 | 1:12 | -:12', nay: '8:12 | 7:12 | 6:12 | 8:12 | 9:12 | 8:12 | 6:12 | 7:12 | 8:12 | 7:12 | 6:12 | 8:12 | 9:8 6:4 | 7:12 | 8:12 | -:12', box: '-:36 | -:4 10 9 8 5 | -:36 | -:12 | -:36 | -:4 12 10 8 5 | -:24 | 8 5 6 3 5:4 | 2 3 5:8', gtr: '0...1.2.3.2.', bas: '1-------5---', str: 1, shk: '....o...o...' },
@@ -531,7 +535,7 @@ const Sound = (() => {
   function startTune(rig, id, t, { step = 0, rage = false, fade = 0.02 } = {}) {
     const score = compile(id), ctx = rig.ctx, bus = rig.gain(0, rig.music), wet = rig.gain(0, rig.wetMusic);
     for (const g of [bus, wet]) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(score.tune.vol, t + fade); }
-    return { id, score, bus, wet, step, time: t, rage, ch: {} };
+    return { id, score, bus, wet, step, time: t, faded: t + fade, rage, ch: {} };
   }
   function channel(rig, song, c) {
     if (song.ch[c]) return song.ch[c];
@@ -557,10 +561,12 @@ const Sound = (() => {
       song.step = (song.step + 1) % score.total;
     }
   }
+  // Fades glide from wherever the level is (never read .value: some browsers don't report an automated level)
+  const glide = (param, to, at, seconds) => param.setTargetAtTime(to, at, seconds / 4);
   function endTune(rig, song, seconds) {
-    const t = rig.ctx.currentTime;
-    for (const g of [song.bus, song.wet]) { const v = g.gain.value; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(v, t); g.gain.linearRampToValueAtTime(0, t + seconds); }
-    setTimeout(() => { song.bus.disconnect(); song.wet.disconnect(); }, seconds * 1000 + 300);
+    const now = rig.ctx.currentTime, t = Math.max(now, song.faded);
+    for (const g of [song.bus, song.wet]) glide(g.gain, 0, t, seconds);
+    setTimeout(() => { song.bus.disconnect(); song.wet.disconnect(); }, (t - now + seconds) * 1000 + 500);
   }
 
   // --- The conductor: wakes 25 times a second, computes samples a little at a time, keeps a quarter second of music in hand
@@ -590,8 +596,8 @@ const Sound = (() => {
   }
   const openingReady = id => opening(id).every(n => bank.has(n.key));
   function tick() {
-    if (typeof document !== 'undefined' && document.hidden) return;
-    if (want || rig) computeSome(3);
+    if (document.hidden) return;
+    if (want || (rig && !muted)) computeSome(3);
     if (!rig || rig.ctx.state !== 'running') return;
     const ctx = rig.ctx, now = ctx.currentTime;
     if (now === clockSeen) { if (++clockStuck > 50) { clockStuck = -500; const p = ctx.suspend(); if (p && p.then) p.then(() => ctx.resume()).catch(() => {}); } } else { clockSeen = now; clockStuck = 0; } // some phones stop the clock after a call
@@ -630,31 +636,31 @@ const Sound = (() => {
     if (echo) out.connect(rig.gain(echo, rig.wetFx));
     let until = now;
     const p = {
-      now, key: 55 + ((tune.key - 55) % 12), scale: SCALE[tune.scale],
+      now, scene, key: 55 + ((tune.key - 55) % 12), scale: SCALE[tune.scale],
       vary: amount => 1 + (rnd() * 2 - 1) * amount,
       part(name, pitch = 1, gain = 1, at = 0) { sound(rig, out, 'x' + name, 0, now + at, 9, gain, { pitch }); until = Math.max(until, now + at + PARTS[name][0] / pitch); },
       note(voice, step, gain = 1, at = 0, len = 0.3) { // five safe notes per octave; steps may be negative
-        const five = p.scale === SCALE.major || p.scale === SCALE.mixo ? [0, 1, 2, 4, 5] : p.scale === SCALE.hijaz ? [0, 2, 3, 4, 6] : [0, 2, 3, 4, 6];
+        const five = p.scale === SCALE.major || p.scale === SCALE.mixo ? [0, 1, 2, 4, 5] : [0, 2, 3, 4, 6];
         sound(rig, out, voice, p.key + p.scale[five[((step % 5) + 5) % 5]] + 12 * Math.floor(step / 5), now + at, len, gain); until = Math.max(until, now + at + Math.min(1, VOICES[voice].sec || len));
       },
     };
     play(p);
     live.push({ out, rank, until });
-    if (dip && playing) { const d = rig.duck.gain, v = d.value; d.cancelScheduledValues(now); d.setValueAtTime(v, now); d.linearRampToValueAtTime(1 - dip, now + 0.03); d.setValueAtTime(1 - dip, Math.min(until, now + 0.7)); d.linearRampToValueAtTime(1, Math.min(until, now + 0.7) + 0.5); }
+    if (dip && playing) { const d = rig.duck.gain; d.cancelScheduledValues(now); glide(d, 1 - dip, now, 0.06); glide(d, 1, Math.min(until, now + 0.7), 0.6); }
   }
 
   // Leaving the page: fade, then stop the clock, so that everything is still in its place on return
   function hush(hidden) {
     if (!rig) return;
     const ctx = rig.ctx, g = rig.master.gain, t = ctx.currentTime;
-    g.cancelScheduledValues(t); g.setValueAtTime(g.value, t);
-    if (hidden) { g.linearRampToValueAtTime(0, t + 0.25); setTimeout(() => { if (document.hidden && ctx.state === 'running') ctx.suspend().catch(() => {}); }, 400); }
-    else { wake(ctx); g.linearRampToValueAtTime(1, t + 0.5); }
+    g.cancelScheduledValues(t);
+    if (hidden) { glide(g, 0, t, 0.25); setTimeout(() => { if (document.hidden && ctx.state === 'running') ctx.suspend().catch(() => {}); }, 400); }
+    else { wake(ctx); glide(g, 1, t, 0.6); }
   }
   const wake = ctx => { const p = ctx.state !== 'running' && ctx.state !== 'closed' && ctx.resume(); if (p && p.catch) p.catch(() => {}); };
   document.addEventListener('visibilitychange', () => hush(document.hidden));
   window.addEventListener('pageshow', () => { if (!document.hidden) hush(false); });
-  return { wish, effect, wake, open(ctx) { rig = makeRig(ctx); ctx.onstatechange = () => { if (!document.hidden) wake(ctx); }; }, close() { rig = playing = null; }, lab: { TUNES, VOICES, PARTS, FX, SCALE, compile, makeRig, startTune, pump, sound, sample, bank, get state() { return { rig, want, playing, held, live, todo }; }, useRig(r, s) { rig = r; if (s) scene = s; } } };
+  return { wish, effect, wake, out: () => rig && rig.ctx.state === 'running' ? rig.fx : null, open(ctx) { rig = makeRig(ctx); ctx.onstatechange = () => { if (!document.hidden) wake(ctx); }; }, close() { rig = playing = null; }, lab: { TUNES, VOICES, PARTS, FX, SCALE, compile, makeRig, startTune, pump, sound, sample, bank, get state() { return { rig, want, playing, held, live, todo }; }, useRig(r, s) { rig = r; if (s) scene = s; } } };
 })();
 
 // ============================================================
@@ -675,6 +681,9 @@ function playSound(type) {
   if (!audioCtx || muted) return;
   try { Sound.effect(type); } catch (err) { /* a lost sound must never stop the game */ }
 }
+// For the few places that build a sound of their own: connect it here, never to audioCtx.destination, so that it passes through
+// the same limiter as everything else. Null means stay silent (no sound available, not awake yet, or effects switched off).
+function soundOut() { return audioCtx && !muted ? Sound.out() : null; }
 // Called every frame with the scene's tune: a city id, or title, boss, bossRage, buggy, victory, ending, quiet, scrapbook
 function setMusic(track) {
   Sound.wish(track, !paused && !muted && soundMode !== 'effects');

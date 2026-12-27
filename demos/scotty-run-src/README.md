@@ -34,20 +34,29 @@ keep them light, build detailed things once with `sprite()`, avoid creating many
   high, 80 of every 210 frames, with a warning), `R` relic (exactly three per city).
   Rows 13 and 14 must match. Ground may rise higher than row 13 but must be solid all the way down. Pits are gaps in rows 13 and 14.
 - `movers: [{c, r, w, dc, dr, period, phase}]` thin platforms easing between two points (tiles; phase 0..1), or `path:'circle', radius`. Kept at `m.x m.y`.
-- `drafts: [{c, r, w, h, lift}]` columns of rising air. `signs: [{c, lines:[heading, ...], hideFor}]`. `checkpoints: [col, ...]` (default thirds).
+- `drafts: [{c, r, w, h, lift}]` columns of rising air. `signs: [{c, lines:[heading, ...], hideFor}]`
+  (a city's own `sign` painter receives `lines` untouched, so entries may carry extras such as a `paint` function). `checkpoints: [col, ...]` (default thirds).
 - `props: [{c, y?, w, paint(g,t)}]` live things in the world, origin on the ground. `decor(g, width)` static world-space scenery behind the terrain, cached.
 - `sky(g)`, `layers: [{f, y0, h, paint(g,w)} | {f, live(x0,t)}]` back to front, `foreground: [...]` drawn over Scotty (stay below y 900 or above y 80).
 - Machinery looks: `mover(g,w,t,m) crumble(g,w,t,wear) bouncer(g,t,squash) hazard(g,t) vent(g,t,state,clock) draft(g,w,h,t) sign(g,lines,w,h) ice`.
   Origins: mover and crumble top-left; bouncer, hazard and vent bottom-centre of the tile; draft top-left of its area.
+- `surface: 'sand' | 'grass' | 'snow'` chooses what feet kick up; `splash: '#hex'` colours the splash of a pit.
 - `ground(g,x0,x1,y,r,h)`, `platform(g,x0,x1,y,r)`, `wash rim shadow spark vignette vignetteStrength dust pit ambient enamel portrait(g)`
 - `start()`, `tick()` run once per level and once per step for set pieces; keep any variables they change in `state: {}` (numbers only) so tools can rewind them.
 - `boss: { name, title, hp, speed, cooldown, shotSpeed, glow, guard, paint(g,p), projectile(g,p), attack?(b), update?(b), stomped?(b), land?(b) }`.
   Helpers: `aimAtPlayer(speed, extra, spread, options)`, `bossShoot({vx, vy, gravity, bounces, w, h, life, kind})`, `b.vy = -14` jumps,
   `b.phase` is 2 at half health, `b.guard` makes stomps bounce off. `paint` gets `{t, hop, step, charge 0..1, rage, hurt, rim}`; origin at the feet, about 110 tall.
-  The core already holds fire within 250 px of Scotty: any attack you write must also give at least 30 frames of warning.
+  Any attack you write must give at least 30 frames of warning. The core holds fire within 250 px of Scotty unless the boss says `near: true`,
+  which is only for bosses whose every attack warns first; without it, players who stay close never see the special attacks.
 - The last 17 columns are the boss arena: flat ground at row 13, nothing below row 9 in the last 13 before the goal. Goal about 3 columns from the end.
 
 Extra screens: `STATES.name = { update, draw, tap?(x,y), menu?(go), music?, pads? }`. Between cities: `AFTER_LEVEL.miami = fn`, ending in `continueJourney()`.
+
+## Relics and the scrapbook (85_lore)
+`RELICS[cityId]` holds exactly three entries, in the order the player meets them from left to right:
+`{ title, year, text, short, hint, sky: [top, bottom], art(g) }`. `text` is the card in the scrapbook, `short` the line shown on pick-up, `hint` the teaser
+on an empty page. Every fact needs a source you have read; keep dates and numbers exactly as the source gives them. What a visitor has found stays in their
+browser (`localStorage`, keys starting `scottyRun.`), as does a saved run between cities.
 
 ## Jump numbers
 Run 5.5 px a frame. Single jump rises 200 px (3 tiles) and carries about 280 px; double jump 360 px (5 tiles) and about 450 px. Bounce pad 385 px (6 tiles),

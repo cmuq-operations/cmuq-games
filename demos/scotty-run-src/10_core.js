@@ -154,7 +154,7 @@ function syncMenu() {
   const go = text => `<button class="go" data-tap="Space">${text}</button>`;
   const contest = '<p>Take a screenshot and send it to falconweekly@andrew.cmu.edu for a chance to win a prize!</p>';
   document.querySelector('.menu').innerHTML =
-    paused ? go('Continue')
+    paused ? pauseMenu(go)
     : gameState === 'title' ? titleMenu(go)
     : gameState === 'levelIntro' ? go('Go!')
     : gameState === 'passNoPass' ? `<button data-tap="Space"><b>Fight on</b>${gameMode === 1 ? 'Try the boss again' : 'Keep your letter grade. At least 3 lives'}</button><button data-tap="KeyP"><b>Pass/No-Pass</b>Skip this boss. Final grade becomes P</button>`
@@ -175,7 +175,7 @@ function tapScreen(clientX, clientY) {
   const x = (clientX - rect.left) * (W / rect.width);
   const y = (clientY - rect.top) * (H / rect.height);
   if (paused) {
-    pressed.Space = true;
+    pauseTap(x, y);
   } else if (gameState === 'title' && y > MODE_BOX.y - 14 && y < MODE_BOX.y + MODE_BOX.h + 12 && Math.abs(x - W / 2) < 512) {
     gameMode = Math.max(0, Math.min(2, Math.floor((x - MODE_BOX.x + 10) / MODE_BOX.step)));
   } else if (gameState === 'title') {
@@ -779,8 +779,9 @@ function updateBoss() {
   // Attack — throw projectiles
   boss.attackTimer++;
   if (boss.attackTimer >= boss.attackCooldown) {
-    // Hold fire at close range: a point-blank shot lands before anyone could react
-    if (Math.abs((player.x + player.w / 2) - (boss.x + boss.w / 2)) < 250) {
+    // Hold fire at close range: a point-blank shot lands before anyone could react.
+    // Bosses whose every attack gives fair warning first say so with `near: true`, and may start one at any distance
+    if (!city().boss.near && Math.abs((player.x + player.w / 2) - (boss.x + boss.w / 2)) < 250) {
       boss.attackTimer = boss.attackCooldown;
     } else {
       boss.attackTimer = 0;

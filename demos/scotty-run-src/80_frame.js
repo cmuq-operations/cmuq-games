@@ -34,7 +34,7 @@ function drawIris() { // opening circle whenever a new scene begins
     shownState = gameState; irisCity = titleShow.city;
   }
   const age = frameCount - irisStart, len = 26;
-  if (reducedMotion || age >= len || age < 0) return;
+  if (reducedMotion || paused || age >= len || age < 0) return;
   const inPlay = gameState === 'playing', x = inPlay ? player.x + 24 - camera.x : W / 2, y = inPlay ? player.y + 20 : gameState === 'title' ? 760 : H / 2;
   const r = Math.pow(age / len, 1.8) * 1500 + 40;
   if (gameState === 'title') { ctx.globalAlpha = Math.max(0, 1 - age / 16) * 0.95; box(ctx, '#fff8e8', 0, 0, W, H); ctx.globalAlpha = 1; return; }

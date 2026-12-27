@@ -16,7 +16,7 @@ function kglTop(c) { // walking row of a column, 13 over a pit
 }
 function kglSmooth(c, s) { // the lie of the land around a column, so that scenery follows the hills
   const key = Math.round(c * 4) + '_' + s;
-  if (kglSmoothTops[key] === undefined) { let a = 0, n = 0; for (let i = -s * 2; i <= s * 2; i++) { const w = Math.exp(-i * i / (s * s)), k = Math.round(c + i); a += (k > 134 && k < 144 ? 11.5 : Math.min(13, kglTop(k))) * w; n += w; } kglSmoothTops[key] = a / n; }
+  if (kglSmoothTops[key] === undefined) { let a = 0, n = 0; const m = Math.round(c); for (let k = m - s * 2; k <= m + s * 2; k++) { const w = Math.exp(-(k - c) * (k - c) / (s * s)); a += (k > 134 && k < 145 ? 10 : Math.min(13, kglTop(k))) * w; n += w; } kglSmoothTops[key] = a / n; }
   return kglSmoothTops[key];
 }
 function kglLand(c, s) { const a = Math.floor(c * 4) / 4, k = (c - a) * 4; return kglSmooth(a, s) * (1 - k) + kglSmooth(a + 0.25, s) * k; }
@@ -217,18 +217,19 @@ function kglDrumLive(g, col, row, n, squash, t) {
     g.lineWidth = 3 * a + 1; g.strokeStyle = `rgba(255,205,110,${a * 0.8})`; g.beginPath(); g.ellipse(0, -live, W0 + q * 44, W0 * 0.15 + q * 12, 0, 0, TAU); g.stroke();
     for (const m of [-1, 1]) for (let i = 0; i < 2; i++) { g.lineWidth = 3.4; g.strokeStyle = `rgba(255,250,220,${a * (0.8 - i * 0.3)})`; g.beginPath(); g.arc(m * W0 * 0.55, -live - 8, 18 + q * 46 + i * 15, m < 0 ? Math.PI * 1.08 : -Math.PI * 0.42, m < 0 ? Math.PI * 1.42 : -Math.PI * 0.08); g.stroke(); }
   } else { // resting drums shimmer now and then, to say "jump on me"
-    const s = ((t * 0.012 + col * 0.37) % 1.6); if (s < 0.5) { g.globalAlpha = Math.sin(s / 0.5 * Math.PI) * 0.8; g.strokeStyle = '#fffbe4'; g.lineWidth = 3; g.beginPath(); g.ellipse(0, -live, W0 - 5, W0 * 0.15, 0, Math.PI * (1 + s * 1.2), Math.PI * (1.32 + s * 1.2)); g.stroke(); g.globalAlpha = 1; }
+    const s = ((t * 0.012 + parseInt(col) * 0.37) % 1.6); if (s < 0.5) { g.globalAlpha = Math.sin(s / 0.5 * Math.PI) * 0.8; g.strokeStyle = '#fffbe4'; g.lineWidth = 3; g.beginPath(); g.ellipse(0, -live, W0 - 5, W0 * 0.15, 0, Math.PI * (1 + s * 1.2), Math.PI * (1.32 + s * 1.2)); g.stroke(); g.globalAlpha = 1; }
   }
 }
 function kglDrumSound(n, combo) { // skin and body: a falling tone with a slap on top; small drums sing, big ones rumble
   if (typeof audioCtx === 'undefined' || !audioCtx || muted) return;
+  const out = soundOut(); if (!out) return;
   try {
-    const t = audioCtx.currentTime, f = { 1: 196, 2: 131, 3: 82 }[n] * [1, 1.122, 1.26, 1.498, 1.682, 2][Math.min(5, combo)];
+    const t = audioCtx.currentTime, f = { 1: 174.6, 2: 130.8, 3: 87.3 }[n] * [1, 1.122, 1.26, 1.498, 1.682, 2][Math.min(5, combo)];
     for (const [type, a, b, v, len] of [['sine', f * 1.9, f, 0.34, 0.42], ['triangle', f * 3.1, f * 1.5, 0.1, 0.12]]) {
       const o = audioCtx.createOscillator(), q = audioCtx.createGain(); o.type = type;
       o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(b, t + 0.05);
       q.gain.setValueAtTime(v, t); q.gain.exponentialRampToValueAtTime(0.001, t + len);
-      o.connect(q); q.connect(audioCtx.destination); o.start(t); o.stop(t + len + 0.02);
+      o.connect(q); q.connect(out); o.start(t); o.stop(t + len + 0.02);
     }
   } catch (e) { /* silence is fine */ }
 }
@@ -488,7 +489,7 @@ function kglTown(g) { // shop fronts under the balconies, trees, lamps, the sunk
     box(g, 'rgba(255,246,218,.2)', x + 6, y - 132, w - 12, 134); // a little haze, so that everyone in the street stands out
     for (const px of [x + 3, x + w - 13]) { box(g, '#5c4c48', px - 1, y - 136, 12, 138, 3); box(g, lin(g, px, 0, px + 10, 0, '#fffaf0', '#b7a892'), px, y - 136, 10, 137, 3); }
   }
-  for (const c of [146.4, 153.8, 161.2]) if (inView(g, c * T - 10, 20)) { const x = c * T, y = kglTop(Math.floor(c)) * T; line(g, '#5c5668', 7, x, y, x, 466); line(g, '#f3f1ea', 4, x - 0.6, y, x - 0.6, 466); disc(g, '#ffd24d', x, 464, 6); }
+  for (const c of [146.4, 150.3, 156, 161.2]) if (inView(g, c * T - 10, 20)) { const x = c * T, y = kglTop(Math.floor(c)) * T; line(g, '#5c5668', 7, x, y, x, 466); line(g, '#f3f1ea', 4, x - 0.6, y, x - 0.6, 466); disc(g, '#ffd24d', x, 464, 6); }
   // sunken garden: a tiled back wall, glimpsed behind the leaves
   const gx = KGL_COURT[0] * T; if (inView(g, gx, 128)) { box(g, lin(g, 0, 600, 0, 832, '#8a564a', '#43283a'), gx - 4, 694, 136, 142, 6); kglDiamonds(g, gx + 14, 706, 100, 50); g.fillStyle = 'rgba(50,20,40,.25)'; g.fillRect(gx, 640, 128, 190); glow(g, gx + 40, 800, 120, '#ffe0a0', 0.5); }
 }
@@ -544,7 +545,8 @@ function kglSign(g, lines, w, h) { // a carved board edged with imigongo
   const s = sprite('kglSign' + lines.join('|') + w, w + 60, h + 90, q => {
     const hh = h + 34, top = -hh / 2 - 14; for (const m of [-1, 1]) { const x = m * (w / 2 - 26); box(q, '#3a2018', x - 9, top - 8, 18, hh + 62, 5); box(q, lin(q, x - 7, 0, x + 7, 0, '#c98f5a', '#7a4a2c'), x - 7, top - 8, 14, hh + 60, 4); for (let i = 0; i < 4; i++) line(q, '#f0dcae', 3, x - 8, top - 1 + i * 5, x + 8, top - 3 + i * 5); }
     q.save(); q.shadowColor = 'rgba(30,10,20,.45)'; q.shadowBlur = 12; q.shadowOffsetY = 6; box(q, '#4a231a', -w / 2, top + 4, w, hh, 13); q.restore(); box(q, lin(q, 0, top, 0, top + hh, '#fdf0d4', '#eed2a2'), -w / 2 + 5, top + 8, w - 10, hh - 9, 9); q.save(); roundPath(q, -w / 2 + 5, top + 8, w - 10, hh - 9, 9); q.clip(); imigongo(q, -w / 2 + 5, top + 8, w - 10, 14, 3.4); imigongo(q, -w / 2 + 5, top + hh - 15, w - 10, 14, 3.4); q.restore();
-    lines.forEach((text, i) => kglText(q, text, 0, top + 54 + i * 31, i ? 25 : 33, i ? '#4a2a24' : '#a8291f', i ? FB : FD, w - 34));
+    const y0 = top + (hh + 7) / 2 - (33 + (lines.length - 1) * 31) / 2 + 27; // text sits midway between the two friezes
+    lines.forEach((text, i) => kglText(q, text, 0, y0 + i * 31, i ? 25 : 33, i ? '#4a2a24' : '#a8291f', i ? FB : FD, w - 34));
   });
   putSprite(g, s, 0, -(h + 90) / 2 + 6);
 }
@@ -588,8 +590,8 @@ function cranes(t, x0) { // grey crowned cranes, Rwanda's best-known bird, on th
   }
 }
 function kglPit(g, w, t) { // a deep green gorge with a stream in it, never mistaken for ground
-  box(g, lin(g, 0, -62, 0, 126, [0, 'rgba(18,66,60,0)'], [0.33, 'rgba(14,56,54,.94)'], [0.6, '#0a2426'], [1, '#041214']), -6, -62, w + 12, 188);
-  for (const m of [0, 1]) { g.fillStyle = m ? 'rgba(3,14,18,.75)' : 'rgba(3,14,18,.6)'; g.beginPath(); const x = m ? w + 6 : -6, d = m ? -1 : 1; g.moveTo(x, -10); for (let i = 0; i < 8; i++) g.lineTo(x + d * (10 + (i * 37 % 13)), 4 + i * 17); g.lineTo(x, 128); g.fill(); }
+  box(g, lin(g, 0, -4, 0, 126, [0, 'rgba(18,66,60,0)'], [0.3, 'rgba(12,50,48,.95)'], [0.55, '#0a2426'], [1, '#041214']), -6, -4, w + 12, 130);
+  for (const m of [0, 1]) { g.fillStyle = m ? 'rgba(3,14,18,.75)' : 'rgba(3,14,18,.6)'; g.beginPath(); const x = m ? w + 6 : -6, d = m ? -1 : 1; g.moveTo(x, 14); for (let i = 0; i < 7; i++) g.lineTo(x + d * (10 + (i * 37 % 13)), 26 + i * 17); g.lineTo(x, 128); g.fill(); }
   for (let k = 0; k < 2; k++) { g.fillStyle = k ? lin(g, 0, 74, 0, 128, '#5fd8c4', '#14606a') : 'rgba(120,230,210,.35)'; g.beginPath(); g.moveTo(-6, 128); for (let i = 0; i <= w + 12; i += 14) g.lineTo(-6 + i, 76 + k * 9 + Math.sin(i * 0.05 + t * (0.06 + k * 0.03) + k * 2) * 4); g.lineTo(w + 6, 128); g.fill(); }
   g.globalAlpha = 0.7; for (let i = 0; i < 3; i++) box(g, '#fff', (i * 57 + t * 0.7) % Math.max(20, w - 26) + 4, 96 + i * 10, 22, 2.4, 1); g.globalAlpha = 1;
 }
@@ -717,17 +719,16 @@ function africaCampus(g, x, y) { // CMU-Africa in Kigali Innovation City: long s
 // --- Fuad, and the business of beating him --------------------------------
 // mode: 0 pacing, 1 folding a report, 2 loading the rolling briefcase, 3 calling an all-hands meeting.
 // Each plan is announced for `wind` frames before anything leaves his hands.
-const FUAD = { REPORT: 1, CASE: 2, MEETING: 3, WIND: 52, CALL: 64 };
+const FUAD = { REPORT: 1, CASE: 2, MEETING: 3, WIND: 58, CALL: 66 };
 const FUAD_SAYS = { 1: 'Quarterly reports!', 2: 'Let me roll this out!', 3: 'All-hands meeting!', 11: 'Good feedback!', 12: 'Let\u2019s circle back!', 13: 'Now THAT is a pivot!', 20: 'Hire that dog!' };
 function fuadPace(b) { return (b.phase === 2 ? 3 : 2.2) * (b.guard > 0 ? 1.35 : 1); }
 function fuadSay(b, n, len) { b.say = n; b.sayT = len; }
 function fuadCaseOut() { return bossProjectiles.some(p => p.kind === FUAD.CASE); }
 function fuadAttack(b) {
   const plan = b.phase === 1 ? [FUAD.REPORT, FUAD.CASE] : [FUAD.REPORT, FUAD.MEETING, FUAD.CASE];
-  b.mode = plan[(b.shots - 1) % plan.length]; if (b.guard > 0 && b.mode === FUAD.CASE) b.mode = b.phase === 1 ? FUAD.REPORT : FUAD.MEETING; // the briefcase is on his head just now
-  b.wind = b.mode === FUAD.MEETING ? FUAD.CALL : FUAD.WIND; b.dir = player.x + 24 > b.x + 40 ? 1 : -1; b.vx = 0;
+  b.mode = plan[(b.shots - 1) % plan.length]; b.wind = b.mode === FUAD.MEETING ? FUAD.CALL : FUAD.WIND; b.dir = player.x + 24 > b.x + 40 ? 1 : -1; b.vx = 0;
   fuadSay(b, b.mode, b.wind + 26); playSound('charge');
-  if (b.mode === FUAD.MEETING) { const lo = b.startX - 330, hi = b.startX + 330, mid = Math.max(lo + 170, Math.min(hi - 170, player.x + 24)); b.m0 = mid - 205; b.m1 = mid; b.m2 = mid + 205; }
+  if (b.mode === FUAD.MEETING) { const lo = b.startX - 330, hi = b.startX + 330, mid = Math.max(lo + 190, Math.min(hi - 190, player.x + 24)); b.m0 = mid - 230; b.m1 = mid; b.m2 = mid + 230; }
 }
 function fuadUpdate(b) {
   fuadCases();
@@ -739,8 +740,9 @@ function fuadUpdate(b) {
       if (b.mode === FUAD.REPORT) { // a lob that lands where Scotty stood; the second phase sends copies to everybody
         for (const k of b.phase === 1 ? [1] : [0.55, 1, 1.45]) bossShoot({ kind: FUAD.REPORT, x: b.x + 28, y: b.y - 34, vx: dir * Math.max(2.4, Math.min(6.4, Math.abs(dx) / 92)) * k, vy: -2.6, gravity: 0.062, w: 30, h: 22, life: 240 });
         playSound('whoosh');
-      } else if (b.mode === FUAD.CASE) { bossShoot({ kind: FUAD.CASE, x: b.x + 14, y: GROUND_Y - 44, vx: b.dir * (b.phase === 1 ? 4.6 : 7), home: b.phase === 2 ? 1 : 0, dir: b.dir, w: 52, h: 42, life: b.phase === 1 ? 170 : 196 }); playSound('whoosh'); }
-      else for (const x of [b.m0, b.m1, b.m2]) bossShoot({ kind: FUAD.MEETING, x: x - 24, y: 150, vx: 0, vy: 1, gravity: 0.22, w: 48, h: 48, life: 200 });
+      } else if (b.mode === FUAD.CASE) { bossShoot({ kind: FUAD.CASE, x: b.x + 14, y: GROUND_Y - 44, vx: b.dir * (b.phase === 1 ? 4.4 : 5.6), home: b.phase === 2 ? 1 : 0, dir: b.dir, w: 52, h: 42, life: b.phase === 1 ? 170 : 196 }); b.guard = 0; playSound('whoosh'); } // no briefcase, no cover
+     
+      else for (const x of [b.m0, b.m1, b.m2]) bossShoot({ kind: FUAD.MEETING, x: x - 20, y: 199, vx: 0, vy: 1, gravity: 0.2, w: 40, h: 40, life: 200 });
       b.mode = 0; b.rest = 26;
     }
     return;
@@ -750,9 +752,9 @@ function fuadUpdate(b) {
   else b.vx = Math.sign(b.vx) * fuadPace(b);
   if (b.phase === 2 && !b.vy && b.guard <= 0 && b.animTimer % 96 === 0) b.vy = -8.5; // full of energy now
 }
-function fuadStomped(b) { b.mode = 0; b.wind = 0; b.rest = 0; b.attackTimer = b.attackCooldown - 50; // a prompt reply, under cover of the briefcase
+function fuadStomped(b) { b.mode = 0; b.wind = 0; b.rest = 0; b.attackTimer = b.attackCooldown - 85; // a prompt reply, under cover of the briefcase
   b.vx = (player.x + 24 > b.x + 40 ? -1 : 1) * fuadPace(b); if (Math.abs(b.x + b.vx * 40 - b.startX) > b.patrol) b.vx *= -1; fuadSay(b, 10 + Math.min(3, b.maxHP - b.hp), 95); }
-function fuadCases() { for (const p of bossProjectiles) if (p.home) p.vx = p.dir * 7 * Math.cos(Math.min(p.age, 190) * Math.PI / 190); } // rolls out, slows, and comes home
+function fuadCases() { for (const p of bossProjectiles) if (p.home) p.vx = p.dir * 5.6 * Math.cos(Math.min(p.age, 190) * Math.PI / 190); } // rolls out, slows, and comes home
 function kglPlane(g, s) { g.save(); g.scale(s, s); poly(g, '#223063', -19, -14, 23, 1, -19, 15, -12, 1); poly(g, '#ffffff', -16, -11, 19, 0, -10, 0); poly(g, '#c3cfee', -16, 11.5, 19, 0, -10, 0); poly(g, '#8fa0cf', -10, 0, 19, 0, -7, 6); line(g, '#c41230', 1.8, -8, -5, 5, -2); line(g, '#4f9f5a', 1.5, -9, -7.6, 0, -5.4); g.restore(); }
 function kglBriefcase(g, open) { // origin at its centre, 50 x 36
   box(g, '#fff2cc', -28, -20, 56, 41, 8); box(g, '#3a1a10', -7, -27, 14, 10, 4); box(g, '#ffd76a', -5, -25, 10, 6, 3); box(g, lin(g, 0, -18, 0, 19, '#d08a4a', '#a35f2e', '#6a3618'), -25, -18, 50, 36, 6); box(g, 'rgba(255,240,200,.45)', -21, -16, 42, 3, 1.5); box(g, '#5a2c14', -25, -3, 50, 3.4); for (const x of [-14, 10]) box(g, '#ffd76a', x, -6, 6, 9, 1.6); for (const m of [-1, 1]) { box(g, '#5a2c14', m > 0 ? 18 : -25, 11, 7, 7, 2); }
@@ -769,8 +771,8 @@ function kglBubble(g, x, y, text, k) { // speech bubble with its tail at x, y
 }
 function fuadOver(t) { // what he says, and where the meetings will land
   const b = boss; if (!b || bossIntroTimer > 0) return;
-  if (b.mode === FUAD.MEETING && b.alive) for (const x of [b.m0, b.m1, b.m2]) { const k = 1 - b.wind / FUAD.CALL, sx = x - camera.x; kglTarget(ctx, sx, k, t); ctx.globalAlpha = Math.min(1, k * 3); putSprite(ctx, kglInvite(), sx, 166 + Math.sin(t * 0.3 + x) * 4, 0.6 + 0.4 * Math.min(1, k * 2)); ctx.globalAlpha = 1; }
-  for (const p of bossProjectiles) if (p.kind === FUAD.MEETING) kglTarget(ctx, p.x + 24 - camera.x, 1, t);
+  if (b.mode === FUAD.MEETING && b.alive) for (const x of [b.m0, b.m1, b.m2]) { const k = 1 - b.wind / FUAD.CALL, sx = x - camera.x; kglTarget(ctx, sx, k, t); ctx.globalAlpha = Math.min(1, k * 3); putSprite(ctx, kglInvite(), sx, 219 + Math.sin(t * 0.3 + x) * 4, 0.6 + 0.4 * Math.min(1, k * 2)); ctx.globalAlpha = 1; }
+  for (const p of bossProjectiles) if (p.kind === FUAD.MEETING) kglTarget(ctx, p.x + 20 - camera.x, 1, t);
   if (b.mode === FUAD.CASE && b.alive) for (let i = 0; i < 4; i++) { const q = (t * 0.05 + i * 0.25) % 1, x = b.x + 40 - camera.x + b.dir * (74 + i * 44); ctx.globalAlpha = 0.35 + 0.6 * Math.max(0, Math.sin((q) * Math.PI)); poly(ctx, '#3a1a10', x - b.dir * 13, GROUND_Y - 42, x + b.dir * 13, GROUND_Y - 22, x - b.dir * 13, GROUND_Y - 2); poly(ctx, '#ffd24d', x - b.dir * 9, GROUND_Y - 35, x + b.dir * 8, GROUND_Y - 22, x - b.dir * 9, GROUND_Y - 9); ctx.globalAlpha = 1; }
   if (!b.alive && gameState === 'bossDefeated' && !usedPassNoPass[currentLevel]) { b.say = 20; b.sayT = 60; }
   if (b.sayT > 0 && b.say) kglBubble(ctx, b.x + 40 - camera.x, b.y - (!b.alive ? 76 : b.guard > 0 ? 108 : 58), FUAD_SAYS[b.say], Math.min(1, b.sayT / 8));
@@ -778,8 +780,8 @@ function fuadOver(t) { // what he says, and where the meetings will land
 function kglTarget(g, x, k, t) { const r = 34 + (1 - k) * 34; g.save(); g.translate(x, GROUND_Y + 1); g.scale(1, 0.24); disc(g, 'rgba(120,6,28,.42)', 0, 0, 36); g.strokeStyle = '#fff'; g.lineWidth = 11; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.stroke(); g.strokeStyle = '#e2203f'; g.lineWidth = 6; g.setLineDash([20, 12]); g.lineDashOffset = -t; g.stroke(); g.setLineDash([]); g.restore(); }
 
 function paintFuad(g, p) { // bald, glasses, sharp navy suit, briefcase, and always up for a chat
-  const b = boss || {}, live = boss && gameState === 'bossFight' && bossIntroTimer <= 0 && boss.alive, mode = live ? b.mode || 0 : 0, guard = live && b.guard > 0, w = mode ? 1 - b.wind / (mode === FUAD.MEETING ? FUAD.CALL : FUAD.WIND) : 0, out = live && fuadCaseOut();
-  const crouch = mode === FUAD.CASE ? Math.min(1, w * 4) * 13 : 0, skin = '#dca878', shade = '#a86f48';
+  const b = boss || {}, live = boss && gameState === 'bossFight' && bossIntroTimer <= 0 && boss.alive, mode = live ? b.mode || 0 : 0, w = mode ? 1 - b.wind / (mode === FUAD.MEETING ? FUAD.CALL : FUAD.WIND) : 0, out = live && fuadCaseOut(), guard = live && b.guard > 0 && !(mode === FUAD.CASE && w > 0.5);
+  const crouch = mode === FUAD.CASE && !guard ? Math.min(1, w * 4) * 13 : 0, skin = '#dca878', shade = '#a86f48';
   g.save(); if (crouch) { g.scale(1.03, 1 - crouch * 0.009); }
   // legs: pressed trousers, polished shoes
   for (const m of [-1, 1]) { const f = m * 13 + p.step * m * 0.5; line(g, p.rim, 17, m * 11, -30, f, -9); line(g, '#1a2348', 13, m * 11, -30, f, -9); line(g, 'rgba(150,175,240,.5)', 1.8, m * 11 - 2, -30, f - 2, -9); g.fillStyle = '#4a2418'; g.beginPath(); g.moveTo(f - 9, 1); g.lineTo(f - 9, -8); g.quadraticCurveTo(f + 2, -13, f + 9, -7); g.quadraticCurveTo(f + 19, -5, f + 18, 1); g.closePath(); g.fill(); line(g, 'rgba(255,220,190,.7)', 1.6, f + 3, -8, f + 12, -5); }
@@ -803,6 +805,7 @@ function paintFuad(g, p) { // bald, glasses, sharp navy suit, briefcase, and alw
   if (guard) { g.save(); g.translate(1, -147 + Math.sin(p.t * 0.5) * 1.5); g.rotate(Math.sin(p.t * 0.35) * 0.05); g.scale(1.12, 1); kglBriefcase(g); g.restore(); }
   if (guard && !mode) sleeve(-24, -66, -36, -88, -22, -118);
   else if (mode === FUAD.REPORT) { const a = -26 - w * 10, c = -96 - Math.min(1, w * 3) * 34; sleeve(-24, -66, -40, -84, a, c, 1); g.save(); g.translate(a + 6, c - 20 + Math.sin(p.t * 0.6) * 2); g.rotate(-0.5 + Math.sin(p.t * 0.6) * 0.06); glow(g, 0, 0, 44, '#ffffff', 0.7 * w); kglPlane(g, 1.05 + w * 0.3); g.restore(); if (!out && !guard) { g.save(); g.translate(48, -46); g.rotate(-0.06); g.scale(0.82, 0.82); kglBriefcase(g); g.restore(); } }
+  else if (mode === FUAD.CASE && guard) { sleeve(-24, -66, -36, -88, -22, -118); sleeve(24, -66, 36, -88, 24, -118); }
   else if (mode === FUAD.CASE) { sleeve(-24, -66, -10, -44, 24, -30, 1); g.save(); g.translate(46 - w * 16 + Math.sin(p.t * 1.3) * 1.6 * w, -21 + p.hop); kglBriefcase(g); for (const x of [-15, 15]) { disc(g, '#1d1a22', x, 18, 6); disc(g, '#c9ced8', x, 18, 3.2); } g.restore(); sleeve(24, -62, 36, -44, 40 - w * 12, -38, 1); }
   else if (mode === FUAD.MEETING) { sleeve(-24, -66, -38, -46, -30, -34, 1); g.save(); g.translate(50, -122 + Math.sin(p.t * 0.5) * 3); g.rotate(0.12 + Math.sin(p.t * 0.9) * 0.06); g.scale(player.x > boss.x ? 0.72 : -0.72, 0.72); putSprite(g, kglInvite(), 0, 0); g.restore(); }
   else { const lift2 = p.charge; g.save(); g.translate(-26, -65); g.rotate(0.24 + lift2 * 0.8 + swing * 0.1); if (!out) { g.save(); g.translate(-2, 58); g.scale(0.94, 0.94); kglBriefcase(g); g.restore(); } g.translate(26, 65); sleeve(-26, -65, -30, -46, -28, -30, 1); g.restore();
@@ -870,7 +873,7 @@ function kglLiveNear(x0, t) { // people, animals and traffic on the slope behind
   for (let i = 0; i < 6; i++) put(98.6 + i * 1.75, 12 - (i % 2) * 5, 1, () => kglIntore(ctx, i, on, joy && !!t), i % 2 ? -1 : 1);
   // traffic: helmets on, one passenger each
   const r0 = kglX(0.6, KGL_CITY), r1 = kglX(0.6, 164) + 200, span = r1 - r0;
-  if (r1 + x0 > 0 && r0 + x0 < W) for (let i = 0; i < 7; i++) { const back = i % 3 === 2, v = back ? -2.1 : 2.8 + (i % 2) * 0.7, x = r0 + (((i * span / 7 + t * v) % span) + span) % span, sx = x + x0; if (sx < -80 || sx > W + 80) continue; const y = kglNear(x) + (back ? 40 : 62); const top = kglTop(Math.floor((sx - x0 / 0.6) / T)) * T; if (y - 52 > top || y > 880) continue; const sl = Math.atan2(kglNear(x + 20) - kglNear(x - 20), 40); ctx.save(); ctx.translate(sx, y); ctx.rotate(sl); ctx.scale(back ? -0.78 : 0.9, back ? 0.78 : 0.9); kglMoto(ctx, i, t); ctx.restore(); }
+  if (r1 + x0 > 0 && r0 + x0 < W) for (let i = 0; i < 7; i++) { const back = i % 3 === 2, v = back ? -2.1 : 2.8 + (i % 2) * 0.7, x = r0 + (((i * span / 7 + t * v) % span) + span) % span, sx = x + x0; if (sx < -80 || sx > W + 80) continue; const y = kglNear(x) + (back ? 40 : 62); const top = kglTop(Math.floor((sx - x0 / 0.6) / T)) * T; if (y - 52 > top || y > 880) continue; const sl = Math.atan2(kglNear(x + 20) - kglNear(x - 20), 40); const wc = (sx - x0 / 0.6) / T; ctx.save(); if (wc > 134.5 && wc < 146) ctx.globalAlpha = Math.max(0, Math.min(1, (800 - y) / 50)); ctx.translate(sx, y); ctx.rotate(sl); ctx.scale(back ? -0.78 : 0.9, back ? 0.78 : 0.9); kglMoto(ctx, i, t); ctx.restore(); }
   for (const [c, i] of [[120, 0], [130.5, 1], [152, 2]]) { const wander = Math.sin(t * 0.004 + i * 2) * 1.6; put(c + wander, 17, 0.86, () => kglWalker(ctx, i, t), Math.cos(t * 0.004 + i * 2) > 0 ? 1 : -1); }
 }
 function kglOver(t) {
@@ -911,7 +914,7 @@ registerCity({
   checkpoints: [22, 43, 63, 88, 116, 131],
   signs: [
     { c: 4.4, w: 330, lines: ['Murakaza neza!', 'Welcome to Rwanda, land', 'of a thousand hills'] },
-    { c: 15, w: 280, lines: ['Ingoma', 'A Rwandan drum. Hop on!'] },
+    { c: 15, w: 306, lines: ['Ingoma', 'Rwanda\u2019s great drum.', 'Play it with your paws!'] },
     { c: 46.1, w: 270, lines: ['Canopy walk', 'Old planks: keep moving'] },
     { c: 118.6, w: 224, lines: ['Muraho!', 'CMU-Africa ahead'] },
   ],
@@ -923,7 +926,7 @@ registerCity({
     { c: 11, w: 300, paint: kglButterfly(1, '#ff9a3c') }, { c: 22, w: 300, paint: kglButterfly(4, '#5ab8e8') }, { c: 34, w: 300, paint: kglButterfly(7, '#f2609a') }, { c: 70, w: 300, paint: kglButterfly(2, '#ffd23c') }, { c: 84, y: 470, w: 300, paint: kglButterfly(5, '#5ab8e8') }, { c: 124, w: 300, y: 600, paint: kglButterfly(3, '#ff9a3c') },
     { c: 72.4, y: 9 * T - 138, w: 200, paint: kglSmoke }, { c: 0, w: 4000, y: 0, paint: (g, t) => { g.translate(camera.x, 0); g.translate(-0, 0); kglMistBanks(t, false); } },
     { c: 125.5, y: 420, w: 300, paint: kglBunting(170) }, { c: 130, y: 456, w: 300, paint: kglBunting(230) },
-    { c: 150.1, y: 470, w: 640, paint: kglBunting(474) }, { c: 157.5, y: 470, w: 640, paint: kglBunting(474) },
+    { c: 148.35, y: 470, w: 400, paint: kglBunting(250) }, { c: 158.6, y: 470, w: 500, paint: kglBunting(333) },
   ],
   sky(g) {
     g.fillStyle = lin(g, 0, 0, 0, 760, [0, '#2f87a8'], [0.26, '#6fbcc4'], [0.5, '#bfe0c4'], [0.7, '#fbe8b4'], [0.86, '#ffd9a0'], [1, '#fff0cf']); g.fillRect(0, 0, W, H);
@@ -965,7 +968,8 @@ registerCity({
     poly(g, lin(g, -6, 0, 36, 0, '#a5562c', '#d98c4e', '#8a4222'), -6, 15, 36, 15, 29, 40, 1, 40); for (let i = 0; i < 6; i++) line(g, '#fff3d6', 1.8, -5 + i * 8.2, 16, 1 + i * 7, 34); disc(g, '#7a3b1c', 15, 15, 22, 5.4); disc(g, '#fff6e2', 15, 14, 20.5, 4.4);
   },
   boss: {
-    name: 'Fuad', title: 'Area Head, Business Administration', hp: 4, speed: 2.2, cooldown: 120, shotSpeed: 3.5, glow: '#ffffff', guard: 215,
+    name: 'Fuad', title: 'Area Head, Business Administration', hp: 4, speed: 2.2, cooldown: 120, shotSpeed: 3.5, glow: '#ffffff', guard: 260, near: true, // everything he does is announced for at least 58 frames
+   
     paint: paintFuad, projectile: kglProjectile, attack: fuadAttack, update: fuadUpdate, stomped: fuadStomped,
     land(b) { dust(b.x + 40, GROUND_Y - 4, 6, 3); },
   },
