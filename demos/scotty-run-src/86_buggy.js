@@ -9,7 +9,7 @@
 // ============================================================
 const BUGGY_CLOCK = 2;                   // the race clock runs double, so a good run reads like a real one (just over two minutes)
 const BUGGY_MEDALS = [['GOLD', 125], ['SILVER', 138], ['BRONZE', 1e9]]; // clock seconds to beat
-const BUGGY_RECORD = 122.16;             // the real course record: SDC, 2017 (cmubuggy.org)
+const BUGGY_RECORD = 122.16;             // the fastest real run: SDC men's team, 2017 (cmubuggy.org)
 const BUGGY_BASE = 735;                  // where Scotty's wheels sit on screen in the side-on stretches
 const BUGGY_SEG = 200;                   // length of one road segment in the free-roll
 const BUGGY_VREF = { front: 9.5, roll: 158, back: 9.8 }; // par speeds, used to space the rivals
@@ -100,11 +100,13 @@ function startBuggyRace() {
   };
   buggy.camY = buggy.leg.y(buggy.x) - BUGGY_BASE;
   gameState = 'buggy';
+  saveBuggyRun();
   menuLock = 30; // a player still hammering jump should see the opening
   menuVersion++;
 }
 AFTER_LEVEL.miami = startBuggyRace;
 
+function saveBuggyRun() { store.set('run', { level: currentLevel + 1, score, lives, mode: gameMode, pnp: usedPassNoPass.slice(), retried }); } // a reload now goes on to Pittsburgh, not back to Miami
 function buggyPhase(p) { buggy.phase = p; buggy.t = 0; menuVersion++; }
 function buggyLeave() {
   buggyFree();
@@ -121,7 +123,11 @@ function buggyFree() { // hand back every canvas this stage made
 function buggyWindow() { return gameMode ? [8, 16] : [5, 11]; } // frames of grace: perfect, good
 function buggyJump() { return pressed.Space || pressed.ArrowUp || pressed.KeyW; }
 function buggyTip(text, frames = 200) { buggy.tip = text; buggy.tipUntil = frameCount + frames; }
-function buggyPop(text, x, y, color = '#fff', size = 46) { buggy.pops = buggy.pops.filter(p => Math.abs(p.x - x) > 80 || Math.abs(p.y0 - y) > 70); buggy.pops.push({ text, x, y, y0: y, color, size, life: 62 }); if (buggy.pops.length > 5) buggy.pops.shift(); }
+function buggyPop(text, x, y, color = '#fff', size = 46) {
+  const B = buggy;
+  if (B.view === 'roll' && x === W / 2) y = B.pops.some(p => p.size > 85 && p.life > 24 && p.y0 < 260) ? 318 : 236; // in the sky, clear of the road ahead
+  B.pops = B.pops.filter(p => Math.abs(p.x - x) > 80 || Math.abs(p.y0 - y) > 70); B.pops.push({ text, x, y, y0: y, color, size, life: 62 }); if (B.pops.length > 5) B.pops.shift();
+}
 
 function updateBuggy() {
   const B = buggy, jump = buggyJump(), skip = pressed.KeyS;
@@ -244,7 +250,7 @@ function updateBuggyRoll(jump) {
   const B = buggy, R = B.roll, T = B.T, seg = R.z / BUGGY_SEG, curve = buggyCurve(T, R.z), inChute = seg > T.chute && seg < T.out;
   const left = keys.ArrowLeft, right = keys.ArrowRight, steer = (right ? 1 : 0) - (left ? 1 : 0);
   // speed: rolling downhill, plus boosts and slipstream
-  const edge = Math.abs(R.x) > 1.0;
+  const edge = Math.abs(R.x) > 0.96;
   R.off = edge && R.h <= 0;
   if (R.boost > 0) R.boost--;
   let want = 149 + Math.min(1, R.boost / 45) * 56 + R.draft * 16;
@@ -272,7 +278,7 @@ function updateBuggyRoll(jump) {
   R.dip += ((buggyRoadY(T, R.z + 900) - buggyRoadY(T, R.z)) / 900 - R.dip) * 0.1;
   // the Chute: straw bales line the outside of the bend
   if (seg > T.chute - 62 && !B.chute.warned) { B.chute.warned = true; buggyPop('THE CHUTE!', W / 2, 270, '#fff', 104); buggyTip('chute', 300); buggySound('whistle'); }
-  const limit = seg > T.chute - 20 && seg < T.out + 10 ? 0.98 : 1.32;
+  const limit = seg > T.chute - 20 && seg < T.out + 10 ? 0.98 : 1.16; // two wheels on the grass, never into the crowd
   if (R.x < -limit) {
     if (limit < 1) {
       R.x = -limit; R.vx = 0.034;
@@ -280,7 +286,7 @@ function updateBuggyRoll(jump) {
       buggyBurst('straw', W / 2 - 110, 740, 22);
     } else { R.x = -limit; R.vx = Math.max(R.vx, 0); }
   }
-  if (R.x > limit + 0.1) { R.x = limit + 0.1; R.vx = Math.min(R.vx, 0); }
+  if (R.x > limit) { R.x = limit; R.vx = Math.min(R.vx, 0); }
   if (inChute) {
     B.chute.total++;
     const near = Math.abs(R.x - buggyLine(T, R.z)) < (gameMode ? 0.36 : 0.27);
@@ -313,7 +319,7 @@ function updateBuggyThings() {
     } else {
       o.done = true;
       if (near > size) { if (near < size + 0.12 && o.kind !== 'hole') buggyPop('CLOSE!', W / 2 + (o.x > R.x ? 210 : -210), 600, '#d9f4ff', 40); continue; }
-      if (R.h > (o.kind === 'mobot' ? 200 : 110)) { if (o.kind !== 'hole') buggyPop('HOP!', W / 2, 500, '#d9f4ff', 46); continue; }
+      if (R.h > (o.kind === 'mobot' ? 200 : 110)) { if (o.kind !== 'hole') buggyPop('HOP!', W / 2 + (o.x > R.x ? -220 : 220), 620, '#d9f4ff', 42); continue; }
       if (o.kind !== 'hole') o.gone = 1;
       if (o.kind === 'bale') buggyBurst('straw', W / 2, 740, 26);
       if (gameMode === 2) { buggyPop('BOING!', W / 2, 470, '#b9c8ff', 50); playSound('bounce'); continue; } // the shield shrugs it off
@@ -339,6 +345,7 @@ function updateBuggyRivals() {
   const rate = roll ? B.roll.v / ref : (B.v + B.surge * 1.5) / ref;
   const u = B.phase === 'front' ? (B.x - B.leg.start) / (B.leg.end - B.leg.start) * 0.22 : roll ? 0.22 + B.roll.z / (B.T.end * BUGGY_SEG) * 0.42 : 0.64 + (B.x - B.leg.start) / (B.leg.end - B.leg.start) * 0.36;
   const plan = [[[0, 0], [0.04, 0.36], [0.12, 0.3], [0.22, 1.1], [0.42, 0.3], [0.6, -0.5], [0.7, -0.1], [0.78, 0.55], [0.9, 0.5], [1, -0.05]], [[0, 0], [0.04, -0.34], [0.12, -0.3], [0.22, 0.6], [0.34, -0.1], [0.6, -0.9], [0.75, -0.5], [1, -0.32]]];
+  const split = buggySplit(buggyProgress()), now = buggyTime(B.clock);
   let ahead = 0;
   for (const r of B.rivals) {
     const p = plan[r.i]; let want = p[p.length - 1][1];
@@ -346,6 +353,7 @@ function updateBuggyRivals() {
     const pull = (want - r.g) * (B.phase === 'front' ? 0.5 : roll ? 0.14 : 0.25), loose = B.phase === 'front' ? 0.45 : roll ? 0.08 : 0.12;
     let pace = (B.phase === 'front' ? rate : 1) + Math.max(-loose, Math.min(loose, pull));
     if (r.g > 2.2) pace = Math.min(pace, rate); // waits for no one, but not by much
+    if (now - r.g * BUGGY_CLOCK - split > 7) pace = Math.max(1.02, pace); // but nobody waits for ever: they never finish much slower than a silver run
     if (r.g < -1.6) pace = Math.max(pace, rate);
     r.g += (pace - rate) / 60;
     r.stride += 0.3 * pace;
@@ -376,6 +384,7 @@ function finishBuggyRace() {
   const B = buggy, time = Math.round(buggyTime(B.clock) * 100) / 100, before = store.get('buggyBest');
   const medal = BUGGY_MEDALS.findIndex(m => time <= m[1]), points = buggyPoints(time), best = typeof before === 'number' && before > 0 ? before : null;
   score += points;
+  saveBuggyRun();
   if (best === null || time < best) store.set('buggyBest', time);
   B.result = { time, medal, points, best: best === null ? time : Math.min(best, time), record: best === null || time < best, place: B.place, margin: Math.min(...B.rivals.map(r => Math.abs(r.g))) * BUGGY_CLOCK };
   B.finish = { x: B.x, slow: 1 };
@@ -622,6 +631,7 @@ function buggyFan(i, up) { // standing, facing us; feet at the bottom of a 170 x
     // body
     g.fillStyle = lin(g, -24, 0, 24, 0, top, top); g.beginPath(); g.moveTo(-19, -52); g.lineTo(-24, -100); g.quadraticCurveTo(-20, -114, 0, -114); g.quadraticCurveTo(20, -114, 24, -100); g.lineTo(19, -52); g.closePath(); g.fill();
     g.save(); g.clip(); g.fillStyle = lin(g, -24, 0, 24, 0, 'rgba(40,10,50,.3)', 'rgba(255,255,255,0)', 'rgba(255,255,255,.25)'); g.fillRect(-30, -120, 60, 80); if (i % 3 === 0) box(g, tartanFill(g), -30, -84, 60, 13); g.restore();
+    if (prop === 'sign') line(g, '#b9793f', 6, 0, up ? -190 : -176, 0, -118); // the pole goes behind the head
     line(g, skin, 12, 0, -112, 0, -120);
     // hair behind the head
     if (style === 'long') { g.fillStyle = hair; g.beginPath(); g.moveTo(-21, -138); g.quadraticCurveTo(-26, -104, -19, -94); g.lineTo(19, -94); g.quadraticCurveTo(26, -104, 21, -138); g.fill(); } if (style === 'afro') disc(g, hair, 0, -146, 30, 28); if (style === 'hijab') { g.fillStyle = hair; g.beginPath(); g.moveTo(-22, -138); g.quadraticCurveTo(-26, -104, -20, -98); g.quadraticCurveTo(0, -88, 20, -98); g.quadraticCurveTo(26, -104, 22, -138); g.fill(); disc(g, hair, 0, -140, 22, 23); }
@@ -639,10 +649,10 @@ function buggyFan(i, up) { // standing, facing us; feet at the bottom of a 170 x
     if (up) { g.fillStyle = '#7a2334'; g.beginPath(); g.moveTo(-6.5, -129); g.quadraticCurveTo(0, -118, 6.5, -129); g.closePath(); g.fill(); g.fillStyle = '#fff'; g.fillRect(-5, -129, 10, 2.4); } else { g.strokeStyle = '#7a2334'; g.lineWidth = 2.2; g.beginPath(); g.arc(0, -131, 5.4, 0.12 * Math.PI, 0.88 * Math.PI); g.stroke(); }
     if (prop === 'child') { g.save(); g.translate(0, -52); disc(g, '#ffb84d', 0, -124, 14, 17); for (const m of [-1, 1]) { line(g, '#ffb84d', 8, m * 10, -130, m * 22, up ? -152 : -140); disc(g, skin, m * 23, up ? -154 : -141, 5); } disc(g, skin, 0, -148, 13, 13.5); g.fillStyle = hair; g.beginPath(); g.arc(0, -151, 13.5, Math.PI, 0); g.quadraticCurveTo(0, -158, -13.5, -151); g.fill(); for (const m of [-1, 1]) disc(g, '#2a1a24', m * 4.6, -147, 1.7, 2.2); g.strokeStyle = '#7a2334'; g.lineWidth = 2; g.beginPath(); g.arc(0, -143, 4, 0.1 * Math.PI, 0.9 * Math.PI); g.stroke(); g.restore(); for (const m of [-1, 1]) arm(m, 30, -98, 14, -118); }
     if (prop === 'arms') for (const m of [-1, 1]) up ? arm(m, 34, -126, 38, -164) : arm(m, 34, -92, 26, -120);
-    if (prop === 'sign') { const s = up ? -206 : -192, lines = text.split('|'); for (const m of [-1, 1]) arm(m, 34, -118, 34, s + 46); g.save(); g.translate(0, s); g.rotate(up ? -0.04 : 0.05); box(g, '#b9793f', -3, 22, 6, 40); box(g, '#3a1a30', -65, -29, 130, 58, 5); box(g, ['#fff8e8', '#ffe07a', '#ffd6e4', '#dff3ff'][i % 4], -62, -26, 124, 52, 4); g.fillStyle = ['#c41230', '#2b3a78', '#1f7f5a'][i % 3]; g.textAlign = 'center'; const z = lines.length > 1 ? 23 : 36; g.font = z + 'px ' + FD; lines.forEach((q, k) => g.fillText(q, 0, (lines.length > 1 ? -2 + k * 23 : 13), 112)); g.textAlign = 'left'; g.restore(); }
+    if (prop === 'sign') { const s = up ? -206 : -192, lines = text.split('|'); for (const m of [-1, 1]) arm(m, 36, -124, 40, s + 30); g.save(); g.translate(0, s); g.rotate(up ? -0.04 : 0.05); box(g, '#3a1a30', -65, -29, 130, 58, 5); box(g, ['#fff8e8', '#ffe07a', '#ffd6e4', '#dff3ff'][i % 4], -62, -26, 124, 52, 4); g.fillStyle = ['#c41230', '#2b3a78', '#1f7f5a'][i % 3]; g.textAlign = 'center'; const z = lines.length > 1 ? 23 : 36; g.font = z + 'px ' + FD; lines.forEach((q, k) => g.fillText(q, 0, (lines.length > 1 ? -2 + k * 23 : 13), 112)); g.textAlign = 'left'; g.restore(); }
     if (prop === 'bell') { arm(-1, 30, -88, 24, -64); arm(1, 36, up ? -124 : -112, 40, up ? -160 : -146); g.save(); g.translate(40, up ? -168 : -152); g.rotate(up ? -0.6 : 0.5); box(g, '#7a4a12', -4, -8, 8, 8, 3); poly(g, lin(g, -12, 0, 12, 0, '#b9790f', '#ffd98a', '#e2a53a'), -7, 0, 7, 0, 14, 22, -14, 22); disc(g, '#5a3a10', 0, 24, 4.5); g.restore(); for (const m of [-1, 1]) line(g, 'rgba(255,255,255,.85)', 2.6, 40 + m * 20, up ? -166 : -152, 40 + m * 28, up ? -170 : -157); }
     if (prop === 'flag') { arm(-1, 32, -90, 22, -70); arm(1, 34, -122, 36, -154); line(g, '#8a5a32', 4, 36, -148, 40, -212); g.fillStyle = tartanFill(g); g.beginPath(); g.moveTo(40, -212); g.quadraticCurveTo(up ? 60 : 56, up ? -220 : -204, 80, up ? -206 : -198); g.lineTo(78, up ? -176 : -170); g.quadraticCurveTo(58, up ? -190 : -176, 39, -180); g.closePath(); g.fill(); g.strokeStyle = 'rgba(60,0,12,.5)'; g.lineWidth = 1.5; g.stroke(); }
-    if (prop === 'phone') { arm(-1, 32, -96, 12, -122); arm(1, 32, -96, 12, -122); box(g, '#22202e', -15, -132, 30, 18, 4); disc(g, '#8fd0ff', 8, -123, 4); }
+    if (prop === 'phone') { arm(-1, 33, -88, 13, -102); arm(1, 33, -88, 13, -102); box(g, '#3a2f55', -18, -115, 36, 23, 5); box(g, '#f2ecff', -16, -113, 32, 19, 4); disc(g, '#3a2f55', 8, -104, 4.6); disc(g, '#8fd0ff', 8, -104, 2.6); }
     if (prop === 'paw') { arm(-1, 34, -96, 24, -118); arm(1, 34, -124, 36, up ? -158 : -150); g.save(); g.translate(38, up ? -188 : -178); g.rotate(up ? 0.14 : -0.1); disc(g, '#8f0a22', 0, 2, 27, 30); disc(g, '#e2203f', 0, 0, 25, 28); paw(g, 0, 0, 1.35, '#fff'); g.restore(); }
   });
 }
@@ -963,13 +973,13 @@ function buggyDressTrack(T) { // what stands beside the road, segment by segment
     const chute = s > T.chute - 16 && s < T.out + 14;
     if (s % 5 === 0) { put(s, 'tree', 2.1 + r() * 2.4, Math.floor(r() * 4.6)); const open = s > T.chute - 74; if (!open || s > T.out + 12) put(s, 'tree', -2.1 - r() * 2.4, Math.floor(r() * 5)); }
     if (s % 9 === 4) { put(s, 'tree', 5 + r() * 5, 3 + Math.floor(r() * 2)); put(s, 'tree', (s > T.chute - 74 && s < T.out + 14 ? -9 : -5) - r() * 5, 3 + Math.floor(r() * 2)); }
-    if (s % 24 === 7) put(s, 'lamp', s % 48 === 7 ? -1.45 : 1.62, s % 48 === 7 ? 1 : 0);
-    if (s % 7 === 0 && (chute || s < 70 || r() > 0.36)) put(s, 'crowd', chute ? -1.95 : -1.85, Math.floor(r() * 4)); if (s % 11 === 3 && r() > 0.4) put(s, 'crowd', 1.95, Math.floor(r() * 4));
-    if (s % 61 === 30) put(s, 'tent', (s % 2 ? 3 : -3.1), Math.floor(r() * 3)); if (s % 83 === 20) put(s, 'marshal', 1.42);
-    if (chute && s % 2 === 0) put(s, 'bales', -1.27); if (chute && s % 8 === 1) put(s, 'chevron', -1.62);
+    if (s % 24 === 7) put(s, 'lamp', s % 48 === 7 ? (chute ? -2.1 : -1.62) : 1.72, s % 48 === 7 ? 1 : 0);
+    if (s % 7 === 0 && (chute || s < 70 || r() > 0.36)) put(s, 'crowd', chute ? -2.24 : -2.06, Math.floor(r() * 4)); if (s % 11 === 3 && r() > 0.4) put(s, 'crowd', 2.06, Math.floor(r() * 4));
+    if (s % 61 === 30) put(s, 'tent', (s % 2 ? 3 : -3.1), Math.floor(r() * 3)); if (s % 83 === 20) put(s, 'marshal', 1.66);
+    if (chute && s % 2 === 0) put(s, 'bales', -1.46); if (chute && s % 8 === 1) put(s, 'chevron', -1.86);
   }
-  for (const [s, x, k] of [[26, 1.62, 0], [T.chute - 70, 1.62, 1], [T.chute - 150, -1.66, 3], [T.out + 26, 1.62, 2]]) { for (let q = s - 9; q < s + 14; q++) if (side[q]) side[q] = side[q].filter(e => e[0] !== 'crowd' || e[1] * x < 0); put(s, 'sign', x, k); }
-  put(T.chute - 14, 'flagger', 1.5); put(T.chute + 16, 'phipps', -4.7); put(T.out + 50, 'scaife', -4.6);
+  for (const [s, x, k] of [[26, 1.92, 0], [T.chute - 70, 1.92, 1], [T.chute - 150, -1.94, 3], [T.out + 26, 1.92, 2]]) { for (let q = s - 9; q < s + 14; q++) if (side[q]) side[q] = side[q].filter(e => e[0] !== 'crowd' || e[1] * x < 0); put(s, 'sign', x, k); }
+  put(T.chute - 14, 'flagger', 1.72); put(T.chute + 16, 'phipps', -6.3); put(T.out + 50, 'scaife', -4.6);
   return side;
 }
 function drawBuggyRollWorld(t) {
@@ -1078,10 +1088,13 @@ function buggyProgress(lead = 0) {
   if (B.view === 'roll') return 0.21 + 0.44 * Math.min(1, (B.roll.z + lead * 60 * 160) / (B.T.end * BUGGY_SEG));
   return 0.65 + 0.35 * Math.min(1, (B.x + lead * 60 * 11 - L.start) / (L.end - L.start));
 }
-function buggyPace() { // which medal this race is heading for, judged against a gold run's splits
-  const B = buggy, u = buggyProgress(), s = [[0, 0], [0.21, 32], [0.65, 86.5], [1, 128]]; let split = 128;
-  for (let i = 1; i < s.length; i++) if (u <= s[i][0]) { split = s[i - 1][1] + (s[i][1] - s[i - 1][1]) * (u - s[i - 1][0]) / (s[i][0] - s[i - 1][0]); break; }
-  return BUGGY_MEDALS.findIndex(m => BUGGY_MEDALS[0][1] - 1 + buggyTime(B.clock) - split <= m[1]);
+function buggySplit(u) { // the clock a run just missing gold would show at this point of the course
+  const s = [[0, 0], [0.21, 32], [0.65, 86.5], [1, 128]];
+  for (let i = 1; i < s.length; i++) if (u <= s[i][0]) return s[i - 1][1] + (s[i][1] - s[i - 1][1]) * (u - s[i - 1][0]) / (s[i][0] - s[i - 1][0]);
+  return 128;
+}
+function buggyPace() { // which medal this race is heading for
+  return BUGGY_MEDALS.findIndex(m => BUGGY_MEDALS[0][1] - 1 + buggyTime(buggy.clock) - buggySplit(buggyProgress()) <= m[1]);
 }
 function drawBuggyHud(t) {
   const B = buggy, time = buggyTime(B.clock);
@@ -1196,8 +1209,8 @@ function drawBuggyResults(t) {
   // how the time was made
   const rows = [['Best rhythm', B.bestCombo + ' in a row'], ['Boost gates', B.gates + (B.hoops ? ' + ' + B.hoops + ' golden hoop' + (B.hoops > 1 ? 's' : '') : '')], ['Crashes', B.crashes ? String(B.crashes) : 'None!']];
   rows.forEach(([a, b], i) => { const ry = y + 366 + i * 46; box(ctx, i % 2 ? 'rgba(120,80,40,0)' : 'rgba(190,140,70,.16)', cx - 14, ry, 640, 44, 10); label(a, cx, ry + 32, 30, '#5b4a75', { align: 'left' }); label(b, cx + 612, ry + 32, 30, INK, { align: 'right' }); });
-  const next = q.medal === 0 ? (q.time < BUGGY_RECORD ? 'Quicker than the real course record!' : 'Gold! Can you catch the real record?') : 'Next medal: ' + BUGGY_MEDALS[q.medal - 1][0] + ' at ' + buggyClockText(BUGGY_MEDALS[q.medal - 1][1]); label(next, cx, y + 548, 31, RED, { align: 'left', max: 640 });
-  box(ctx, 'rgba(196,18,48,.09)', x + 34, y + 578, w - 68, 84, 16); label('TRUE STORY', x + 60, y + 630, 28, RED, { font: FD, align: 'left' }); label('Real teams take just over two minutes for 0.84 miles.', x + 232, y + 612, 28, '#4a3a60', { align: 'left', max: 830 }); label('The record is 2:02.16, set by the team SDC in 2017.', x + 232, y + 646, 28, '#4a3a60', { align: 'left', max: 830 });
+  const next = q.medal === 0 ? (q.time < BUGGY_RECORD ? 'Quicker than any real buggy, ever!' : 'Gold! Can you catch the real record?') : 'Next medal: ' + BUGGY_MEDALS[q.medal - 1][0] + ' at ' + buggyClockText(BUGGY_MEDALS[q.medal - 1][1]); label(next, cx, y + 548, 31, RED, { align: 'left', max: 640 });
+  box(ctx, 'rgba(196,18,48,.09)', x + 34, y + 578, w - 68, 84, 16); label('TRUE STORY', x + 60, y + 630, 28, RED, { font: FD, align: 'left' }); label('Real teams take just over two minutes for 0.84 miles.', x + 232, y + 612, 28, '#4a3a60', { align: 'left', max: 830 }); label('The fastest ever is 2:02.16, by the team SDC in 2017.', x + 232, y + 646, 28, '#4a3a60', { align: 'left', max: 830 });
   if (u > 40) { const p = 1 + breathe(0.09) * 0.02; ctx.save(); ctx.translate(W / 2, 850); ctx.scale(p, p); buggyButton({ x: -300, y: -44, w: 600, h: 88 }, touch ? 'TAP FOR PITTSBURGH' : 'SPACE: ON TO PITTSBURGH', true, 40); ctx.restore(); }
 }
 function buggyWarmList() { // pictures the free-roll will want, painted one a frame beforehand so that nothing stutters later

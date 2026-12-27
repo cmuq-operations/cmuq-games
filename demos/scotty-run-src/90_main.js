@@ -13,15 +13,15 @@ function calculateGrade() {
   const pct = score / Math.max(maxScore, 1);
 
   let grade;
-  if (pct >= 0.85 && lives >= 4) grade = { letter: 'A+', label: 'Summa Cum Laude', color: '#FFD700' };
+  if (pct >= 0.85 && lives >= 4 && !retried) grade = { letter: 'A+', label: 'Summa Cum Laude', color: '#FFD700' };
   else if (pct >= 0.75) grade = { letter: 'A', label: 'Magna Cum Laude', color: '#FFD700' };
   else if (pct >= 0.65) grade = { letter: 'B+', label: 'Cum Laude', color: '#aaa' };
   else if (pct >= 0.55) grade = { letter: 'B', label: 'Dean\'s List', color: '#aaa' };
   else if (pct >= 0.45) grade = { letter: 'C+', label: 'Good Standing', color: '#ccc' };
   else grade = { letter: 'C', label: 'Satisfactory', color: '#ccc' };
 
-  if (gameMode === 2) return { letter: 'P', label: 'Pass (Invincible Mode)', color: '#88f' };
-  if (gameMode === 1) return { letter: 'C', label: 'Assist Mode (Capped)', color: '#ccc' };
+  if (gameMode === 2) return { letter: 'P', label: 'Pass', color: '#88f' };
+  if (gameMode === 1) return { letter: 'C', label: 'Satisfactory', color: '#ccc' };
   return grade;
 }
 
@@ -31,6 +31,7 @@ function calculateGrade() {
 function resetGame() {
   score = 0;
   lives = 5;
+  retried = false;
   camera.x = 0;
   usedPassNoPass = ROUTE.map(() => false);
   bossDeathCount = 0;
@@ -40,14 +41,15 @@ function resetGame() {
 }
 
 // The journey is remembered at the start of each city, so nobody has to replay from Doha
-let run = null; // how this city began: { level, score, lives, mode, pnp }
+let run = null; // how this city began: { level, score, lives, mode, pnp, retried }
+let retried = false; // tried a city again after a game over, with fresh lives: everything but an A+ is still possible
 function saveRun() {
-  run = { level: currentLevel, score, lives, mode: gameMode, pnp: usedPassNoPass.slice() };
+  run = { level: currentLevel, score, lives, mode: gameMode, pnp: usedPassNoPass.slice(), retried };
   if (currentLevel > 0) store.set('run', run);
 }
-function resumeRun(from, freshLives) {
+function resumeRun(from, again) { // again: after a game over, rather than coming back later
   score = from.score; gameMode = from.mode; usedPassNoPass = ROUTE.map((_, i) => !!from.pnp[i]);
-  lives = freshLives ? Math.max(from.lives, 5) : from.lives;
+  lives = again ? Math.max(from.lives, 5) : from.lives; retried = !!(again || from.retried);
   bossDeathCount = 0; screenShake = 0; bossIntroTimer = 0;
   startLevel(from.level);
 }
@@ -89,7 +91,7 @@ function updateState() {
     if (pressed.ArrowLeft || pressed.KeyA) gameMode = Math.max(0, gameMode - 1);
     if (pressed.ArrowRight || pressed.KeyD) gameMode = Math.min(2, gameMode + 1);
     if (pressed.Space) resetGame();
-    else if (pressed.KeyC && savedRun()) resumeRun(savedRun(), true);
+    else if (pressed.KeyC && savedRun()) resumeRun(savedRun(), false);
     else if (pressed.KeyL && typeof openScrapbook === 'function') openScrapbook();
   } else if (gameState === 'levelIntro') {
     levelIntroTimer--;

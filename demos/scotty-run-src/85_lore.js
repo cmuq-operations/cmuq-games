@@ -62,9 +62,14 @@ const LORE_ART = {
     g.restore();
   },
   campus(g, view) { // a new building among the hills
+    if (view === 'bare') { // its outline, with light through the windows
+      box(g, '#000', -27, 14, 54, 3, 1.5); box(g, '#000', -17, -14, 34, 29); box(g, '#000', -20, -17.6, 40, 5, 1.5); for (const x of [-23, 23]) { disc(g, '#000', x, 7, 3.8, 5.4); box(g, '#000', x - 0.8, 10, 1.6, 5); }
+      for (let i = 0; i < 7; i++) for (const y of [-9, 0.6]) g.clearRect(-14.3 + i * 4.35, y, 2.5, 6);
+      return;
+    }
     loreClip(g, q => view === 'photo' ? q.rect(-40, -40, 80, 80) : q.arc(0, 0, 25.5, 0, TAU), () => {
-      if (view !== 'bare') { g.fillStyle = lin(g, 0, -26, 0, 14, '#6fc7ee', '#fff1c4'); g.fillRect(-40, -40, 80, 80); disc(g, '#fff6cf', 13, -15, 8.5); disc(g, '#ffd24d', 13, -15, 6); }
-      const hill = (c, x, y, rx, ry) => disc(g, c, x, y, rx, ry); hill('#8fc9a0', -15, 9, 20, 17); hill('#7dbd8f', 17, 10, 19, 15); hill('#4fa667', -20, 21, 24, 15); hill('#3f9458', 20, 23, 24, 15);
+      g.fillStyle = lin(g, 0, -26, 0, 14, '#6fc7ee', '#fff1c4'); g.fillRect(-40, -40, 80, 80); disc(g, '#fff6cf', 13, -15, 8.5); disc(g, '#ffd24d', 13, -15, 6);
+      for (const [c, x, y, rx, ry] of [['#8fc9a0', -15, 9, 20, 17], ['#7dbd8f', 17, 10, 19, 15], ['#4fa667', -20, 21, 24, 15], ['#3f9458', 20, 23, 24, 15]]) disc(g, c, x, y, rx, ry);
       for (const [x, y] of [[-19, 9], [-13, 8.4], [18, 11], [23, 12]]) { disc(g, '#23703f', x, y, 2.6, 3.4); }
       box(g, '#8f4a2c', -15.4, -6.6, 31, 21, 1); box(g, lin(g, -15, 0, 15, 0, '#fff7e8', '#e3cfae'), -15, -7, 30, 20, 1); box(g, '#7c3a22', -17, -9.6, 34, 3.4, 1); box(g, '#c2643b', -17, -9.6, 34, 1.4, 0.6);
       for (let i = 0; i < 9; i++) { box(g, '#2f6f92', -13.6 + i * 3.1, -4.6, 1.9, 6.4, 0.3); box(g, i % 3 ? '#2f6f92' : '#ffd98a', -13.6 + i * 3.1, 3.4, 1.9, 6.6, 0.3); }
@@ -256,7 +261,7 @@ const RELICS = {
       text: 'In 1914 Carnegie Tech became the first place in the United States to offer a degree in drama. The first class had nine women and nine men, and that April they opened with Shakespeare: Two Gentlemen of Verona.' },
   ],
   pittsburgh: [
-    { title: 'The Fence', year: '1923', art: LORE_ART.fence, sky: ['#cfe6ff', '#9ac58c'],
+    { title: 'The Fence', year: 'Since 1923', art: LORE_ART.fence, sky: ['#cfe6ff', '#9ac58c'],
       short: 'It once fell down from too much paint.', hint: 'By now it is mostly paint.',
       text: 'Students paint the Fence by hand between midnight and sunrise, then stand guard over their message. In 1993 the old wooden one collapsed under the weight of its paint. The new one is steel and concrete, and gaining weight.' },
     { title: 'Buggy', year: '1920', art: LORE_ART.buggy, sky: ['#dff0ff', '#a9c3a0'],
@@ -264,7 +269,7 @@ const RELICS = {
       text: 'The first buggies, in 1920, were crates and rain barrels on wheels. Today they look like torpedoes, with a driver lying flat inside. Five pushers, no engine, and close to 40 miles an hour on the way down.' },
     { title: 'The first penguin', year: '2009', art: LORE_ART.penguin, sky: ['#2b2466', '#7a4fb0'],
       short: 'Somebody has to be brave and jump in first.', hint: 'Somebody has to jump in first.',
-      text: 'Randy Pausch gave a First Penguin Award to the students who took the biggest risk and flopped, because somebody has to jump in first. The bridge named after him has penguin cut-outs and more than 7,000 lights.' },
+      text: 'Randy Pausch gave a First Penguin Award to the students who took the biggest risk and flopped, because somebody has to jump in first. The bridge dedicated to him in 2009 has penguin cut-outs and more than 7,000 lights.' },
   ],
 };
 for (const id in RELICS) RELICS[id].forEach((r, i) => { r.icon = g => putSprite(g, sprite('lore-' + id + i, 64, 64, r.art), 0, 0); });
@@ -286,14 +291,15 @@ function foundRelic(cityId, index) {
   const fresh = !loreFound[cityId][index];
   if (fresh) { loreFound[cityId][index] = true; store.set('relics', loreFound); }
   const n = loreFound[cityId].filter(Boolean).length, place = CITIES[ROUTE.indexOf(cityId)].short;
-  loreCards.push({ info, top: fresh ? `NEW RELIC  \u2022  ${n} of ${RELICS[cityId].length} in ${place}` : 'ALREADY IN YOUR SCRAPBOOK', title: info.title, short: info.short });
+  loreCards.push({ info, owned: !fresh, tip: fresh && loreCount() === 1, top: fresh ? `NEW RELIC  \u2022  ${n} of ${RELICS[cityId].length} in ${place}` : 'ALREADY IN YOUR SCRAPBOOK', title: info.title, short: info.short });
   if (fresh && loreAll()) loreCards.push({ info: LORE_SECRET, top: `ALL ${LORE_TOTAL} RELICS FOUND`, title: 'A page came unstuck!', short: 'Something new is waiting in the scrapbook.', gold: true });
 }
 
 // ============================================================
-// THE FIND CARD — slides in beside the action, ducks out of Scotty's way, never stops play
+// THE FIND CARD — slides in beside the action, shrinks to a small chip once it has been read or something worth seeing
+// comes along behind it, ducks out of Scotty's way, and never stops play
 // ============================================================
-const loreCards = [], LORE_CARD = { w: 690, h: 188, hold: 300 };
+const loreCards = [], LORE_CARD = { w: 690, h: 188, tip: 42, hold: 300, chip: 74 };
 function loreBake(w, h, paint, scale = Math.min(2, renderScale)) { // a picture painted once
   const c = document.createElement('canvas'); c.width = Math.ceil(w * scale); c.height = Math.ceil(h * scale);
   const g = c.getContext('2d'); if (!g) throw new Error('out of canvas memory');
@@ -308,14 +314,25 @@ function loreLines(g, text, width) {
 function loreMedal(g, info, k) { // the picture on the same icy disc as in the level
   g.save(); g.scale(k, k); disc(g, '#0f3b52', 0, 1.6, 32); disc(g, rad(g, -8, -10, 40, '#ffffff', '#c9f6ff', '#5fc6e0'), 0, 0, 30); g.lineCap = g.lineJoin = 'round'; info.art(g); g.restore();
 }
+function loreCardSize(c) { return c.chip ? { w: c.chipW, h: LORE_CARD.chip } : { w: LORE_CARD.w, h: LORE_CARD.h + (c.tip ? LORE_CARD.tip : 0) }; }
+function loreCardBack(g, c, w, h, r, trim) {
+  box(g, 'rgba(20,8,40,.35)', 5, trim * 0.8, w - 10, h, r); box(g, c.gold ? lin(g, 0, 0, 0, h, '#fff3c0', '#ffd978') : lin(g, 0, 0, 0, h, '#fffaf0', '#f8e9c9'), 0, 0, w, h, r);
+  loreClip(g, q => roundPath(q, 0, 0, w, h, r), () => { g.fillStyle = tartanFill(g); g.fillRect(0, h - trim, w, trim); g.fillStyle = 'rgba(90,0,20,.25)'; g.fillRect(0, h - trim, w, 2.5); });
+}
 function paintLoreCard(g, c) {
-  const { w, h } = LORE_CARD;
-  box(g, 'rgba(20,8,40,.35)', 5, 12, w - 10, h, 24); box(g, c.gold ? lin(g, 0, 0, 0, h, '#fff3c0', '#ffd978') : lin(g, 0, 0, 0, h, '#fffaf0', '#f8e9c9'), 0, 0, w, h, 24);
-  loreClip(g, q => roundPath(q, 0, 0, w, h, 24), () => { g.fillStyle = tartanFill(g); g.fillRect(0, h - 15, w, 15); g.fillStyle = 'rgba(90,0,20,.25)'; g.fillRect(0, h - 15, w, 2.5); });
+  const { w, h } = loreCardSize(c);
+  loreCardBack(g, c, w, h, 24, 15);
   g.save(); g.translate(96, 88); loreMedal(g, c.info, 2.35); g.restore();
   loreWords(g, c.top, 188, 38, 21, c.gold ? '#a50f28' : '#1f7f8f', { align: 'left', max: w - 208 });
   loreWords(g, c.title, 187, 82, 43, RED, { font: FD, align: 'left', max: w - 208 });
   g.font = '600 28px ' + FB; loreLines(g, c.short, w - 210).slice(0, 2).forEach((t, i) => loreWords(g, t, 188, 119 + i * 33, 28, INK, { align: 'left', max: w - 206 }));
+  if (c.tip) { box(g, 'rgba(196,18,48,.1)', 18, 174, w - 36, 36, 12); lorePaw(g, 44, 189, 1.15, RED); loreWords(g, 'The full story is in your scrapbook', 64, 200, 25, '#a50f28', { align: 'left', max: w - 90 }); }
+}
+function loreChipText(c) { return c.gold ? 'Look in your scrapbook' : c.owned ? 'Already in your scrapbook' : 'Saved in your scrapbook'; }
+function paintLoreChip(g, c) {
+  loreCardBack(g, c, c.chipW, LORE_CARD.chip, 20, 7);
+  g.save(); g.translate(40, 33); loreMedal(g, c.info, 0.86); g.restore();
+  loreWords(g, c.title, 80, 32, 28, RED, { font: FD, align: 'left' }); loreWords(g, loreChipText(c), 80, 57, 22, '#5b4a75', { align: 'left' });
 }
 // On a phone held upright the picture is tiny, so the card goes under it, in full-size type
 let loreNote = null;
@@ -328,44 +345,62 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .lore-note canvas { width: 76px; height: 76px; flex: none; margin: 0 !important; aspect-ratio: 1; } .lore-note small { display: block; font-size: 12.5px; color: #1f7f8f; } .lore-note b { display: block; font: 23px "Lilita One", sans-serif; color: #c41230; }
   .menu .lore-page { background: linear-gradient(#c41230 6px, #fff8e8 6px); color: #1a1030; border-radius: 18px; padding: 16px 16px 13px; font: 600 17px/1.34 Fredoka, sans-serif; } .menu .lore-page b { font: 25px "Lilita One", sans-serif; color: #c41230; } .menu .lore-page i { float: right; font-style: normal; font-size: 15px; color: #6d5c86; padding-top: 7px; } .menu .lore-page span { display: block; margin-top: 3px; }
   .menu .lore-row { display: flex; gap: 12px; } .menu .lore-row button { flex: 1; }
+  .menu .lore-cities { gap: 8px; } .menu .lore-cities button { min-height: 50px; padding: 0; border-radius: 14px; font: 19px "Lilita One", sans-serif; }
 }
+@media (orientation: portrait) and (max-height: 779px) { .menu .lore-cities { display: none; } }
 @media (orientation: portrait) and (max-height: 700px) { .menu .lore-page { font-size: 15px; padding: 12px 14px 9px; } .menu .lore-page b { font-size: 21px; } .touch.ingame .lore-note { font-size: 14.5px; } .lore-note canvas { width: 60px; height: 60px; } }
 @media (prefers-reduced-motion: reduce) { .touch.ingame .lore-note { transition: none; transform: none; } }
 </style>`);
 function showLoreNote(c) {
   if (!c) { if (loreNote) loreNote.classList.remove('on'); return; }
   if (!loreNote) { loreNote = document.createElement('div'); loreNote.className = 'lore-note'; loreNote.setAttribute('role', 'status'); document.body.appendChild(loreNote); }
-  loreNote.innerHTML = `<div><small>${c.top}</small><b>${c.title}</b>${window.innerHeight >= 780 && c.info.text && !c.gold ? c.info.text : c.short}</div>`;
+  loreNote.innerHTML = `<div><small>${c.top}</small><b>${c.title}</b>${window.innerHeight >= 780 && c.info.text && !c.gold && !c.owned ? c.info.text : c.short}${c.tip ? '<small>Saved for good in your scrapbook</small>' : ''}</div>`;
   loreNote.prepend(loreBake(152, 152, g => { g.translate(76, 74); loreMedal(g, c.info, 2.3); }, 1.5));
   loreNote.classList.add('on');
 }
-function loreCardSpot(c) { return { x: c.side > 0 ? W - LORE_CARD.w - 22 : 22, y: gameState === 'bossFight' ? 178 : 92 }; }
+function loreCardSpot(c, side = c.side) { const s = loreCardSize(c); return { x: side > 0 ? W - s.w - 22 : 22, y: gameState === 'bossFight' ? 178 : 92, ...s }; }
 function loreBlocked(c, side) { // is Scotty behind the card, or about to be?
-  const s = loreCardSpot({ side }), pad = 34, x = player.x - camera.x, y = player.y;
-  return [0, 14].some(t => rectsOverlap({ x: x + player.vx * t * 0.4 - pad, y: y + player.vy * t - pad, w: player.w + pad * 2, h: player.h + pad * 2 }, { x: s.x, y: s.y, w: LORE_CARD.w, h: LORE_CARD.h }));
+  const s = loreCardSpot(c, side), pad = 34, x = player.x - camera.x, y = player.y;
+  return [0, 14].some(t => rectsOverlap({ x: x + player.vx * t * 0.4 - pad, y: y + player.vy * t - pad, w: player.w + pad * 2, h: player.h + pad * 2 }, s));
+}
+function loreHides(c, side) { // is there anything behind it that a player would want to see?
+  const s = loreCardSpot(c, side); s.x += camera.x;
+  return [relics, healthPickups, collectibles].some(list => list.some(o => !o.collected && rectsOverlap(o, s))) || enemies.some(e => e.alive && rectsOverlap(e, s)) || movers.some(m => rectsOverlap({ x: m.x, y: m.y, w: m.wpx, h: m.h }, s));
 }
 function updateLore() {
   const c = loreCards[0];
   if (!c) return;
   if (!isGameplay()) { loreCards.length = 0; showLoreNote(null); return; } // the scrapbook has it safe
   if (bossIntroTimer > 0) return;
-  if (c.age === undefined) { c.age = 0; c.duck = 0; c.wait = 0; c.side = loreBlocked(c, 1) || player.x - camera.x > W * 0.52 ? -1 : 1; c.upright = loreUpright(); if (c.upright) showLoreNote(c); }
+  if (c.age === undefined) {
+    ctx.save(); ctx.font = '28px ' + FD; const a = ctx.measureText(c.title).width; ctx.font = '600 22px ' + FB; c.chipW = Math.ceil(Math.max(a, ctx.measureText(loreChipText(c)).width)) + 104; ctx.restore();
+    Object.assign(c, { age: 0, duck: 0, wait: 0, read: 0, chip: c.owned, m: c.owned ? 1 : 0 });
+    const right = !loreBlocked(c, 1), left = !loreBlocked(c, -1); c.side = right && left ? (loreHides(c, 1) && !loreHides(c, -1) ? -1 : 1) : right ? 1 : -1;
+    c.upright = loreUpright(); if (c.upright) showLoreNote(c);
+  }
   const blocked = !c.upright && loreBlocked(c, c.side);
   c.duck = Math.max(0, Math.min(1, c.duck + (blocked ? 0.14 : -0.07)));
   if (c.duck > 0 && c.age > 16 && c.wait < 240) { c.wait++; if (c.duck === 1 && c.wait % 30 === 0 && !loreBlocked(c, -c.side)) c.side = -c.side; } // hold the clock while it hides
-  else c.age++;
-  if (c.age > LORE_CARD.hold + 36 + (c.upright ? 150 : 0)) { loreCards.shift(); if (c.upright) showLoreNote(null); }
+  else { c.age++; if (!c.duck) c.read++; }
+  // Whoever stands still may read on; whoever runs gets the view back
+  if (!c.chip && !c.upright && (c.read > 75 && loreHides(c) || c.read > 140 && Math.abs(player.vx) > 1)) c.chip = true;
+  if (c.chip) c.m = Math.min(1, c.m + 0.075);
+  if (c.age > loreCardEnd(c) + 36) { loreCards.shift(); if (c.upright) showLoreNote(null); }
 }
+function loreCardEnd(c) { return c.owned ? 90 : LORE_CARD.hold + (c.upright ? 150 : 0); }
 function drawLore() {
   const c = loreCards[0];
   if (!c || c.age === undefined || c.upright || !isGameplay() || bossIntroTimer > 0) return;
-  if (!c.art || c.scale !== renderScale) { c.scale = renderScale; c.art = loreBake(LORE_CARD.w, LORE_CARD.h + 16, g => paintLoreCard(g, c)); }
-  const into = Math.min(1, c.age / 20), out = Math.max(0, Math.min(1, (c.age - LORE_CARD.hold - 18) / 18)), e = 1 - Math.pow(1 - into, 3), s = loreCardSpot(c), hide = c.duck * c.duck * (3 - 2 * c.duck);
+  const chip = c.chip, big = { chip: false, tip: c.tip }, bs = loreCardSize(big);
+  if (c.scale !== renderScale) { c.scale = renderScale; c.art = c.owned ? null : loreBake(bs.w, bs.h + 16, g => paintLoreCard(g, { ...c, chip: false })); c.small = loreBake(c.chipW, LORE_CARD.chip + 8, g => paintLoreChip(g, c)); }
+  const into = Math.min(1, c.age / 20), out = Math.max(0, Math.min(1, (c.age - loreCardEnd(c) - 18) / 18)), e = 1 - Math.pow(1 - into, 3), s = loreCardSpot(c), hide = c.duck * c.duck * (3 - 2 * c.duck), m = c.m * c.m * (3 - 2 * c.m);
   ctx.save();
   if (reducedMotion) ctx.globalAlpha = Math.min(into, 1 - out) * (1 - hide);
-  else { ctx.globalAlpha = 1 - hide; ctx.translate(((1 - e) + out * out) * (LORE_CARD.w + 60) * c.side, -hide * 130); }
-  ctx.drawImage(c.art, s.x, s.y, LORE_CARD.w, LORE_CARD.h + 16);
-  if (!reducedMotion) for (let i = 0; i < 4; i++) { // glints round the medal
+  else { ctx.globalAlpha = 1 - hide; ctx.translate(((1 - e) + out * out) * (s.w + 60) * c.side, -hide * 130); }
+  const show = ctx.globalAlpha, put = (art, w, h, k, a) => { if (a <= 0) return; if (reducedMotion) k = 1; ctx.globalAlpha = show * Math.min(1, a); ctx.drawImage(art, c.side > 0 ? W - 22 - w * k : 22, s.y, w * k, h * k); }; // both stay pinned to the outer corner while one turns into the other
+  if (c.art) put(c.art, bs.w, bs.h + 16, 1 - m * 0.55, 1.4 - m * 2.2);
+  if (chip) put(c.small, c.chipW, LORE_CARD.chip + 8, 1.9 - m * 0.9, m * 1.8 - 0.6);
+  if (!reducedMotion && !chip) for (let i = 0; i < 4; i++) { // glints round the medal
     const k = Math.sin(((c.age * 0.016 + i * 0.27) % 1) * Math.PI) * 13, a = i * 1.7 + 0.5, x = s.x + 96 + Math.cos(a) * 72, y = s.y + 88 + Math.sin(a) * 68;
     ctx.fillStyle = '#fff'; ctx.beginPath(); for (let j = 0; j < 8; j++) { const d = j % 2 ? k * 0.2 : k; ctx.lineTo(x + Math.cos(j * Math.PI / 4) * d, y + Math.sin(j * Math.PI / 4) * d); } ctx.fill();
   }
@@ -379,21 +414,26 @@ function drawLore() {
 const LORE_LAST = ROUTE.length + 1;
 const LORE_HALF = { w: 712, h: 868, top: 36, px: 22, py: 22, pw: 690, ph: 824 }; // a cover board with a page inside it
 const LORE_PHOTOS = [{ half: 0, x: 158, y: 478, rot: -0.05 }, { half: 1, x: 530, y: 204, rot: 0.045 }, { half: 1, x: 160, y: 578, rot: -0.035 }];
-const LORE_LOOK = { doha: { ink: '#8a1538', view: [420, 330] }, kigali: { ink: '#1f7a48', view: [420, 330] }, valley: { ink: '#1b6fae', view: [420, 330] }, miami: { ink: '#d02c78', view: [420, 330] }, pittsburgh: { ink: '#3b3f8f', view: [420, 330] } };
+// view: where the postcard photographer stood: camera.x, then the left, top and width of the picture on that screen
+const LORE_LOOK = {
+  doha: { ink: '#8a1538', view: [600, 110, 272, 1400] }, kigali: { ink: '#1f7a48', view: [7000, 160, 236, 1400] }, valley: { ink: '#1b6fae', view: [300, 130, 372, 1400] },
+  miami: { ink: '#d02c78', view: [600, 110, 250, 1400] }, pittsburgh: { ink: '#3b3f8f', view: [2300, 60, 262, 1400] },
+};
 const LORE_PEN = '#33294f';
-const loreBook = { page: 0, sel: -1, t: 0, turn: null, lifts: [], halves: new Map(), cards: {}, fresh: {}, from: { state: 'title', paused: false }, scale: 0, desk: null, party: 0 };
+const loreBook = { page: 0, sel: -1, t: 0, turn: null, lifts: [], halves: new Map(), cards: {}, fresh: {}, from: { state: 'title', paused: false }, scale: 0, desk: null, party: 0, shot: 0 };
 
 function openScrapbook(page = 0) {
   if (gameState === 'scrapbook') return;
   for (const id of ROUTE) loreBook.fresh[id] = loreFound[id].map((f, i) => f && !loreSeen[id][i]); // these wear a sticker until the book is closed
   loreBook.from = { state: gameState, paused };
   paused = false; gameState = 'scrapbook'; pressed = {};
-  Object.assign(loreBook, { page: Math.max(0, Math.min(LORE_LAST, page)), sel: -1, t: 0, turn: null, next: -1, lifts: [], party: 0 });
+  Object.assign(loreBook, { page: Math.max(0, Math.min(LORE_LAST, page)), sel: -1, t: 0, shot: 0, turn: null, next: -1, lifts: [], party: 0 });
   if (loreUpright()) loreBook.sel = 0;
   menuVersion++; playSound('page');
 }
 function closeScrapbook() {
   gameState = loreBook.from.state; paused = loreBook.from.paused; pressed = {};
+  if (gameState !== 'title') { shownState = gameState; irisStart = -99; } // no opening circle: a paused clock would leave it half shut
   for (const c of loreBook.halves.values()) freeCanvas(c);
   loreBook.halves.clear(); for (const l of loreBook.lifts) freeCanvas(l.art); loreBook.lifts = []; if (loreBook.desk) freeCanvas(loreBook.desk); loreBook.desk = null;
   menuVersion++; playSound('page');
@@ -423,7 +463,9 @@ STATES.scrapbook = {
   update() {
     const b = loreBook; b.t++;
     if (pressed.loreClose || pressed.Space || pressed.Enter || pressed.KeyL) { if (b.sel >= 0 && !loreUpright()) lorePick(-1); else closeScrapbook(); return; }
-    if (pressed.lorePage !== undefined) loreTurn(pressed.lorePage);
+    const city = ROUTE.findIndex((_, i) => pressed['loreCity' + (i + 1)]);
+    if (city >= 0) { if (city + 1 === b.page) lorePick(0); else loreTurn(city + 1, 0); }
+    else if (pressed.lorePage !== undefined) loreTurn(pressed.lorePage, loreUpright() ? 0 : -1);
     else if (pressed.lorePhoto !== undefined) lorePick(pressed.lorePhoto);
     else if (pressed.ArrowRight || pressed.KeyD || pressed.loreNext) loreStep(1);
     else if (pressed.ArrowLeft || pressed.KeyA || pressed.lorePrev) loreStep(-1);
@@ -453,7 +495,7 @@ STATES.scrapbook = {
     const b = loreBook, found = loreCount(), id = ROUTE[b.page - 1], close = '<button data-tap="Space">Close the scrapbook</button>';
     const sheet = (title, year, text) => `<div class="lore-page"><i>${year}</i><b>${title}</b><span>${text}</span></div>`;
     if (!b.page) return sheet('Scotty\u2019s scrapbook', '', found ? `${found} of ${LORE_TOTAL} relics found so far. Three are hidden in every city.` : 'Three relics are hidden in every city. Find them, and their true stories appear in here.') + '<button class="go" data-tap="loreNext">Open the book</button>' + close;
-    const arrows = `<div class="lore-row"><button data-tap="lorePrev" aria-label="Back">\u25C0\uFE0E</button><button data-tap="loreNext" aria-label="Next"${b.page === LORE_LAST ? ' style="opacity:.35"' : ''}>\u25B6\uFE0E</button></div>`;
+    const arrows = `<div class="lore-row"><button data-tap="lorePrev" aria-label="Back">\u25C0\uFE0E</button><button data-tap="loreNext" aria-label="Next"${b.page === LORE_LAST ? ' style="opacity:.35"' : ''}>\u25B6\uFE0E</button></div><div class="lore-row lore-cities">${CITIES.map((c, i) => `<button data-tap="loreCity${i + 1}" aria-label="${c.short}"${i + 1 === b.page ? ' class="on"' : ''}>${c.airport}</button>`).join('')}</div>`;
     if (b.page === LORE_LAST) return (loreAll() ? sheet(LORE_SECRET.title, 'MoBot', LORE_SECRET.text) : sheet('Stuck shut', `${found} of ${LORE_TOTAL}`, `This page opens when all ${LORE_TOTAL} relics are found.`)) + arrows + close;
     const i = Math.max(0, b.sel), r = RELICS[id][i], has = loreFound[id][i];
     return (has ? sheet(r.title, r.year, r.text) : sheet('Still missing', CITIES[b.page - 1].short, r.hint + ' ' + loreWhere(id, i).words)) + arrows + close;
@@ -465,7 +507,7 @@ function loreWhere(id, index) { // a nudge towards a missing relic, read from th
   const rows = CITIES[ROUTE.indexOf(id)].rows; let n = 0;
   for (let c = 0; c < rows[0].length; c++) for (let r = 0; r < rows.length; r++) if (rows[r][c] === 'R' && n++ === index) {
     const at = c / rows[r].length;
-    return { at, up: r, words: (at < 0.22 ? 'Look near the start' : at < 0.42 ? 'Look before halfway' : at < 0.58 ? 'Look about halfway' : at < 0.78 ? 'Look past halfway' : 'Look near the end') + (r < 4 ? ', very high up.' : r < 8 ? ', high up.' : r < 11 ? ', one jump up.' : ', close to the ground.') };
+    return { at, up: r, words: (at < 0.22 ? 'Look near the start' : at < 0.42 ? 'Look before halfway' : at < 0.58 ? 'Look about halfway' : at < 0.78 ? 'Look past halfway' : 'Look near the end') + (r < 4 ? ', very high up.' : r < 8 ? ', high up.' : r < 11 ? ', one jump up.' : r < 13 ? ', close to the ground.' : ', down in a gap.') };
   }
   return { at: 0.5, up: 7, words: '' };
 }
@@ -524,10 +566,10 @@ function paintLoreEntry(g, page, i) { // one relic: photo, tape, title and story
     const at = loreWhere(id, i); loreWords(g, 'Still missing', tx, y + 30, 36, '#a08fa6', { font: FD, align: 'left' });
     const end = loreWrite(g, '\u201c' + r.hint + '\u201d', tx, y + 78, tw, 27, 34, '#6d5c86', page * 5 + i);
     if (at.words) { // a dotted trail from start to finish
-      const mx = tx + 6, my = Math.max(end + 62, y + 214), mw = tw - 40, qx = mx + 14 + at.at * (mw - 28), qy = my - 16 - (12 - at.up) * 3.4;
+      const mx = tx + 6, my = Math.max(end + 62, y + 214), mw = tw - 40, qx = mx + 14 + at.at * (mw - 28), qy = at.up > 12 ? my + 13 : my - 16 - (12 - at.up) * 3.4;
       g.setLineDash([1, 11]); g.lineCap = 'round'; loreInk(g, '#b8a68f', 5, q => { q.moveTo(mx + 14, my); q.bezierCurveTo(mx + mw * 0.3, my - 26, mx + mw * 0.6, my + 22, mx + mw - 6, my); }); g.setLineDash([]);
       lorePaw(g, mx + 2, my, 1.15, '#9a86a8'); line(g, '#9a86a8', 4, mx + mw, my + 14, mx + mw, my - 26); poly(g, RED, mx + mw + 2, -26 + my, mx + mw + 26, -18 + my, mx + mw + 2, -9 + my);
-      g.save(); g.setLineDash([3, 6]); line(g, look.ink, 2.4, qx, my, qx, qy + 16); g.restore(); disc(g, look.ink, qx, qy, 17); loreWords(g, '?', qx, qy + 9, 26, '#fff', { font: FD });
+      g.save(); g.setLineDash([3, 6]); if (at.up < 13) line(g, look.ink, 2.4, qx, my, qx, qy + 16); g.restore(); disc(g, look.ink, qx, qy, 17); loreWords(g, '?', qx, qy + 9, 26, '#fff', { font: FD });
       loreWords(g, at.words, tx, my + 52, 23, look.ink, { align: 'left', max: tw });
     }
   }
@@ -536,10 +578,10 @@ function paintLorePostcard(g, page) {
   const id = ROUTE[page - 1], c = CITIES[page - 1], look = LORE_LOOK[id], shot = loreBook.cards[id];
   g.save(); g.translate(345, 168); g.rotate(-0.012); box(g, 'rgba(40,20,30,.2)', -304, -126, 616, 268, 5); box(g, '#fffdf6', -308, -134, 616, 268, 5);
   g.save(); g.beginPath(); g.rect(-296, -122, 592, 244); g.clip();
-  if (shot && shot.ready) g.drawImage(shot.canvas, -296, -122, 592, 244); else { g.fillStyle = lin(g, 0, -122, 0, 122, ...(c.enamel || ['#cfe6ff', '#8fb0d8'])); g.fillRect(-296, -122, 592, 244); }
+  if (shot && shot.width) g.drawImage(shot, -296, -122, 592, 244); else { g.fillStyle = lin(g, 0, -122, 0, 122, ...(c.enamel || ['#cfe6ff', '#8fb0d8'])); g.fillRect(-296, -122, 592, 244); }
   g.fillStyle = lin(g, 0, -122, 0, 122, 'rgba(255,255,255,.12)', 'rgba(255,255,255,0)', 'rgba(20,8,40,.38)'); g.fillRect(-296, -122, 592, 244); g.restore();
-  g.save(); g.rotate(-0.03); g.font = '112px ' + FD; const s = Math.min(112, 112 * 530 / g.measureText(c.short).width);
-  loreWords(g, c.short, -272, 92, s, look.ink, { font: FD, align: 'left', outline: 30, ink: '#2a0b2e' }); loreWords(g, c.short, -272, 88, s, look.ink, { font: FD, align: 'left', outline: 18, ink: '#fff6df' });
+  g.save(); g.rotate(-0.03); g.font = '100px ' + FD; const s = Math.min(100, 100 * 430 / g.measureText(c.short).width);
+  loreWords(g, c.short, -272, 92, s, look.ink, { font: FD, align: 'left', outline: 26, ink: '#2a0b2e' }); loreWords(g, c.short, -272, 88, s, look.ink, { font: FD, align: 'left', outline: 15, ink: '#fff6df' });
   loreWords(g, c.short, -272, 88, s, lin(g, 0, 10, 0, 92, '#ff6a7a', look.ink), { font: FD, align: 'left' }); loreWords(g, 'Greetings from', -266, 88 - s * 0.88, 31, '#fff', { align: 'left', outline: 8 }); g.restore();
   // stamp and postmark
   g.save(); g.translate(236, -68); g.rotate(0.06); g.fillStyle = '#fffdf6'; g.beginPath(); g.rect(-44, -50, 88, 100); g.fill(); for (let i = 0; i <= 8; i++) for (const m of [-1, 1]) { disc(g, 'rgba(60,40,70,.35)', -44 + i * 11, m * 50, 3); if (i < 9) disc(g, 'rgba(60,40,70,.35)', m * 44, -50 + i * 12.5, 3); }
@@ -635,21 +677,26 @@ function loreHalf(page, right) { // null where there is only desk
   return loreBook.halves.get(key);
 }
 
-// The postcards show the real scenery of each city, painted one slice per frame so nothing stutters
-function loreDevelop(page) {
-  const id = ROUTE[page - 1], c = CITIES[page - 1]; if (!c || (loreBook.cards[id] && loreBook.cards[id].ready)) return false;
-  let s = loreBook.cards[id];
-  if (!s) {
-    const [cam, top] = LORE_LOOK[id].view, wide = 980, tall = wide * 244 / 592, k = 592 / wide * Math.min(1.6, Math.max(0.8, renderScale)), jobs = [];
-    s = loreBook.cards[id] = { ready: false, jobs, canvas: document.createElement('canvas') }; s.canvas.width = Math.round(wide * k); s.canvas.height = Math.round(tall * k);
-    for (const l of [{ f: 0, y0: 0, h: H, paint: g => c.sky(g), sky: true }, ...(c.layers || [])]) if (l.paint) {
-      const x = l.sky ? 200 : cam * l.f, stream = makeStream(l.sky ? W : Math.ceil(W + (c.rows[0].length * T - W) * l.f) + 4, l.y0, l.h, l.paint, k);
-      for (let i = Math.floor(x / SLICE); i <= Math.floor((x + wide) / SLICE); i++) jobs.push(() => { const p = paintSlice(stream, i), g = s.canvas.getContext('2d'); g.drawImage(p, (i * SLICE - x) * k, (l.y0 - top) * k, p.width / stream.scale * k, p.height / stream.scale * k); freeStream(stream); });
-    }
-  }
-  try { if (s.jobs.length) s.jobs.shift()(); } catch (err) { s.jobs.length = 0; console.warn('Postcard:', err); }
-  if (!s.jobs.length) { s.ready = true; const old = loreBook.halves.get(page + 'L'); if (old) { freeCanvas(old); loreBook.halves.delete(page + 'L'); } }
-  return true;
+// The postcards are photographs of the real cities, taken on the game canvas in the moment before the desk is drawn over it
+function lorePostcardDue() {
+  const b = loreBook; if (b.turn || b.t < 28 || b.lifts.some(l => l.k < 1)) return 0;
+  const todo = list => list.find(n => n < LORE_LAST && !b.cards[ROUTE[n - 1]]) || 0; // the open page and the next at once, the rest one at a time while someone reads
+  return todo([Math.max(1, b.page), b.page + 1]) || (b.page < LORE_LAST && b.t - b.shot > 90 ? todo([1, 2, 3, 4, 5]) : 0);
+}
+function takePostcard(page) {
+  loreBook.shot = loreBook.t; const id = ROUTE[page - 1], [cam, left, top, wide] = LORE_LOOK[id].view, tall = wide * 244 / 592, k = Math.min(0.75, renderScale), card = document.createElement('canvas');
+  card.width = 592 * 1.5; card.height = 244 * 1.5;
+  const keep = { scene, level, LEVEL_W, currentLevel, gameState, renderScale, sliceBudget, particles, x: camera.x };
+  ctx.save();
+  try {
+    scene = { idx: -1, scale: 0 }; particles = []; sliceBudget = 0; renderScale = k; gameState = 'title'; camera.x = cam; loadLevel(page - 1); // the cities know how to pose for the title screen
+    ctx.setTransform(k, 0, 0, k, 0, 0); drawBackground(cam); drawProps(city().props); drawTiles();
+    card.getContext('2d').drawImage(canvas, left * k, top * k, wide * k, tall * k, 0, 0, card.width, card.height); loreBook.cards[id] = card;
+  } catch (err) { console.warn('Postcard:', err); loreBook.cards[id] = 'none'; }
+  dropScene();
+  ({ scene, level, LEVEL_W, currentLevel, gameState, renderScale, sliceBudget, particles } = keep); camera.x = keep.x;
+  ctx.restore();
+  const old = loreBook.halves.get(page + 'L'); if (old) { freeCanvas(old); loreBook.halves.delete(page + 'L'); }
 }
 
 // --- Drawing the scrapbook ----------------------------------------------
@@ -693,7 +740,8 @@ function paintLoreLift(g, l) { // a photo held up close: 1220 x 720
   g.restore();
 }
 function drawScrapbook() {
-  const b = loreBook, still = reducedMotion, upright = loreUpright();
+  const b = loreBook, still = reducedMotion, upright = loreUpright(), due = lorePostcardDue();
+  if (due) takePostcard(due);
   if (b.scale !== renderScale) { b.scale = renderScale; for (const c of b.halves.values()) freeCanvas(c); b.halves.clear(); if (b.desk) freeCanvas(b.desk); b.desk = null; for (const l of b.lifts) l.art = null; }
   if (!b.desk) b.desk = loreBake(W, H, paintLoreDesk, Math.min(renderScale, 1.25));
   ctx.drawImage(b.desk, 0, 0, W, H);
@@ -732,9 +780,8 @@ function drawScrapbook() {
   const touch = isTouchUI(), how = !b.page ? (touch ? 'Tap the book to open it' : '\u2192 open the book   \u2022   SPACE close') : looking ? (touch ? 'Tap the photo to put it back' : '\u2190 \u2192 more photos   \u2022   SPACE put it back') : b.page === LORE_LAST ? (touch ? '' : '\u2190 back   \u2022   SPACE close') : touch ? 'Tap a photo to look closer' : '\u2190 \u2192 turn the page   \u2022   \u2193 look closer   \u2022   SPACE close';
   if (how && !upright) { ctx.font = '600 25px ' + FB; const w = ctx.measureText(how).width + 56; box(ctx, 'rgba(26,16,48,.82)', W / 2 - w / 2, 910, w, 44, 22); loreWords(ctx, how, W / 2, 940, 25, CREAM); }
 
-  // quiet work between page turns: finish postcards, get the next pages ready, let old ones go
+  // quiet work between page turns: get the next pages ready, let old ones go
   if (T1 || b.lifts.some(l => l.k < 1) || rise > 0) return;
-  for (const n of [Math.max(1, b.page), b.page + 1]) if (n > 0 && n < LORE_LAST && loreDevelop(n)) return;
   for (const [n, right] of [[b.page + 1, false], [b.page + 1, true], [b.page - 1, true], [b.page - 1, false]]) if (n >= 0 && n <= LORE_LAST && !(n === 0 && !right) && !b.halves.has(n + (right ? 'R' : 'L'))) { loreHalf(n, right); return; }
   for (const [key, c] of b.halves) if (Math.abs(parseInt(key, 10) - b.page) > 1) { freeCanvas(c); b.halves.delete(key); }
 }

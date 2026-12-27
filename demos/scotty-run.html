@@ -9559,9 +9559,14 @@ const LORE_ART = {
     g.restore();
   },
   campus(g, view) { // a new building among the hills
+    if (view === 'bare') { // its outline, with light through the windows
+      box(g, '#000', -27, 14, 54, 3, 1.5); box(g, '#000', -17, -14, 34, 29); box(g, '#000', -20, -17.6, 40, 5, 1.5); for (const x of [-23, 23]) { disc(g, '#000', x, 7, 3.8, 5.4); box(g, '#000', x - 0.8, 10, 1.6, 5); }
+      for (let i = 0; i < 7; i++) for (const y of [-9, 0.6]) g.clearRect(-14.3 + i * 4.35, y, 2.5, 6);
+      return;
+    }
     loreClip(g, q => view === 'photo' ? q.rect(-40, -40, 80, 80) : q.arc(0, 0, 25.5, 0, TAU), () => {
-      if (view !== 'bare') { g.fillStyle = lin(g, 0, -26, 0, 14, '#6fc7ee', '#fff1c4'); g.fillRect(-40, -40, 80, 80); disc(g, '#fff6cf', 13, -15, 8.5); disc(g, '#ffd24d', 13, -15, 6); }
-      const hill = (c, x, y, rx, ry) => disc(g, c, x, y, rx, ry); hill('#8fc9a0', -15, 9, 20, 17); hill('#7dbd8f', 17, 10, 19, 15); hill('#4fa667', -20, 21, 24, 15); hill('#3f9458', 20, 23, 24, 15);
+      g.fillStyle = lin(g, 0, -26, 0, 14, '#6fc7ee', '#fff1c4'); g.fillRect(-40, -40, 80, 80); disc(g, '#fff6cf', 13, -15, 8.5); disc(g, '#ffd24d', 13, -15, 6);
+      for (const [c, x, y, rx, ry] of [['#8fc9a0', -15, 9, 20, 17], ['#7dbd8f', 17, 10, 19, 15], ['#4fa667', -20, 21, 24, 15], ['#3f9458', 20, 23, 24, 15]]) disc(g, c, x, y, rx, ry);
       for (const [x, y] of [[-19, 9], [-13, 8.4], [18, 11], [23, 12]]) { disc(g, '#23703f', x, y, 2.6, 3.4); }
       box(g, '#8f4a2c', -15.4, -6.6, 31, 21, 1); box(g, lin(g, -15, 0, 15, 0, '#fff7e8', '#e3cfae'), -15, -7, 30, 20, 1); box(g, '#7c3a22', -17, -9.6, 34, 3.4, 1); box(g, '#c2643b', -17, -9.6, 34, 1.4, 0.6);
       for (let i = 0; i < 9; i++) { box(g, '#2f6f92', -13.6 + i * 3.1, -4.6, 1.9, 6.4, 0.3); box(g, i % 3 ? '#2f6f92' : '#ffd98a', -13.6 + i * 3.1, 3.4, 1.9, 6.6, 0.3); }
@@ -9753,7 +9758,7 @@ const RELICS = {
       text: 'In 1914 Carnegie Tech became the first place in the United States to offer a degree in drama. The first class had nine women and nine men, and that April they opened with Shakespeare: Two Gentlemen of Verona.' },
   ],
   pittsburgh: [
-    { title: 'The Fence', year: '1923', art: LORE_ART.fence, sky: ['#cfe6ff', '#9ac58c'],
+    { title: 'The Fence', year: 'Since 1923', art: LORE_ART.fence, sky: ['#cfe6ff', '#9ac58c'],
       short: 'It once fell down from too much paint.', hint: 'By now it is mostly paint.',
       text: 'Students paint the Fence by hand between midnight and sunrise, then stand guard over their message. In 1993 the old wooden one collapsed under the weight of its paint. The new one is steel and concrete, and gaining weight.' },
     { title: 'Buggy', year: '1920', art: LORE_ART.buggy, sky: ['#dff0ff', '#a9c3a0'],
@@ -9761,7 +9766,7 @@ const RELICS = {
       text: 'The first buggies, in 1920, were crates and rain barrels on wheels. Today they look like torpedoes, with a driver lying flat inside. Five pushers, no engine, and close to 40 miles an hour on the way down.' },
     { title: 'The first penguin', year: '2009', art: LORE_ART.penguin, sky: ['#2b2466', '#7a4fb0'],
       short: 'Somebody has to be brave and jump in first.', hint: 'Somebody has to jump in first.',
-      text: 'Randy Pausch gave a First Penguin Award to the students who took the biggest risk and flopped, because somebody has to jump in first. The bridge named after him has penguin cut-outs and more than 7,000 lights.' },
+      text: 'Randy Pausch gave a First Penguin Award to the students who took the biggest risk and flopped, because somebody has to jump in first. The bridge dedicated to him in 2009 has penguin cut-outs and more than 7,000 lights.' },
   ],
 };
 for (const id in RELICS) RELICS[id].forEach((r, i) => { r.icon = g => putSprite(g, sprite('lore-' + id + i, 64, 64, r.art), 0, 0); });
@@ -9783,14 +9788,15 @@ function foundRelic(cityId, index) {
   const fresh = !loreFound[cityId][index];
   if (fresh) { loreFound[cityId][index] = true; store.set('relics', loreFound); }
   const n = loreFound[cityId].filter(Boolean).length, place = CITIES[ROUTE.indexOf(cityId)].short;
-  loreCards.push({ info, top: fresh ? `NEW RELIC  \u2022  ${n} of ${RELICS[cityId].length} in ${place}` : 'ALREADY IN YOUR SCRAPBOOK', title: info.title, short: info.short });
+  loreCards.push({ info, owned: !fresh, tip: fresh && loreCount() === 1, top: fresh ? `NEW RELIC  \u2022  ${n} of ${RELICS[cityId].length} in ${place}` : 'ALREADY IN YOUR SCRAPBOOK', title: info.title, short: info.short });
   if (fresh && loreAll()) loreCards.push({ info: LORE_SECRET, top: `ALL ${LORE_TOTAL} RELICS FOUND`, title: 'A page came unstuck!', short: 'Something new is waiting in the scrapbook.', gold: true });
 }
 
 // ============================================================
-// THE FIND CARD — slides in beside the action, ducks out of Scotty's way, never stops play
+// THE FIND CARD — slides in beside the action, shrinks to a small chip once it has been read or something worth seeing
+// comes along behind it, ducks out of Scotty's way, and never stops play
 // ============================================================
-const loreCards = [], LORE_CARD = { w: 690, h: 188, hold: 300 };
+const loreCards = [], LORE_CARD = { w: 690, h: 188, tip: 42, hold: 300, chip: 74 };
 function loreBake(w, h, paint, scale = Math.min(2, renderScale)) { // a picture painted once
   const c = document.createElement('canvas'); c.width = Math.ceil(w * scale); c.height = Math.ceil(h * scale);
   const g = c.getContext('2d'); if (!g) throw new Error('out of canvas memory');
@@ -9805,14 +9811,25 @@ function loreLines(g, text, width) {
 function loreMedal(g, info, k) { // the picture on the same icy disc as in the level
   g.save(); g.scale(k, k); disc(g, '#0f3b52', 0, 1.6, 32); disc(g, rad(g, -8, -10, 40, '#ffffff', '#c9f6ff', '#5fc6e0'), 0, 0, 30); g.lineCap = g.lineJoin = 'round'; info.art(g); g.restore();
 }
+function loreCardSize(c) { return c.chip ? { w: c.chipW, h: LORE_CARD.chip } : { w: LORE_CARD.w, h: LORE_CARD.h + (c.tip ? LORE_CARD.tip : 0) }; }
+function loreCardBack(g, c, w, h, r, trim) {
+  box(g, 'rgba(20,8,40,.35)', 5, trim * 0.8, w - 10, h, r); box(g, c.gold ? lin(g, 0, 0, 0, h, '#fff3c0', '#ffd978') : lin(g, 0, 0, 0, h, '#fffaf0', '#f8e9c9'), 0, 0, w, h, r);
+  loreClip(g, q => roundPath(q, 0, 0, w, h, r), () => { g.fillStyle = tartanFill(g); g.fillRect(0, h - trim, w, trim); g.fillStyle = 'rgba(90,0,20,.25)'; g.fillRect(0, h - trim, w, 2.5); });
+}
 function paintLoreCard(g, c) {
-  const { w, h } = LORE_CARD;
-  box(g, 'rgba(20,8,40,.35)', 5, 12, w - 10, h, 24); box(g, c.gold ? lin(g, 0, 0, 0, h, '#fff3c0', '#ffd978') : lin(g, 0, 0, 0, h, '#fffaf0', '#f8e9c9'), 0, 0, w, h, 24);
-  loreClip(g, q => roundPath(q, 0, 0, w, h, 24), () => { g.fillStyle = tartanFill(g); g.fillRect(0, h - 15, w, 15); g.fillStyle = 'rgba(90,0,20,.25)'; g.fillRect(0, h - 15, w, 2.5); });
+  const { w, h } = loreCardSize(c);
+  loreCardBack(g, c, w, h, 24, 15);
   g.save(); g.translate(96, 88); loreMedal(g, c.info, 2.35); g.restore();
   loreWords(g, c.top, 188, 38, 21, c.gold ? '#a50f28' : '#1f7f8f', { align: 'left', max: w - 208 });
   loreWords(g, c.title, 187, 82, 43, RED, { font: FD, align: 'left', max: w - 208 });
   g.font = '600 28px ' + FB; loreLines(g, c.short, w - 210).slice(0, 2).forEach((t, i) => loreWords(g, t, 188, 119 + i * 33, 28, INK, { align: 'left', max: w - 206 }));
+  if (c.tip) { box(g, 'rgba(196,18,48,.1)', 18, 174, w - 36, 36, 12); lorePaw(g, 44, 189, 1.15, RED); loreWords(g, 'The full story is in your scrapbook', 64, 200, 25, '#a50f28', { align: 'left', max: w - 90 }); }
+}
+function loreChipText(c) { return c.gold ? 'Look in your scrapbook' : c.owned ? 'Already in your scrapbook' : 'Saved in your scrapbook'; }
+function paintLoreChip(g, c) {
+  loreCardBack(g, c, c.chipW, LORE_CARD.chip, 20, 7);
+  g.save(); g.translate(40, 33); loreMedal(g, c.info, 0.86); g.restore();
+  loreWords(g, c.title, 80, 32, 28, RED, { font: FD, align: 'left' }); loreWords(g, loreChipText(c), 80, 57, 22, '#5b4a75', { align: 'left' });
 }
 // On a phone held upright the picture is tiny, so the card goes under it, in full-size type
 let loreNote = null;
@@ -9825,44 +9842,62 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .lore-note canvas { width: 76px; height: 76px; flex: none; margin: 0 !important; aspect-ratio: 1; } .lore-note small { display: block; font-size: 12.5px; color: #1f7f8f; } .lore-note b { display: block; font: 23px "Lilita One", sans-serif; color: #c41230; }
   .menu .lore-page { background: linear-gradient(#c41230 6px, #fff8e8 6px); color: #1a1030; border-radius: 18px; padding: 16px 16px 13px; font: 600 17px/1.34 Fredoka, sans-serif; } .menu .lore-page b { font: 25px "Lilita One", sans-serif; color: #c41230; } .menu .lore-page i { float: right; font-style: normal; font-size: 15px; color: #6d5c86; padding-top: 7px; } .menu .lore-page span { display: block; margin-top: 3px; }
   .menu .lore-row { display: flex; gap: 12px; } .menu .lore-row button { flex: 1; }
+  .menu .lore-cities { gap: 8px; } .menu .lore-cities button { min-height: 50px; padding: 0; border-radius: 14px; font: 19px "Lilita One", sans-serif; }
 }
+@media (orientation: portrait) and (max-height: 779px) { .menu .lore-cities { display: none; } }
 @media (orientation: portrait) and (max-height: 700px) { .menu .lore-page { font-size: 15px; padding: 12px 14px 9px; } .menu .lore-page b { font-size: 21px; } .touch.ingame .lore-note { font-size: 14.5px; } .lore-note canvas { width: 60px; height: 60px; } }
 @media (prefers-reduced-motion: reduce) { .touch.ingame .lore-note { transition: none; transform: none; } }
 </style>`);
 function showLoreNote(c) {
   if (!c) { if (loreNote) loreNote.classList.remove('on'); return; }
   if (!loreNote) { loreNote = document.createElement('div'); loreNote.className = 'lore-note'; loreNote.setAttribute('role', 'status'); document.body.appendChild(loreNote); }
-  loreNote.innerHTML = `<div><small>${c.top}</small><b>${c.title}</b>${window.innerHeight >= 780 && c.info.text && !c.gold ? c.info.text : c.short}</div>`;
+  loreNote.innerHTML = `<div><small>${c.top}</small><b>${c.title}</b>${window.innerHeight >= 780 && c.info.text && !c.gold && !c.owned ? c.info.text : c.short}${c.tip ? '<small>Saved for good in your scrapbook</small>' : ''}</div>`;
   loreNote.prepend(loreBake(152, 152, g => { g.translate(76, 74); loreMedal(g, c.info, 2.3); }, 1.5));
   loreNote.classList.add('on');
 }
-function loreCardSpot(c) { return { x: c.side > 0 ? W - LORE_CARD.w - 22 : 22, y: gameState === 'bossFight' ? 178 : 92 }; }
+function loreCardSpot(c, side = c.side) { const s = loreCardSize(c); return { x: side > 0 ? W - s.w - 22 : 22, y: gameState === 'bossFight' ? 178 : 92, ...s }; }
 function loreBlocked(c, side) { // is Scotty behind the card, or about to be?
-  const s = loreCardSpot({ side }), pad = 34, x = player.x - camera.x, y = player.y;
-  return [0, 14].some(t => rectsOverlap({ x: x + player.vx * t * 0.4 - pad, y: y + player.vy * t - pad, w: player.w + pad * 2, h: player.h + pad * 2 }, { x: s.x, y: s.y, w: LORE_CARD.w, h: LORE_CARD.h }));
+  const s = loreCardSpot(c, side), pad = 34, x = player.x - camera.x, y = player.y;
+  return [0, 14].some(t => rectsOverlap({ x: x + player.vx * t * 0.4 - pad, y: y + player.vy * t - pad, w: player.w + pad * 2, h: player.h + pad * 2 }, s));
+}
+function loreHides(c, side) { // is there anything behind it that a player would want to see?
+  const s = loreCardSpot(c, side); s.x += camera.x;
+  return [relics, healthPickups, collectibles].some(list => list.some(o => !o.collected && rectsOverlap(o, s))) || enemies.some(e => e.alive && rectsOverlap(e, s)) || movers.some(m => rectsOverlap({ x: m.x, y: m.y, w: m.wpx, h: m.h }, s));
 }
 function updateLore() {
   const c = loreCards[0];
   if (!c) return;
   if (!isGameplay()) { loreCards.length = 0; showLoreNote(null); return; } // the scrapbook has it safe
   if (bossIntroTimer > 0) return;
-  if (c.age === undefined) { c.age = 0; c.duck = 0; c.wait = 0; c.side = loreBlocked(c, 1) || player.x - camera.x > W * 0.52 ? -1 : 1; c.upright = loreUpright(); if (c.upright) showLoreNote(c); }
+  if (c.age === undefined) {
+    ctx.save(); ctx.font = '28px ' + FD; const a = ctx.measureText(c.title).width; ctx.font = '600 22px ' + FB; c.chipW = Math.ceil(Math.max(a, ctx.measureText(loreChipText(c)).width)) + 104; ctx.restore();
+    Object.assign(c, { age: 0, duck: 0, wait: 0, read: 0, chip: c.owned, m: c.owned ? 1 : 0 });
+    const right = !loreBlocked(c, 1), left = !loreBlocked(c, -1); c.side = right && left ? (loreHides(c, 1) && !loreHides(c, -1) ? -1 : 1) : right ? 1 : -1;
+    c.upright = loreUpright(); if (c.upright) showLoreNote(c);
+  }
   const blocked = !c.upright && loreBlocked(c, c.side);
   c.duck = Math.max(0, Math.min(1, c.duck + (blocked ? 0.14 : -0.07)));
   if (c.duck > 0 && c.age > 16 && c.wait < 240) { c.wait++; if (c.duck === 1 && c.wait % 30 === 0 && !loreBlocked(c, -c.side)) c.side = -c.side; } // hold the clock while it hides
-  else c.age++;
-  if (c.age > LORE_CARD.hold + 36 + (c.upright ? 150 : 0)) { loreCards.shift(); if (c.upright) showLoreNote(null); }
+  else { c.age++; if (!c.duck) c.read++; }
+  // Whoever stands still may read on; whoever runs gets the view back
+  if (!c.chip && !c.upright && (c.read > 75 && loreHides(c) || c.read > 140 && Math.abs(player.vx) > 1)) c.chip = true;
+  if (c.chip) c.m = Math.min(1, c.m + 0.075);
+  if (c.age > loreCardEnd(c) + 36) { loreCards.shift(); if (c.upright) showLoreNote(null); }
 }
+function loreCardEnd(c) { return c.owned ? 90 : LORE_CARD.hold + (c.upright ? 150 : 0); }
 function drawLore() {
   const c = loreCards[0];
   if (!c || c.age === undefined || c.upright || !isGameplay() || bossIntroTimer > 0) return;
-  if (!c.art || c.scale !== renderScale) { c.scale = renderScale; c.art = loreBake(LORE_CARD.w, LORE_CARD.h + 16, g => paintLoreCard(g, c)); }
-  const into = Math.min(1, c.age / 20), out = Math.max(0, Math.min(1, (c.age - LORE_CARD.hold - 18) / 18)), e = 1 - Math.pow(1 - into, 3), s = loreCardSpot(c), hide = c.duck * c.duck * (3 - 2 * c.duck);
+  const chip = c.chip, big = { chip: false, tip: c.tip }, bs = loreCardSize(big);
+  if (c.scale !== renderScale) { c.scale = renderScale; c.art = c.owned ? null : loreBake(bs.w, bs.h + 16, g => paintLoreCard(g, { ...c, chip: false })); c.small = loreBake(c.chipW, LORE_CARD.chip + 8, g => paintLoreChip(g, c)); }
+  const into = Math.min(1, c.age / 20), out = Math.max(0, Math.min(1, (c.age - loreCardEnd(c) - 18) / 18)), e = 1 - Math.pow(1 - into, 3), s = loreCardSpot(c), hide = c.duck * c.duck * (3 - 2 * c.duck), m = c.m * c.m * (3 - 2 * c.m);
   ctx.save();
   if (reducedMotion) ctx.globalAlpha = Math.min(into, 1 - out) * (1 - hide);
-  else { ctx.globalAlpha = 1 - hide; ctx.translate(((1 - e) + out * out) * (LORE_CARD.w + 60) * c.side, -hide * 130); }
-  ctx.drawImage(c.art, s.x, s.y, LORE_CARD.w, LORE_CARD.h + 16);
-  if (!reducedMotion) for (let i = 0; i < 4; i++) { // glints round the medal
+  else { ctx.globalAlpha = 1 - hide; ctx.translate(((1 - e) + out * out) * (s.w + 60) * c.side, -hide * 130); }
+  const show = ctx.globalAlpha, put = (art, w, h, k, a) => { if (a <= 0) return; if (reducedMotion) k = 1; ctx.globalAlpha = show * Math.min(1, a); ctx.drawImage(art, c.side > 0 ? W - 22 - w * k : 22, s.y, w * k, h * k); }; // both stay pinned to the outer corner while one turns into the other
+  if (c.art) put(c.art, bs.w, bs.h + 16, 1 - m * 0.55, 1.4 - m * 2.2);
+  if (chip) put(c.small, c.chipW, LORE_CARD.chip + 8, 1.9 - m * 0.9, m * 1.8 - 0.6);
+  if (!reducedMotion && !chip) for (let i = 0; i < 4; i++) { // glints round the medal
     const k = Math.sin(((c.age * 0.016 + i * 0.27) % 1) * Math.PI) * 13, a = i * 1.7 + 0.5, x = s.x + 96 + Math.cos(a) * 72, y = s.y + 88 + Math.sin(a) * 68;
     ctx.fillStyle = '#fff'; ctx.beginPath(); for (let j = 0; j < 8; j++) { const d = j % 2 ? k * 0.2 : k; ctx.lineTo(x + Math.cos(j * Math.PI / 4) * d, y + Math.sin(j * Math.PI / 4) * d); } ctx.fill();
   }
@@ -9876,21 +9911,26 @@ function drawLore() {
 const LORE_LAST = ROUTE.length + 1;
 const LORE_HALF = { w: 712, h: 868, top: 36, px: 22, py: 22, pw: 690, ph: 824 }; // a cover board with a page inside it
 const LORE_PHOTOS = [{ half: 0, x: 158, y: 478, rot: -0.05 }, { half: 1, x: 530, y: 204, rot: 0.045 }, { half: 1, x: 160, y: 578, rot: -0.035 }];
-const LORE_LOOK = { doha: { ink: '#8a1538', view: [420, 330] }, kigali: { ink: '#1f7a48', view: [420, 330] }, valley: { ink: '#1b6fae', view: [420, 330] }, miami: { ink: '#d02c78', view: [420, 330] }, pittsburgh: { ink: '#3b3f8f', view: [420, 330] } };
+// view: where the postcard photographer stood: camera.x, then the left, top and width of the picture on that screen
+const LORE_LOOK = {
+  doha: { ink: '#8a1538', view: [600, 110, 272, 1400] }, kigali: { ink: '#1f7a48', view: [7000, 160, 236, 1400] }, valley: { ink: '#1b6fae', view: [300, 130, 372, 1400] },
+  miami: { ink: '#d02c78', view: [600, 110, 250, 1400] }, pittsburgh: { ink: '#3b3f8f', view: [2300, 60, 262, 1400] },
+};
 const LORE_PEN = '#33294f';
-const loreBook = { page: 0, sel: -1, t: 0, turn: null, lifts: [], halves: new Map(), cards: {}, fresh: {}, from: { state: 'title', paused: false }, scale: 0, desk: null, party: 0 };
+const loreBook = { page: 0, sel: -1, t: 0, turn: null, lifts: [], halves: new Map(), cards: {}, fresh: {}, from: { state: 'title', paused: false }, scale: 0, desk: null, party: 0, shot: 0 };
 
 function openScrapbook(page = 0) {
   if (gameState === 'scrapbook') return;
   for (const id of ROUTE) loreBook.fresh[id] = loreFound[id].map((f, i) => f && !loreSeen[id][i]); // these wear a sticker until the book is closed
   loreBook.from = { state: gameState, paused };
   paused = false; gameState = 'scrapbook'; pressed = {};
-  Object.assign(loreBook, { page: Math.max(0, Math.min(LORE_LAST, page)), sel: -1, t: 0, turn: null, next: -1, lifts: [], party: 0 });
+  Object.assign(loreBook, { page: Math.max(0, Math.min(LORE_LAST, page)), sel: -1, t: 0, shot: 0, turn: null, next: -1, lifts: [], party: 0 });
   if (loreUpright()) loreBook.sel = 0;
   menuVersion++; playSound('page');
 }
 function closeScrapbook() {
   gameState = loreBook.from.state; paused = loreBook.from.paused; pressed = {};
+  if (gameState !== 'title') { shownState = gameState; irisStart = -99; } // no opening circle: a paused clock would leave it half shut
   for (const c of loreBook.halves.values()) freeCanvas(c);
   loreBook.halves.clear(); for (const l of loreBook.lifts) freeCanvas(l.art); loreBook.lifts = []; if (loreBook.desk) freeCanvas(loreBook.desk); loreBook.desk = null;
   menuVersion++; playSound('page');
@@ -9920,7 +9960,9 @@ STATES.scrapbook = {
   update() {
     const b = loreBook; b.t++;
     if (pressed.loreClose || pressed.Space || pressed.Enter || pressed.KeyL) { if (b.sel >= 0 && !loreUpright()) lorePick(-1); else closeScrapbook(); return; }
-    if (pressed.lorePage !== undefined) loreTurn(pressed.lorePage);
+    const city = ROUTE.findIndex((_, i) => pressed['loreCity' + (i + 1)]);
+    if (city >= 0) { if (city + 1 === b.page) lorePick(0); else loreTurn(city + 1, 0); }
+    else if (pressed.lorePage !== undefined) loreTurn(pressed.lorePage, loreUpright() ? 0 : -1);
     else if (pressed.lorePhoto !== undefined) lorePick(pressed.lorePhoto);
     else if (pressed.ArrowRight || pressed.KeyD || pressed.loreNext) loreStep(1);
     else if (pressed.ArrowLeft || pressed.KeyA || pressed.lorePrev) loreStep(-1);
@@ -9950,7 +9992,7 @@ STATES.scrapbook = {
     const b = loreBook, found = loreCount(), id = ROUTE[b.page - 1], close = '<button data-tap="Space">Close the scrapbook</button>';
     const sheet = (title, year, text) => `<div class="lore-page"><i>${year}</i><b>${title}</b><span>${text}</span></div>`;
     if (!b.page) return sheet('Scotty\u2019s scrapbook', '', found ? `${found} of ${LORE_TOTAL} relics found so far. Three are hidden in every city.` : 'Three relics are hidden in every city. Find them, and their true stories appear in here.') + '<button class="go" data-tap="loreNext">Open the book</button>' + close;
-    const arrows = `<div class="lore-row"><button data-tap="lorePrev" aria-label="Back">\u25C0\uFE0E</button><button data-tap="loreNext" aria-label="Next"${b.page === LORE_LAST ? ' style="opacity:.35"' : ''}>\u25B6\uFE0E</button></div>`;
+    const arrows = `<div class="lore-row"><button data-tap="lorePrev" aria-label="Back">\u25C0\uFE0E</button><button data-tap="loreNext" aria-label="Next"${b.page === LORE_LAST ? ' style="opacity:.35"' : ''}>\u25B6\uFE0E</button></div><div class="lore-row lore-cities">${CITIES.map((c, i) => `<button data-tap="loreCity${i + 1}" aria-label="${c.short}"${i + 1 === b.page ? ' class="on"' : ''}>${c.airport}</button>`).join('')}</div>`;
     if (b.page === LORE_LAST) return (loreAll() ? sheet(LORE_SECRET.title, 'MoBot', LORE_SECRET.text) : sheet('Stuck shut', `${found} of ${LORE_TOTAL}`, `This page opens when all ${LORE_TOTAL} relics are found.`)) + arrows + close;
     const i = Math.max(0, b.sel), r = RELICS[id][i], has = loreFound[id][i];
     return (has ? sheet(r.title, r.year, r.text) : sheet('Still missing', CITIES[b.page - 1].short, r.hint + ' ' + loreWhere(id, i).words)) + arrows + close;
@@ -9962,7 +10004,7 @@ function loreWhere(id, index) { // a nudge towards a missing relic, read from th
   const rows = CITIES[ROUTE.indexOf(id)].rows; let n = 0;
   for (let c = 0; c < rows[0].length; c++) for (let r = 0; r < rows.length; r++) if (rows[r][c] === 'R' && n++ === index) {
     const at = c / rows[r].length;
-    return { at, up: r, words: (at < 0.22 ? 'Look near the start' : at < 0.42 ? 'Look before halfway' : at < 0.58 ? 'Look about halfway' : at < 0.78 ? 'Look past halfway' : 'Look near the end') + (r < 4 ? ', very high up.' : r < 8 ? ', high up.' : r < 11 ? ', one jump up.' : ', close to the ground.') };
+    return { at, up: r, words: (at < 0.22 ? 'Look near the start' : at < 0.42 ? 'Look before halfway' : at < 0.58 ? 'Look about halfway' : at < 0.78 ? 'Look past halfway' : 'Look near the end') + (r < 4 ? ', very high up.' : r < 8 ? ', high up.' : r < 11 ? ', one jump up.' : r < 13 ? ', close to the ground.' : ', down in a gap.') };
   }
   return { at: 0.5, up: 7, words: '' };
 }
@@ -10021,10 +10063,10 @@ function paintLoreEntry(g, page, i) { // one relic: photo, tape, title and story
     const at = loreWhere(id, i); loreWords(g, 'Still missing', tx, y + 30, 36, '#a08fa6', { font: FD, align: 'left' });
     const end = loreWrite(g, '\u201c' + r.hint + '\u201d', tx, y + 78, tw, 27, 34, '#6d5c86', page * 5 + i);
     if (at.words) { // a dotted trail from start to finish
-      const mx = tx + 6, my = Math.max(end + 62, y + 214), mw = tw - 40, qx = mx + 14 + at.at * (mw - 28), qy = my - 16 - (12 - at.up) * 3.4;
+      const mx = tx + 6, my = Math.max(end + 62, y + 214), mw = tw - 40, qx = mx + 14 + at.at * (mw - 28), qy = at.up > 12 ? my + 13 : my - 16 - (12 - at.up) * 3.4;
       g.setLineDash([1, 11]); g.lineCap = 'round'; loreInk(g, '#b8a68f', 5, q => { q.moveTo(mx + 14, my); q.bezierCurveTo(mx + mw * 0.3, my - 26, mx + mw * 0.6, my + 22, mx + mw - 6, my); }); g.setLineDash([]);
       lorePaw(g, mx + 2, my, 1.15, '#9a86a8'); line(g, '#9a86a8', 4, mx + mw, my + 14, mx + mw, my - 26); poly(g, RED, mx + mw + 2, -26 + my, mx + mw + 26, -18 + my, mx + mw + 2, -9 + my);
-      g.save(); g.setLineDash([3, 6]); line(g, look.ink, 2.4, qx, my, qx, qy + 16); g.restore(); disc(g, look.ink, qx, qy, 17); loreWords(g, '?', qx, qy + 9, 26, '#fff', { font: FD });
+      g.save(); g.setLineDash([3, 6]); if (at.up < 13) line(g, look.ink, 2.4, qx, my, qx, qy + 16); g.restore(); disc(g, look.ink, qx, qy, 17); loreWords(g, '?', qx, qy + 9, 26, '#fff', { font: FD });
       loreWords(g, at.words, tx, my + 52, 23, look.ink, { align: 'left', max: tw });
     }
   }
@@ -10033,10 +10075,10 @@ function paintLorePostcard(g, page) {
   const id = ROUTE[page - 1], c = CITIES[page - 1], look = LORE_LOOK[id], shot = loreBook.cards[id];
   g.save(); g.translate(345, 168); g.rotate(-0.012); box(g, 'rgba(40,20,30,.2)', -304, -126, 616, 268, 5); box(g, '#fffdf6', -308, -134, 616, 268, 5);
   g.save(); g.beginPath(); g.rect(-296, -122, 592, 244); g.clip();
-  if (shot && shot.ready) g.drawImage(shot.canvas, -296, -122, 592, 244); else { g.fillStyle = lin(g, 0, -122, 0, 122, ...(c.enamel || ['#cfe6ff', '#8fb0d8'])); g.fillRect(-296, -122, 592, 244); }
+  if (shot && shot.width) g.drawImage(shot, -296, -122, 592, 244); else { g.fillStyle = lin(g, 0, -122, 0, 122, ...(c.enamel || ['#cfe6ff', '#8fb0d8'])); g.fillRect(-296, -122, 592, 244); }
   g.fillStyle = lin(g, 0, -122, 0, 122, 'rgba(255,255,255,.12)', 'rgba(255,255,255,0)', 'rgba(20,8,40,.38)'); g.fillRect(-296, -122, 592, 244); g.restore();
-  g.save(); g.rotate(-0.03); g.font = '112px ' + FD; const s = Math.min(112, 112 * 530 / g.measureText(c.short).width);
-  loreWords(g, c.short, -272, 92, s, look.ink, { font: FD, align: 'left', outline: 30, ink: '#2a0b2e' }); loreWords(g, c.short, -272, 88, s, look.ink, { font: FD, align: 'left', outline: 18, ink: '#fff6df' });
+  g.save(); g.rotate(-0.03); g.font = '100px ' + FD; const s = Math.min(100, 100 * 430 / g.measureText(c.short).width);
+  loreWords(g, c.short, -272, 92, s, look.ink, { font: FD, align: 'left', outline: 26, ink: '#2a0b2e' }); loreWords(g, c.short, -272, 88, s, look.ink, { font: FD, align: 'left', outline: 15, ink: '#fff6df' });
   loreWords(g, c.short, -272, 88, s, lin(g, 0, 10, 0, 92, '#ff6a7a', look.ink), { font: FD, align: 'left' }); loreWords(g, 'Greetings from', -266, 88 - s * 0.88, 31, '#fff', { align: 'left', outline: 8 }); g.restore();
   // stamp and postmark
   g.save(); g.translate(236, -68); g.rotate(0.06); g.fillStyle = '#fffdf6'; g.beginPath(); g.rect(-44, -50, 88, 100); g.fill(); for (let i = 0; i <= 8; i++) for (const m of [-1, 1]) { disc(g, 'rgba(60,40,70,.35)', -44 + i * 11, m * 50, 3); if (i < 9) disc(g, 'rgba(60,40,70,.35)', m * 44, -50 + i * 12.5, 3); }
@@ -10132,21 +10174,26 @@ function loreHalf(page, right) { // null where there is only desk
   return loreBook.halves.get(key);
 }
 
-// The postcards show the real scenery of each city, painted one slice per frame so nothing stutters
-function loreDevelop(page) {
-  const id = ROUTE[page - 1], c = CITIES[page - 1]; if (!c || (loreBook.cards[id] && loreBook.cards[id].ready)) return false;
-  let s = loreBook.cards[id];
-  if (!s) {
-    const [cam, top] = LORE_LOOK[id].view, wide = 980, tall = wide * 244 / 592, k = 592 / wide * Math.min(1.6, Math.max(0.8, renderScale)), jobs = [];
-    s = loreBook.cards[id] = { ready: false, jobs, canvas: document.createElement('canvas') }; s.canvas.width = Math.round(wide * k); s.canvas.height = Math.round(tall * k);
-    for (const l of [{ f: 0, y0: 0, h: H, paint: g => c.sky(g), sky: true }, ...(c.layers || [])]) if (l.paint) {
-      const x = l.sky ? 200 : cam * l.f, stream = makeStream(l.sky ? W : Math.ceil(W + (c.rows[0].length * T - W) * l.f) + 4, l.y0, l.h, l.paint, k);
-      for (let i = Math.floor(x / SLICE); i <= Math.floor((x + wide) / SLICE); i++) jobs.push(() => { const p = paintSlice(stream, i), g = s.canvas.getContext('2d'); g.drawImage(p, (i * SLICE - x) * k, (l.y0 - top) * k, p.width / stream.scale * k, p.height / stream.scale * k); freeStream(stream); });
-    }
-  }
-  try { if (s.jobs.length) s.jobs.shift()(); } catch (err) { s.jobs.length = 0; console.warn('Postcard:', err); }
-  if (!s.jobs.length) { s.ready = true; const old = loreBook.halves.get(page + 'L'); if (old) { freeCanvas(old); loreBook.halves.delete(page + 'L'); } }
-  return true;
+// The postcards are photographs of the real cities, taken on the game canvas in the moment before the desk is drawn over it
+function lorePostcardDue() {
+  const b = loreBook; if (b.turn || b.t < 28 || b.lifts.some(l => l.k < 1)) return 0;
+  const todo = list => list.find(n => n < LORE_LAST && !b.cards[ROUTE[n - 1]]) || 0; // the open page and the next at once, the rest one at a time while someone reads
+  return todo([Math.max(1, b.page), b.page + 1]) || (b.page < LORE_LAST && b.t - b.shot > 90 ? todo([1, 2, 3, 4, 5]) : 0);
+}
+function takePostcard(page) {
+  loreBook.shot = loreBook.t; const id = ROUTE[page - 1], [cam, left, top, wide] = LORE_LOOK[id].view, tall = wide * 244 / 592, k = Math.min(0.75, renderScale), card = document.createElement('canvas');
+  card.width = 592 * 1.5; card.height = 244 * 1.5;
+  const keep = { scene, level, LEVEL_W, currentLevel, gameState, renderScale, sliceBudget, particles, x: camera.x };
+  ctx.save();
+  try {
+    scene = { idx: -1, scale: 0 }; particles = []; sliceBudget = 0; renderScale = k; gameState = 'title'; camera.x = cam; loadLevel(page - 1); // the cities know how to pose for the title screen
+    ctx.setTransform(k, 0, 0, k, 0, 0); drawBackground(cam); drawProps(city().props); drawTiles();
+    card.getContext('2d').drawImage(canvas, left * k, top * k, wide * k, tall * k, 0, 0, card.width, card.height); loreBook.cards[id] = card;
+  } catch (err) { console.warn('Postcard:', err); loreBook.cards[id] = 'none'; }
+  dropScene();
+  ({ scene, level, LEVEL_W, currentLevel, gameState, renderScale, sliceBudget, particles } = keep); camera.x = keep.x;
+  ctx.restore();
+  const old = loreBook.halves.get(page + 'L'); if (old) { freeCanvas(old); loreBook.halves.delete(page + 'L'); }
 }
 
 // --- Drawing the scrapbook ----------------------------------------------
@@ -10190,7 +10237,8 @@ function paintLoreLift(g, l) { // a photo held up close: 1220 x 720
   g.restore();
 }
 function drawScrapbook() {
-  const b = loreBook, still = reducedMotion, upright = loreUpright();
+  const b = loreBook, still = reducedMotion, upright = loreUpright(), due = lorePostcardDue();
+  if (due) takePostcard(due);
   if (b.scale !== renderScale) { b.scale = renderScale; for (const c of b.halves.values()) freeCanvas(c); b.halves.clear(); if (b.desk) freeCanvas(b.desk); b.desk = null; for (const l of b.lifts) l.art = null; }
   if (!b.desk) b.desk = loreBake(W, H, paintLoreDesk, Math.min(renderScale, 1.25));
   ctx.drawImage(b.desk, 0, 0, W, H);
@@ -10229,9 +10277,8 @@ function drawScrapbook() {
   const touch = isTouchUI(), how = !b.page ? (touch ? 'Tap the book to open it' : '\u2192 open the book   \u2022   SPACE close') : looking ? (touch ? 'Tap the photo to put it back' : '\u2190 \u2192 more photos   \u2022   SPACE put it back') : b.page === LORE_LAST ? (touch ? '' : '\u2190 back   \u2022   SPACE close') : touch ? 'Tap a photo to look closer' : '\u2190 \u2192 turn the page   \u2022   \u2193 look closer   \u2022   SPACE close';
   if (how && !upright) { ctx.font = '600 25px ' + FB; const w = ctx.measureText(how).width + 56; box(ctx, 'rgba(26,16,48,.82)', W / 2 - w / 2, 910, w, 44, 22); loreWords(ctx, how, W / 2, 940, 25, CREAM); }
 
-  // quiet work between page turns: finish postcards, get the next pages ready, let old ones go
+  // quiet work between page turns: get the next pages ready, let old ones go
   if (T1 || b.lifts.some(l => l.k < 1) || rise > 0) return;
-  for (const n of [Math.max(1, b.page), b.page + 1]) if (n > 0 && n < LORE_LAST && loreDevelop(n)) return;
   for (const [n, right] of [[b.page + 1, false], [b.page + 1, true], [b.page - 1, true], [b.page - 1, false]]) if (n >= 0 && n <= LORE_LAST && !(n === 0 && !right) && !b.halves.has(n + (right ? 'R' : 'L'))) { loreHalf(n, right); return; }
   for (const [key, c] of b.halves) if (Math.abs(parseInt(key, 10) - b.page) > 1) { freeCanvas(c); b.halves.delete(key); }
 }
@@ -10255,7 +10302,7 @@ function drawLoreParty() { // the live part of the secret page
 // ============================================================
 const BUGGY_CLOCK = 2;                   // the race clock runs double, so a good run reads like a real one (just over two minutes)
 const BUGGY_MEDALS = [['GOLD', 125], ['SILVER', 138], ['BRONZE', 1e9]]; // clock seconds to beat
-const BUGGY_RECORD = 122.16;             // the real course record: SDC, 2017 (cmubuggy.org)
+const BUGGY_RECORD = 122.16;             // the fastest real run: SDC men's team, 2017 (cmubuggy.org)
 const BUGGY_BASE = 735;                  // where Scotty's wheels sit on screen in the side-on stretches
 const BUGGY_SEG = 200;                   // length of one road segment in the free-roll
 const BUGGY_VREF = { front: 9.5, roll: 158, back: 9.8 }; // par speeds, used to space the rivals
@@ -10346,11 +10393,13 @@ function startBuggyRace() {
   };
   buggy.camY = buggy.leg.y(buggy.x) - BUGGY_BASE;
   gameState = 'buggy';
+  saveBuggyRun();
   menuLock = 30; // a player still hammering jump should see the opening
   menuVersion++;
 }
 AFTER_LEVEL.miami = startBuggyRace;
 
+function saveBuggyRun() { store.set('run', { level: currentLevel + 1, score, lives, mode: gameMode, pnp: usedPassNoPass.slice(), retried }); } // a reload now goes on to Pittsburgh, not back to Miami
 function buggyPhase(p) { buggy.phase = p; buggy.t = 0; menuVersion++; }
 function buggyLeave() {
   buggyFree();
@@ -10367,7 +10416,11 @@ function buggyFree() { // hand back every canvas this stage made
 function buggyWindow() { return gameMode ? [8, 16] : [5, 11]; } // frames of grace: perfect, good
 function buggyJump() { return pressed.Space || pressed.ArrowUp || pressed.KeyW; }
 function buggyTip(text, frames = 200) { buggy.tip = text; buggy.tipUntil = frameCount + frames; }
-function buggyPop(text, x, y, color = '#fff', size = 46) { buggy.pops = buggy.pops.filter(p => Math.abs(p.x - x) > 80 || Math.abs(p.y0 - y) > 70); buggy.pops.push({ text, x, y, y0: y, color, size, life: 62 }); if (buggy.pops.length > 5) buggy.pops.shift(); }
+function buggyPop(text, x, y, color = '#fff', size = 46) {
+  const B = buggy;
+  if (B.view === 'roll' && x === W / 2) y = B.pops.some(p => p.size > 85 && p.life > 24 && p.y0 < 260) ? 318 : 236; // in the sky, clear of the road ahead
+  B.pops = B.pops.filter(p => Math.abs(p.x - x) > 80 || Math.abs(p.y0 - y) > 70); B.pops.push({ text, x, y, y0: y, color, size, life: 62 }); if (B.pops.length > 5) B.pops.shift();
+}
 
 function updateBuggy() {
   const B = buggy, jump = buggyJump(), skip = pressed.KeyS;
@@ -10490,7 +10543,7 @@ function updateBuggyRoll(jump) {
   const B = buggy, R = B.roll, T = B.T, seg = R.z / BUGGY_SEG, curve = buggyCurve(T, R.z), inChute = seg > T.chute && seg < T.out;
   const left = keys.ArrowLeft, right = keys.ArrowRight, steer = (right ? 1 : 0) - (left ? 1 : 0);
   // speed: rolling downhill, plus boosts and slipstream
-  const edge = Math.abs(R.x) > 1.0;
+  const edge = Math.abs(R.x) > 0.96;
   R.off = edge && R.h <= 0;
   if (R.boost > 0) R.boost--;
   let want = 149 + Math.min(1, R.boost / 45) * 56 + R.draft * 16;
@@ -10518,7 +10571,7 @@ function updateBuggyRoll(jump) {
   R.dip += ((buggyRoadY(T, R.z + 900) - buggyRoadY(T, R.z)) / 900 - R.dip) * 0.1;
   // the Chute: straw bales line the outside of the bend
   if (seg > T.chute - 62 && !B.chute.warned) { B.chute.warned = true; buggyPop('THE CHUTE!', W / 2, 270, '#fff', 104); buggyTip('chute', 300); buggySound('whistle'); }
-  const limit = seg > T.chute - 20 && seg < T.out + 10 ? 0.98 : 1.32;
+  const limit = seg > T.chute - 20 && seg < T.out + 10 ? 0.98 : 1.16; // two wheels on the grass, never into the crowd
   if (R.x < -limit) {
     if (limit < 1) {
       R.x = -limit; R.vx = 0.034;
@@ -10526,7 +10579,7 @@ function updateBuggyRoll(jump) {
       buggyBurst('straw', W / 2 - 110, 740, 22);
     } else { R.x = -limit; R.vx = Math.max(R.vx, 0); }
   }
-  if (R.x > limit + 0.1) { R.x = limit + 0.1; R.vx = Math.min(R.vx, 0); }
+  if (R.x > limit) { R.x = limit; R.vx = Math.min(R.vx, 0); }
   if (inChute) {
     B.chute.total++;
     const near = Math.abs(R.x - buggyLine(T, R.z)) < (gameMode ? 0.36 : 0.27);
@@ -10559,7 +10612,7 @@ function updateBuggyThings() {
     } else {
       o.done = true;
       if (near > size) { if (near < size + 0.12 && o.kind !== 'hole') buggyPop('CLOSE!', W / 2 + (o.x > R.x ? 210 : -210), 600, '#d9f4ff', 40); continue; }
-      if (R.h > (o.kind === 'mobot' ? 200 : 110)) { if (o.kind !== 'hole') buggyPop('HOP!', W / 2, 500, '#d9f4ff', 46); continue; }
+      if (R.h > (o.kind === 'mobot' ? 200 : 110)) { if (o.kind !== 'hole') buggyPop('HOP!', W / 2 + (o.x > R.x ? -220 : 220), 620, '#d9f4ff', 42); continue; }
       if (o.kind !== 'hole') o.gone = 1;
       if (o.kind === 'bale') buggyBurst('straw', W / 2, 740, 26);
       if (gameMode === 2) { buggyPop('BOING!', W / 2, 470, '#b9c8ff', 50); playSound('bounce'); continue; } // the shield shrugs it off
@@ -10585,6 +10638,7 @@ function updateBuggyRivals() {
   const rate = roll ? B.roll.v / ref : (B.v + B.surge * 1.5) / ref;
   const u = B.phase === 'front' ? (B.x - B.leg.start) / (B.leg.end - B.leg.start) * 0.22 : roll ? 0.22 + B.roll.z / (B.T.end * BUGGY_SEG) * 0.42 : 0.64 + (B.x - B.leg.start) / (B.leg.end - B.leg.start) * 0.36;
   const plan = [[[0, 0], [0.04, 0.36], [0.12, 0.3], [0.22, 1.1], [0.42, 0.3], [0.6, -0.5], [0.7, -0.1], [0.78, 0.55], [0.9, 0.5], [1, -0.05]], [[0, 0], [0.04, -0.34], [0.12, -0.3], [0.22, 0.6], [0.34, -0.1], [0.6, -0.9], [0.75, -0.5], [1, -0.32]]];
+  const split = buggySplit(buggyProgress()), now = buggyTime(B.clock);
   let ahead = 0;
   for (const r of B.rivals) {
     const p = plan[r.i]; let want = p[p.length - 1][1];
@@ -10592,6 +10646,7 @@ function updateBuggyRivals() {
     const pull = (want - r.g) * (B.phase === 'front' ? 0.5 : roll ? 0.14 : 0.25), loose = B.phase === 'front' ? 0.45 : roll ? 0.08 : 0.12;
     let pace = (B.phase === 'front' ? rate : 1) + Math.max(-loose, Math.min(loose, pull));
     if (r.g > 2.2) pace = Math.min(pace, rate); // waits for no one, but not by much
+    if (now - r.g * BUGGY_CLOCK - split > 7) pace = Math.max(1.02, pace); // but nobody waits for ever: they never finish much slower than a silver run
     if (r.g < -1.6) pace = Math.max(pace, rate);
     r.g += (pace - rate) / 60;
     r.stride += 0.3 * pace;
@@ -10622,6 +10677,7 @@ function finishBuggyRace() {
   const B = buggy, time = Math.round(buggyTime(B.clock) * 100) / 100, before = store.get('buggyBest');
   const medal = BUGGY_MEDALS.findIndex(m => time <= m[1]), points = buggyPoints(time), best = typeof before === 'number' && before > 0 ? before : null;
   score += points;
+  saveBuggyRun();
   if (best === null || time < best) store.set('buggyBest', time);
   B.result = { time, medal, points, best: best === null ? time : Math.min(best, time), record: best === null || time < best, place: B.place, margin: Math.min(...B.rivals.map(r => Math.abs(r.g))) * BUGGY_CLOCK };
   B.finish = { x: B.x, slow: 1 };
@@ -10868,6 +10924,7 @@ function buggyFan(i, up) { // standing, facing us; feet at the bottom of a 170 x
     // body
     g.fillStyle = lin(g, -24, 0, 24, 0, top, top); g.beginPath(); g.moveTo(-19, -52); g.lineTo(-24, -100); g.quadraticCurveTo(-20, -114, 0, -114); g.quadraticCurveTo(20, -114, 24, -100); g.lineTo(19, -52); g.closePath(); g.fill();
     g.save(); g.clip(); g.fillStyle = lin(g, -24, 0, 24, 0, 'rgba(40,10,50,.3)', 'rgba(255,255,255,0)', 'rgba(255,255,255,.25)'); g.fillRect(-30, -120, 60, 80); if (i % 3 === 0) box(g, tartanFill(g), -30, -84, 60, 13); g.restore();
+    if (prop === 'sign') line(g, '#b9793f', 6, 0, up ? -190 : -176, 0, -118); // the pole goes behind the head
     line(g, skin, 12, 0, -112, 0, -120);
     // hair behind the head
     if (style === 'long') { g.fillStyle = hair; g.beginPath(); g.moveTo(-21, -138); g.quadraticCurveTo(-26, -104, -19, -94); g.lineTo(19, -94); g.quadraticCurveTo(26, -104, 21, -138); g.fill(); } if (style === 'afro') disc(g, hair, 0, -146, 30, 28); if (style === 'hijab') { g.fillStyle = hair; g.beginPath(); g.moveTo(-22, -138); g.quadraticCurveTo(-26, -104, -20, -98); g.quadraticCurveTo(0, -88, 20, -98); g.quadraticCurveTo(26, -104, 22, -138); g.fill(); disc(g, hair, 0, -140, 22, 23); }
@@ -10885,10 +10942,10 @@ function buggyFan(i, up) { // standing, facing us; feet at the bottom of a 170 x
     if (up) { g.fillStyle = '#7a2334'; g.beginPath(); g.moveTo(-6.5, -129); g.quadraticCurveTo(0, -118, 6.5, -129); g.closePath(); g.fill(); g.fillStyle = '#fff'; g.fillRect(-5, -129, 10, 2.4); } else { g.strokeStyle = '#7a2334'; g.lineWidth = 2.2; g.beginPath(); g.arc(0, -131, 5.4, 0.12 * Math.PI, 0.88 * Math.PI); g.stroke(); }
     if (prop === 'child') { g.save(); g.translate(0, -52); disc(g, '#ffb84d', 0, -124, 14, 17); for (const m of [-1, 1]) { line(g, '#ffb84d', 8, m * 10, -130, m * 22, up ? -152 : -140); disc(g, skin, m * 23, up ? -154 : -141, 5); } disc(g, skin, 0, -148, 13, 13.5); g.fillStyle = hair; g.beginPath(); g.arc(0, -151, 13.5, Math.PI, 0); g.quadraticCurveTo(0, -158, -13.5, -151); g.fill(); for (const m of [-1, 1]) disc(g, '#2a1a24', m * 4.6, -147, 1.7, 2.2); g.strokeStyle = '#7a2334'; g.lineWidth = 2; g.beginPath(); g.arc(0, -143, 4, 0.1 * Math.PI, 0.9 * Math.PI); g.stroke(); g.restore(); for (const m of [-1, 1]) arm(m, 30, -98, 14, -118); }
     if (prop === 'arms') for (const m of [-1, 1]) up ? arm(m, 34, -126, 38, -164) : arm(m, 34, -92, 26, -120);
-    if (prop === 'sign') { const s = up ? -206 : -192, lines = text.split('|'); for (const m of [-1, 1]) arm(m, 34, -118, 34, s + 46); g.save(); g.translate(0, s); g.rotate(up ? -0.04 : 0.05); box(g, '#b9793f', -3, 22, 6, 40); box(g, '#3a1a30', -65, -29, 130, 58, 5); box(g, ['#fff8e8', '#ffe07a', '#ffd6e4', '#dff3ff'][i % 4], -62, -26, 124, 52, 4); g.fillStyle = ['#c41230', '#2b3a78', '#1f7f5a'][i % 3]; g.textAlign = 'center'; const z = lines.length > 1 ? 23 : 36; g.font = z + 'px ' + FD; lines.forEach((q, k) => g.fillText(q, 0, (lines.length > 1 ? -2 + k * 23 : 13), 112)); g.textAlign = 'left'; g.restore(); }
+    if (prop === 'sign') { const s = up ? -206 : -192, lines = text.split('|'); for (const m of [-1, 1]) arm(m, 36, -124, 40, s + 30); g.save(); g.translate(0, s); g.rotate(up ? -0.04 : 0.05); box(g, '#3a1a30', -65, -29, 130, 58, 5); box(g, ['#fff8e8', '#ffe07a', '#ffd6e4', '#dff3ff'][i % 4], -62, -26, 124, 52, 4); g.fillStyle = ['#c41230', '#2b3a78', '#1f7f5a'][i % 3]; g.textAlign = 'center'; const z = lines.length > 1 ? 23 : 36; g.font = z + 'px ' + FD; lines.forEach((q, k) => g.fillText(q, 0, (lines.length > 1 ? -2 + k * 23 : 13), 112)); g.textAlign = 'left'; g.restore(); }
     if (prop === 'bell') { arm(-1, 30, -88, 24, -64); arm(1, 36, up ? -124 : -112, 40, up ? -160 : -146); g.save(); g.translate(40, up ? -168 : -152); g.rotate(up ? -0.6 : 0.5); box(g, '#7a4a12', -4, -8, 8, 8, 3); poly(g, lin(g, -12, 0, 12, 0, '#b9790f', '#ffd98a', '#e2a53a'), -7, 0, 7, 0, 14, 22, -14, 22); disc(g, '#5a3a10', 0, 24, 4.5); g.restore(); for (const m of [-1, 1]) line(g, 'rgba(255,255,255,.85)', 2.6, 40 + m * 20, up ? -166 : -152, 40 + m * 28, up ? -170 : -157); }
     if (prop === 'flag') { arm(-1, 32, -90, 22, -70); arm(1, 34, -122, 36, -154); line(g, '#8a5a32', 4, 36, -148, 40, -212); g.fillStyle = tartanFill(g); g.beginPath(); g.moveTo(40, -212); g.quadraticCurveTo(up ? 60 : 56, up ? -220 : -204, 80, up ? -206 : -198); g.lineTo(78, up ? -176 : -170); g.quadraticCurveTo(58, up ? -190 : -176, 39, -180); g.closePath(); g.fill(); g.strokeStyle = 'rgba(60,0,12,.5)'; g.lineWidth = 1.5; g.stroke(); }
-    if (prop === 'phone') { arm(-1, 32, -96, 12, -122); arm(1, 32, -96, 12, -122); box(g, '#22202e', -15, -132, 30, 18, 4); disc(g, '#8fd0ff', 8, -123, 4); }
+    if (prop === 'phone') { arm(-1, 33, -88, 13, -102); arm(1, 33, -88, 13, -102); box(g, '#3a2f55', -18, -115, 36, 23, 5); box(g, '#f2ecff', -16, -113, 32, 19, 4); disc(g, '#3a2f55', 8, -104, 4.6); disc(g, '#8fd0ff', 8, -104, 2.6); }
     if (prop === 'paw') { arm(-1, 34, -96, 24, -118); arm(1, 34, -124, 36, up ? -158 : -150); g.save(); g.translate(38, up ? -188 : -178); g.rotate(up ? 0.14 : -0.1); disc(g, '#8f0a22', 0, 2, 27, 30); disc(g, '#e2203f', 0, 0, 25, 28); paw(g, 0, 0, 1.35, '#fff'); g.restore(); }
   });
 }
@@ -11209,13 +11266,13 @@ function buggyDressTrack(T) { // what stands beside the road, segment by segment
     const chute = s > T.chute - 16 && s < T.out + 14;
     if (s % 5 === 0) { put(s, 'tree', 2.1 + r() * 2.4, Math.floor(r() * 4.6)); const open = s > T.chute - 74; if (!open || s > T.out + 12) put(s, 'tree', -2.1 - r() * 2.4, Math.floor(r() * 5)); }
     if (s % 9 === 4) { put(s, 'tree', 5 + r() * 5, 3 + Math.floor(r() * 2)); put(s, 'tree', (s > T.chute - 74 && s < T.out + 14 ? -9 : -5) - r() * 5, 3 + Math.floor(r() * 2)); }
-    if (s % 24 === 7) put(s, 'lamp', s % 48 === 7 ? -1.45 : 1.62, s % 48 === 7 ? 1 : 0);
-    if (s % 7 === 0 && (chute || s < 70 || r() > 0.36)) put(s, 'crowd', chute ? -1.95 : -1.85, Math.floor(r() * 4)); if (s % 11 === 3 && r() > 0.4) put(s, 'crowd', 1.95, Math.floor(r() * 4));
-    if (s % 61 === 30) put(s, 'tent', (s % 2 ? 3 : -3.1), Math.floor(r() * 3)); if (s % 83 === 20) put(s, 'marshal', 1.42);
-    if (chute && s % 2 === 0) put(s, 'bales', -1.27); if (chute && s % 8 === 1) put(s, 'chevron', -1.62);
+    if (s % 24 === 7) put(s, 'lamp', s % 48 === 7 ? (chute ? -2.1 : -1.62) : 1.72, s % 48 === 7 ? 1 : 0);
+    if (s % 7 === 0 && (chute || s < 70 || r() > 0.36)) put(s, 'crowd', chute ? -2.24 : -2.06, Math.floor(r() * 4)); if (s % 11 === 3 && r() > 0.4) put(s, 'crowd', 2.06, Math.floor(r() * 4));
+    if (s % 61 === 30) put(s, 'tent', (s % 2 ? 3 : -3.1), Math.floor(r() * 3)); if (s % 83 === 20) put(s, 'marshal', 1.66);
+    if (chute && s % 2 === 0) put(s, 'bales', -1.46); if (chute && s % 8 === 1) put(s, 'chevron', -1.86);
   }
-  for (const [s, x, k] of [[26, 1.62, 0], [T.chute - 70, 1.62, 1], [T.chute - 150, -1.66, 3], [T.out + 26, 1.62, 2]]) { for (let q = s - 9; q < s + 14; q++) if (side[q]) side[q] = side[q].filter(e => e[0] !== 'crowd' || e[1] * x < 0); put(s, 'sign', x, k); }
-  put(T.chute - 14, 'flagger', 1.5); put(T.chute + 16, 'phipps', -4.7); put(T.out + 50, 'scaife', -4.6);
+  for (const [s, x, k] of [[26, 1.92, 0], [T.chute - 70, 1.92, 1], [T.chute - 150, -1.94, 3], [T.out + 26, 1.92, 2]]) { for (let q = s - 9; q < s + 14; q++) if (side[q]) side[q] = side[q].filter(e => e[0] !== 'crowd' || e[1] * x < 0); put(s, 'sign', x, k); }
+  put(T.chute - 14, 'flagger', 1.72); put(T.chute + 16, 'phipps', -6.3); put(T.out + 50, 'scaife', -4.6);
   return side;
 }
 function drawBuggyRollWorld(t) {
@@ -11324,10 +11381,13 @@ function buggyProgress(lead = 0) {
   if (B.view === 'roll') return 0.21 + 0.44 * Math.min(1, (B.roll.z + lead * 60 * 160) / (B.T.end * BUGGY_SEG));
   return 0.65 + 0.35 * Math.min(1, (B.x + lead * 60 * 11 - L.start) / (L.end - L.start));
 }
-function buggyPace() { // which medal this race is heading for, judged against a gold run's splits
-  const B = buggy, u = buggyProgress(), s = [[0, 0], [0.21, 32], [0.65, 86.5], [1, 128]]; let split = 128;
-  for (let i = 1; i < s.length; i++) if (u <= s[i][0]) { split = s[i - 1][1] + (s[i][1] - s[i - 1][1]) * (u - s[i - 1][0]) / (s[i][0] - s[i - 1][0]); break; }
-  return BUGGY_MEDALS.findIndex(m => BUGGY_MEDALS[0][1] - 1 + buggyTime(B.clock) - split <= m[1]);
+function buggySplit(u) { // the clock a run just missing gold would show at this point of the course
+  const s = [[0, 0], [0.21, 32], [0.65, 86.5], [1, 128]];
+  for (let i = 1; i < s.length; i++) if (u <= s[i][0]) return s[i - 1][1] + (s[i][1] - s[i - 1][1]) * (u - s[i - 1][0]) / (s[i][0] - s[i - 1][0]);
+  return 128;
+}
+function buggyPace() { // which medal this race is heading for
+  return BUGGY_MEDALS.findIndex(m => BUGGY_MEDALS[0][1] - 1 + buggyTime(buggy.clock) - buggySplit(buggyProgress()) <= m[1]);
 }
 function drawBuggyHud(t) {
   const B = buggy, time = buggyTime(B.clock);
@@ -11442,8 +11502,8 @@ function drawBuggyResults(t) {
   // how the time was made
   const rows = [['Best rhythm', B.bestCombo + ' in a row'], ['Boost gates', B.gates + (B.hoops ? ' + ' + B.hoops + ' golden hoop' + (B.hoops > 1 ? 's' : '') : '')], ['Crashes', B.crashes ? String(B.crashes) : 'None!']];
   rows.forEach(([a, b], i) => { const ry = y + 366 + i * 46; box(ctx, i % 2 ? 'rgba(120,80,40,0)' : 'rgba(190,140,70,.16)', cx - 14, ry, 640, 44, 10); label(a, cx, ry + 32, 30, '#5b4a75', { align: 'left' }); label(b, cx + 612, ry + 32, 30, INK, { align: 'right' }); });
-  const next = q.medal === 0 ? (q.time < BUGGY_RECORD ? 'Quicker than the real course record!' : 'Gold! Can you catch the real record?') : 'Next medal: ' + BUGGY_MEDALS[q.medal - 1][0] + ' at ' + buggyClockText(BUGGY_MEDALS[q.medal - 1][1]); label(next, cx, y + 548, 31, RED, { align: 'left', max: 640 });
-  box(ctx, 'rgba(196,18,48,.09)', x + 34, y + 578, w - 68, 84, 16); label('TRUE STORY', x + 60, y + 630, 28, RED, { font: FD, align: 'left' }); label('Real teams take just over two minutes for 0.84 miles.', x + 232, y + 612, 28, '#4a3a60', { align: 'left', max: 830 }); label('The record is 2:02.16, set by the team SDC in 2017.', x + 232, y + 646, 28, '#4a3a60', { align: 'left', max: 830 });
+  const next = q.medal === 0 ? (q.time < BUGGY_RECORD ? 'Quicker than any real buggy, ever!' : 'Gold! Can you catch the real record?') : 'Next medal: ' + BUGGY_MEDALS[q.medal - 1][0] + ' at ' + buggyClockText(BUGGY_MEDALS[q.medal - 1][1]); label(next, cx, y + 548, 31, RED, { align: 'left', max: 640 });
+  box(ctx, 'rgba(196,18,48,.09)', x + 34, y + 578, w - 68, 84, 16); label('TRUE STORY', x + 60, y + 630, 28, RED, { font: FD, align: 'left' }); label('Real teams take just over two minutes for 0.84 miles.', x + 232, y + 612, 28, '#4a3a60', { align: 'left', max: 830 }); label('The fastest ever is 2:02.16, by the team SDC in 2017.', x + 232, y + 646, 28, '#4a3a60', { align: 'left', max: 830 });
   if (u > 40) { const p = 1 + breathe(0.09) * 0.02; ctx.save(); ctx.translate(W / 2, 850); ctx.scale(p, p); buggyButton({ x: -300, y: -44, w: 600, h: 88 }, touch ? 'TAP FOR PITTSBURGH' : 'SPACE: ON TO PITTSBURGH', true, 40); ctx.restore(); }
 }
 function buggyWarmList() { // pictures the free-roll will want, painted one a frame beforehand so that nothing stutters later
@@ -11771,15 +11831,15 @@ function calculateGrade() {
   const pct = score / Math.max(maxScore, 1);
 
   let grade;
-  if (pct >= 0.85 && lives >= 4) grade = { letter: 'A+', label: 'Summa Cum Laude', color: '#FFD700' };
+  if (pct >= 0.85 && lives >= 4 && !retried) grade = { letter: 'A+', label: 'Summa Cum Laude', color: '#FFD700' };
   else if (pct >= 0.75) grade = { letter: 'A', label: 'Magna Cum Laude', color: '#FFD700' };
   else if (pct >= 0.65) grade = { letter: 'B+', label: 'Cum Laude', color: '#aaa' };
   else if (pct >= 0.55) grade = { letter: 'B', label: 'Dean\'s List', color: '#aaa' };
   else if (pct >= 0.45) grade = { letter: 'C+', label: 'Good Standing', color: '#ccc' };
   else grade = { letter: 'C', label: 'Satisfactory', color: '#ccc' };
 
-  if (gameMode === 2) return { letter: 'P', label: 'Pass (Invincible Mode)', color: '#88f' };
-  if (gameMode === 1) return { letter: 'C', label: 'Assist Mode (Capped)', color: '#ccc' };
+  if (gameMode === 2) return { letter: 'P', label: 'Pass', color: '#88f' };
+  if (gameMode === 1) return { letter: 'C', label: 'Satisfactory', color: '#ccc' };
   return grade;
 }
 
@@ -11789,6 +11849,7 @@ function calculateGrade() {
 function resetGame() {
   score = 0;
   lives = 5;
+  retried = false;
   camera.x = 0;
   usedPassNoPass = ROUTE.map(() => false);
   bossDeathCount = 0;
@@ -11798,14 +11859,15 @@ function resetGame() {
 }
 
 // The journey is remembered at the start of each city, so nobody has to replay from Doha
-let run = null; // how this city began: { level, score, lives, mode, pnp }
+let run = null; // how this city began: { level, score, lives, mode, pnp, retried }
+let retried = false; // tried a city again after a game over, with fresh lives: everything but an A+ is still possible
 function saveRun() {
-  run = { level: currentLevel, score, lives, mode: gameMode, pnp: usedPassNoPass.slice() };
+  run = { level: currentLevel, score, lives, mode: gameMode, pnp: usedPassNoPass.slice(), retried };
   if (currentLevel > 0) store.set('run', run);
 }
-function resumeRun(from, freshLives) {
+function resumeRun(from, again) { // again: after a game over, rather than coming back later
   score = from.score; gameMode = from.mode; usedPassNoPass = ROUTE.map((_, i) => !!from.pnp[i]);
-  lives = freshLives ? Math.max(from.lives, 5) : from.lives;
+  lives = again ? Math.max(from.lives, 5) : from.lives; retried = !!(again || from.retried);
   bossDeathCount = 0; screenShake = 0; bossIntroTimer = 0;
   startLevel(from.level);
 }
@@ -11847,7 +11909,7 @@ function updateState() {
     if (pressed.ArrowLeft || pressed.KeyA) gameMode = Math.max(0, gameMode - 1);
     if (pressed.ArrowRight || pressed.KeyD) gameMode = Math.min(2, gameMode + 1);
     if (pressed.Space) resetGame();
-    else if (pressed.KeyC && savedRun()) resumeRun(savedRun(), true);
+    else if (pressed.KeyC && savedRun()) resumeRun(savedRun(), false);
     else if (pressed.KeyL && typeof openScrapbook === 'function') openScrapbook();
   } else if (gameState === 'levelIntro') {
     levelIntroTimer--;
