@@ -71,7 +71,7 @@ const brain = ([mode, seed0, sharp]) => {
         const B = buggy, w = B.beat ? B.beat.at - B.t : 99; release();
         if (B.phase === 'roll') { const R = B.roll; keys.ArrowLeft = R.x > 0.25; keys.ArrowRight = R.x < -0.25; } else if ((B.phase === 'opening' || B.phase === 'results' || B.phase === 'photo') && f >= tapAt) { key('Space'); tapAt = f + 90; } else if (Math.abs(w) < 2 + rnd() * 5 && f % 3 === 0) pressed.Space = true;
       } else { release();
-        if (f >= tapAt) { tapAt = f + 60;
+        if (f >= tapAt && gameState !== 'victory') { tapAt = f + 60;
           if (gameState === 'title') { if (gameMode < mode) key('ArrowRight'); else if (gameMode > mode) key('ArrowLeft'); else if (window.resumeNext) { window.resumeNext = false; key('KeyC'); } else key('Space'); }
           else if (gameState === 'passNoPass') key(window.passBoss ? 'KeyP' : 'Space');
           else if (gameState !== 'victory' && gameState !== 'commencement') key('Space'); } }

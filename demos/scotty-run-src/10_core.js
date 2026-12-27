@@ -669,7 +669,7 @@ function updateEnemies() {
     // Turn around at walls and pit edges, on foot or in mid-hop
     const dir = Math.sign(e.vx);
     const front = dir > 0 ? e.x + e.w : e.x;
-    if ((e.onGround && isSolid(front, e.y + e.h - 4)) || !groundBelow(front, e.y + e.h + 2)) {
+    if (isSolid(front, e.y + (e.onGround ? e.h - 4 : e.h / 2)) || !groundBelow(front, e.y + e.h + 2)) {
       e.x -= e.vx;
       e.vx = -e.vx;
       if (e.type === 'charger') { e.vx = 0; if (e.mood === 'dash') { e.mood = 'tired'; e.moodTimer = 70; } }

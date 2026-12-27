@@ -12,7 +12,7 @@ STATES.commencement = {
   tap() { pressed.Space = true; },
   update() {
     const t = ++commence.timer, over = t >= (reducedMotion ? 420 : CEREMONY.end);
-    if (!reducedMotion) { if (t === CEREMONY.give + 40) playSound('relic'); if (t === CEREMONY.toss) playSound('bossDefeat'); }
+    if (!reducedMotion) { if (t === CEREMONY.give + 40) playSound('relic'); if (t === CEREMONY.toss) { playSound('bossDefeat'); playSound('cheer'); } }
     // Two presses skip. Somebody still hammering jump after the boss is not asking to: early on, a press only counts after a second's quiet.
     const hit = pressed.Space || pressed.Enter, twice = hit && commence.ask > 0;
     if (commence.ask > 0) commence.ask--;

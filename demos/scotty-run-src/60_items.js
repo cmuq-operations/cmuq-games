@@ -205,7 +205,7 @@ function drawShield() {
 // `look` decides how it is drawn, `g` adds weight and `drag` slows it. All decoration: nothing here
 // feeds back into play.
 // ============================================================
-const fx = { streak: 0, note: null, coinAt: -999, pause: null, wet: false, tick: 0 };
+const fx = { quiet: false, streak: 0, note: null, coinAt: -999, pause: null, wet: false, tick: 0 };
 const FX_HOLD = [0, 0.04, 0.2, 0.48, 0.76, 0.92]; // how a stomp lingers: share of the real movement shown
 const FX_LADDER = ['#ffe07a', '#ffd24d', '#ffbe4a', '#ffa05c', '#ff8a80', '#ff8fc0', '#d9a0ff', '#a9bcff', '#8fe6ff', '#8ff5d5'];
 const FX_HONOURS = { 5: 'HONOR ROLL!', 10: 'DEAN\u2019S LIST!', 15: 'SUMMA CUM LAUDE!' };
@@ -216,7 +216,7 @@ const fxRnd = (a, b) => a + Math.random() * (b - a);
 function popText(x, y, text, color = '#fff') {
   let size = 30;
   if (text === '+100') { y -= 14; const n = fxCoin(x); if (n) { size = 28 + Math.min(n, 10) * 1.6; color = FX_LADDER[Math.min(n, FX_LADDER.length) - 1]; } }
-  else if (text === '+200') { size = 28; fxStomp(x, y); x -= player.facing * 74; y += 14; } // on the side he is not heading for
+  else if (text === '+200') { size = 28; y -= fxStomp(x, y); x -= player.facing * 74; y += 14; } // on the side he is not heading for
   else if (text === '+500') { fx.pause = { f: frameCount, x: player.x, y: player.y }; fxBurst(x, y + 50, 9, '#ffd24d', 5); }
   else if (text === '+2 LIVES' || text === '+250') fxShield(x, y + 34);
   else if (text === '+250 EXTRA CREDIT') fxRelic(x, y + 34);
@@ -240,12 +240,15 @@ function fxCoin(x) { // returns how many coins he has caught in a row
 function coinStreakNext() { return frameCount - fx.coinAt < 110 && frameCount >= fx.coinAt ? fx.streak + 1 : 1; } // what the coin being caught now will make it (sound plays first)
 function fxStomp(x, y) {
   const e = enemies.find(e => e.squishTimer === 8 && Math.abs(e.x + e.w / 2 - x) < 1);
-  if (!e) return;
+  if (!e) return 0;
   if (gameMode !== 2) fx.pause = { f: frameCount, x: player.x, y: player.y };
   castStomped(e);
-  fxAdd({ x, y: e.y + 10, look: 'impact', life: 8, size: 62, under: true });
-  fxBurst(x, e.y + 14, 4, '#ffd24d', 6);
-  fxWord(x - player.facing * 74, y - 13, castQuip(e), '#ffe9b0', 25, 44);
+  // with another enemy close by, keep the flash small and the words above its head: its face is a warning
+  const close = enemies.some(o => o !== e && o.alive && !(o.squishTimer > 0) && Math.abs(o.x - e.x) < 130 && Math.abs(o.y - e.y) < 90), up = close ? 52 : 0; fx.quiet = close;
+  fxAdd({ x, y: e.y + 10, look: 'impact', life: close ? 6 : 8, size: close ? 34 : 62, under: true });
+  fxBurst(x, e.y + 14, close ? 2 : 4, '#ffd24d', 6);
+  fxWord(x - player.facing * 74, y - 13 - up, castQuip(e), '#ffe9b0', 25, 44);
+  return up; // how far to lift the score
 }
 function fxShield(x, y) {
   fxAdd({ x, y, look: 'halo', life: 28, color: '#ffd24d', size: 96, under: true });
@@ -300,6 +303,7 @@ function fxSplash(x, up) {
 }
 function fxStep() { // once per game step
   fx.tick++;
+  if (fx.quiet) { for (const p of particles) if (p.color === '#ff4444' && !p.look) p.size *= 0.55; fx.quiet = false; }
   for (const p of particles) { if (p.g) p.vy += p.g; if (p.drag) { p.vx *= p.drag; p.vy *= p.drag; } }
   if (screenShakeAge() === 1 && gameMode !== 2) { fxAdd({ x: player.x + 24 + player.facing * 22, y: player.y + 26, look: 'impact', life: 8, size: 42, under: true }); fxAdd({ x: player.x + 24, y: player.y + 28, look: 'halo', life: 14, size: 58, color: '#ff8a80', under: true }); }
   // in and out of the water at the bottom of a pit

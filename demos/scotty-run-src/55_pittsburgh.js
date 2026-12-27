@@ -4,7 +4,7 @@
 // ============================================================
 const PGH_RIVER = 700;
 // Where each act begins, in tiles
-const PGH = { cliff: 23, river: 29, hollow: 55, tunnel: 60, shaft: 95, cut: 99, dig: 113, hall: 120, bridge: 124, gates: 146, arena: 153 };
+const PGH = { cliff: 23, river: 29, hollow: 54, tunnel: 60, shaft: 95, cut: 99, dig: 113, hall: 120, bridge: 124, gates: 146, arena: 153 };
 function pghZone(x) { // which act a world position belongs to
   const c = x / T;
   return c < PGH.cliff ? 'street' : c < PGH.river ? 'cliff' : c < PGH.hollow ? 'river' : c < PGH.tunnel ? 'street' : c < PGH.cut ? 'tunnel' : c < PGH.bridge ? 'cut' : c < PGH.gates ? 'bridge' : c < PGH.arena ? 'cut' : 'arena';
@@ -359,7 +359,7 @@ function pghDigSite(g) { // some part of campus is always being built
   pghSnowLine(g, x0, x1, 584, 10);
   // hoarding with a tidy apology
   g.save(); g.translate(200, 0); box(g, '#1f6b4a', x0 + 40, 502, 190, 60, 5); box(g, '#2d8a62', x0 + 44, 506, 182, 52, 4); g.font = '23px ' + FD; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText('STILL BUILDING', x0 + 135, 530); g.font = '600 17px ' + FB; g.fillStyle = '#d6ffe6'; g.fillText('since forever', x0 + 135, 549); g.textAlign = 'left'; for (const m of [60, 200]) box(g, '#5a4468', x0 + m, 560, 8, 30); pghSnowLine(g, x0 + 40, x0 + 230, 502, 6); g.restore();
-  for (const x of [x0 + 330, x0 + 372]) { poly(g, '#ff7a2d', x - 13, 832, x - 4, 792, x + 4, 792, x + 13, 832); poly(g, '#fff', x - 9.4, 816, x - 7, 806, x + 7, 806, x + 9.4, 816); box(g, '#c4551a', x - 17, 828, 34, 6, 2); }
+  for (const x of [x0 + 296, x0 + 334]) { poly(g, '#ff7a2d', x - 13, 832, x - 4, 792, x + 4, 792, x + 13, 832); poly(g, '#fff', x - 9.4, 816, x - 7, 806, x + 7, 806, x + 9.4, 816); box(g, '#c4551a', x - 17, 828, 34, 6, 2); }
   glow(g, x0 + 80, 650, 150, '#fff0c0', 0.45); box(g, '#2b2546', x0 + 76, 640, 8, 192); box(g, '#ffd24d', x0 + 60, 628, 40, 22, 4); box(g, '#fffbe6', x0 + 64, 632, 32, 14, 3);
 }
 function pghPurnell(g) { // the arts centre at the near end of the bridge
@@ -788,7 +788,7 @@ function pghMortar(g, x, y, tilt, rim, late, t) { // the mortarboard, tassel and
   g.strokeStyle = '#ffd24d'; g.lineWidth = 2.6; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(-22, 0, -30, 10); g.lineTo(-31 + Math.sin(t * 0.12) * 4, 26); g.stroke(); box(g, '#ffd24d', -34 + Math.sin(t * 0.12) * 4, 24, 7, 14, 2); g.restore();
 }
 function paintDean(g, p) { // robes, mortarboard, white goatee, ceremonial mace and a very good arm
-  const b = gameState === 'bossFight' && boss && boss.alive ? boss : {}, play = b.tell > 0 ? b.play : '', k = play ? 1 - b.tell / PGH_TELL[play] : 0, guard = b.guard > 0;
+  const b = gameState === 'bossFight' && boss && boss.alive ? boss : {}, play = b.tell > 0 || b.toss > 0 ? b.play : '', k = play ? (b.toss > 0 ? 1 : 1 - b.tell / PGH_TELL[play]) : 0, guard = b.guard > 0;
   const pitch = play && play !== 'grid' ? Math.sin(Math.min(1, k * 1.25) * Math.PI / 2) : 0, raise = play === 'grid' ? Math.min(1, k * 2.2) : p.charge * 0.5, crouch = b.crowd >= 40 ? Math.min(1, (b.crowd - 40) / 14) : 0, hatOff = bossProjectiles.some(q => q.kind === 'hat') && gameState === 'bossFight';
   const t = p.t, sway = Math.sin(t * 0.12) * 4, late = p.rage; g.save(); if (crouch) g.scale(1 + crouch * 0.12, 1 - crouch * 0.2);
   if (guard) { const a = Math.min(1, b.guard / 40) * (0.55 + 0.2 * Math.sin(t * 0.2)); g.globalAlpha *= a; g.strokeStyle = '#bfe9ff'; g.lineWidth = 6; g.beginPath(); g.ellipse(2, -72, 72, 86, 0, 0, TAU); g.stroke(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.beginPath(); g.ellipse(2, -72, 66, 80, 0, 3.5, 4.9); g.stroke(); g.globalAlpha /= a; }
@@ -832,9 +832,10 @@ function pghPitch(g, p) { // his repertoire
 // THE DEAN'S PLAYBOOK. Every pitch is announced by `tell` frames of wind-up before anything leaves
 // his hand. Innings 1 to 3: fastball, curveballs, master schedule. Then the bottom of the ninth.
 // ------------------------------------------------------------
-const PGH_TELL = { fast: 44, curve: 44, grid: 40, hat: 46 };
+const PGH_TELL = { fast: 38, curve: 38, grid: 36, hat: 38 };
 const PGH_PLAYS = [['fast', 'curve', 'grid'], ['grid', 'fast', 'hat', 'curve']];
-const PGH_FLY_WAIT = 46; // frames a tile stays lit before its fly ball starts to drop
+const PGH_NINTH = { rest: 40, pace: 1.15, hops: 2, every: 4 }; // shorter breaks and quicker feet once it is the bottom of the ninth
+const PGH_FLY_WAIT = 40; // frames a tile stays lit before its fly ball starts to drop
 function pghDeanAttack(b) {
   const plays = PGH_PLAYS[b.phase - 1];
   b.play = plays[(b.inning = (b.inning || 0) + 1, b.inning - 1) % plays.length];
@@ -842,66 +843,77 @@ function pghDeanAttack(b) {
   b.queue = 0;
   playSound('charge');
 }
-function pghLightTiles(b, shift, wait) { // the master schedule: two tiles in every five are booked
+function pghLightTiles(b, shift, wait, every) { // the master schedule: two tiles in every four or five are booked
   const first = Math.floor(goalX / T) - 15;
-  for (let c = first; c < LEVEL_W; c++) if ((c + shift) % 5 < 2)
+  for (let c = first; c < LEVEL_W; c++) if ((c + shift) % every < 2)
     bossShoot({ kind: 'fly', x: c * T + 18, y: -70, w: 28, h: 28, life: 400, wait, col: c });
 }
+// Too close for a fair pitch? He springs clear first, away from Scotty if there is room and over him if not
+function pghDeanVault(b) {
+  const away = player.x > b.x ? -1 : 1, room = away < 0 ? b.x - (goalX - 800) : goalX - 20 - b.x;
+  b.leap = room > 230 ? away : -away; b.vy = room > 230 ? -15 : -17.5; playSound('whoosh');
+}
 function pghDeanThrow(b) {
-  const dir = player.x > b.x ? 1 : -1, hand = b.x + b.w / 2 + dir * 34, late = b.phase === 2;
+  const dir = player.x > b.x ? 1 : -1, hand = b.x + b.w / 2 + dir * 34, late = b.phase === 2, up = b.y < GROUND_Y - b.h - 30;
   const near = Math.abs(player.x + player.w / 2 - b.x - b.w / 2);
-  if (b.play !== 'grid' && near < 210) { popText(b.x + b.w / 2, b.y - 46, 'BALK!', '#ffffff'); b.queue = 0; return; } // never point-blank
+  if (b.play !== 'grid' && near < 220 && !up) { pghDeanVault(b); b.toss = 19; return; } // the full wind-up, then a jump throw
   if (b.play === 'fast') {
-    bossShoot({ kind: 'diploma', x: hand - 20, y: GROUND_Y - 50, w: 40, h: 22, vx: dir * (late ? 8 : 7.2), life: 190 });
-    if (late && !b.queue) { b.queue = 1; b.tell = 40; }
+    const speed = late ? 8.8 : 7.8;
+    if (up) { // from the air: straight at Scotty's paws, and spent when it reaches the snow
+      const dx = player.x + 24 - hand, dy = GROUND_Y - 24 - b.y - 20, d = Math.hypot(dx, dy); bossShoot({ kind: 'diploma', x: hand - 20, y: b.y + 9, w: 40, h: 22, vx: dx / d * speed, vy: dy / d * speed, life: Math.ceil(d / speed) + 3 });
+    } else bossShoot({ kind: 'diploma', x: hand - 20, y: GROUND_Y - 50, w: 40, h: 22, vx: dir * speed, life: 190 });
+    if (late && !b.queue) { b.queue = 1; b.tell = 36; }
   } else if (b.play === 'curve') {
-    for (let i = 0; i < (late ? 3 : 2); i++) { // lobbed to land short of, on and beyond Scotty, then one bounce
+    for (let i = 0; i < 3; i++) { // lobbed to land short of, on and beyond Scotty, then one bounce
       const time = 62 + i * 14, reach = near + (i - 1) * 170;
-      bossShoot({ kind: 'ball', x: hand - 13, y: b.y + 4, w: 26, h: 26, vx: dir * Math.max(130, reach) / time, vy: -0.125 * time + 40 / time, gravity: 0.25, bounces: 1, life: 170, curve: i % 2 ? 1 : -1 });
+      bossShoot({ kind: 'ball', x: hand - 13, y: b.y + 4, w: 26, h: 26, vx: dir * Math.max(130, reach) / time, vy: -0.125 * time + 40 / time, gravity: 0.25, bounces: late ? PGH_NINTH.hops : 1, life: 190 });
     }
   } else if (b.play === 'grid') {
     const shift = Math.floor(player.x / T) * 4 + b.inning; // the booked tiles start under Scotty, so standing still never works
-    pghLightTiles(b, shift, PGH_FLY_WAIT);
-    if (late) pghLightTiles(b, shift + 2, PGH_FLY_WAIT + 62); // a double-header
+    pghLightTiles(b, shift, PGH_FLY_WAIT, late ? PGH_NINTH.every : 5);
+    if (late) pghLightTiles(b, shift + 2, PGH_FLY_WAIT + 62, PGH_NINTH.every); // a double-header
     b.attackTimer = late ? -80 : -24; // one thing at a time: let the fly balls land
-  } else bossShoot({ kind: 'hat', x: hand - 24, y: GROUND_Y - 48, w: 48, h: 18, vx: dir * 10.5, vy: 0, life: 230, turn: -dir * 0.105 });
+  } else bossShoot({ kind: 'hat', x: hand - 24, y: up ? b.y + 30 : GROUND_Y - 48, w: 48, h: 18, vx: dir * 10.5, vy: 0, life: 230, turn: -dir * 0.105 });
   playSound('whoosh');
 }
 function pghDeanUpdate(b) {
+  if (b.phase === 2 && b.attackCooldown < 1000 && !b.ninth) { b.ninth = 1; b.attackCooldown = PGH_NINTH.rest; b.vx *= PGH_NINTH.pace; }
   if (b.tell > 0) {
     if (!b.vy && b.y >= GROUND_Y - b.h) b.x -= b.vx; // plants his feet to pitch
-    if (b.play === 'curve' || b.play === 'fast' || b.play === 'hat') b.attackTimer = 0;
+    if (b.play !== 'grid') b.attackTimer = 0;
     if (--b.tell === 0) pghDeanThrow(b);
-  }
+  } else if (b.toss > 0 && --b.toss === 0) pghDeanThrow(b);
   for (const p of bossProjectiles) {
     if (p.kind === 'fly' && p.age === p.wait) { p.vy = 8; p.gravity = 0.34; }
-    else if (p.kind === 'hat') { p.vx += p.turn; if (p.age > 40 && Math.abs(p.x - b.x - 16) < 26) p.life = 0; } // boomerangs back to its owner
+    else if (p.kind === 'hat') { p.vx += p.turn; p.y = Math.min(GROUND_Y - 48, p.y + 9); if (p.age > 40 && Math.abs(p.x - b.x - 16) < 26) p.life = 0; } // boomerangs back to its owner
   }
   pghDeanLeg(b);
   if (b.hitFlash === 13 && b.guard > 0) popText(b.x + b.w / 2, b.y - 46, 'SAFE!', '#bfe9ff');
 }
-// Crowd him and he steals a base: a crouch as fair warning, then a long vault to the other side
+// Crowd him between pitches and he steals a base: a crouch as fair warning, then a long vault
 function pghDeanLeg(b) {
-  const gap = player.x + player.w / 2 - b.x - b.w / 2;
   if (b.leap) {
     const x = b.x + b.leap * 6.4;
     if (x > goalX - 800 && x < goalX - 20) b.x = x;
     return;
   }
-  b.crowd = Math.abs(gap) < 240 && b.tell <= 0 && !b.vy && !player.dead ? (b.crowd || 0) + 1 : 0;
+  b.crowd = Math.abs(player.x + player.w / 2 - b.x - b.w / 2) < 240 && !(b.tell > 0) && !b.vy && !player.dead ? (b.crowd || 0) + 1 : 0;
   if (b.crowd < 40) return;
   if (b.crowd === 40) playSound('charge');
   b.x -= b.vx;
-  if (b.crowd >= 76) { b.crowd = 0; b.vy = -15.5; b.leap = b.x > goalX - 400 ? -1 : 1; b.attackTimer = 0; popText(b.x + b.w / 2, b.y - 46, 'STOLEN BASE!', '#ffffff'); playSound('whoosh'); }
+  if (b.crowd >= 76) { b.crowd = 0; b.attackTimer = 0; b.steal = 1; pghDeanVault(b); popText(b.x + b.w / 2, b.y - 46, 'STOLEN BASE!', '#ffffff'); }
 }
 function pghDeanStomped(b) {
   bossProjectiles = [];
-  b.tell = 0; b.attackTimer = 20;
+  b.tell = b.toss = b.crowd = b.steal = b.leap = 0; b.attackTimer = 20;
   b.vy = -14; // vaults clear, away from Scotty
   b.vx = Math.abs(b.vx) * (b.x > b.startX ? -1 : 1);
   if (b.hp === Math.ceil(b.maxHP / 2)) { b.guard += 60; b.inning = 0; popText(b.x + b.w / 2, b.y - 90, 'BOTTOM OF THE NINTH!', '#ffd24d'); }
 }
-function pghDeanLand(b) { b.leap = 0; dust(b.x + b.w / 2, GROUND_Y, 7, 3); if (!reducedMotion) screenShake = Math.max(screenShake, 4); }
+function pghDeanLand(b) {
+  if (b.steal) b.attackTimer = b.attackCooldown; // safe on base, he winds up at once
+  b.leap = b.steal = 0; dust(b.x + b.w / 2, GROUND_Y, 7, 3); if (!reducedMotion) screenShake = Math.max(screenShake, 4);
+}
 // ---- Scenery layers, back to front --------------------------------------------------------------
 const PGH_LAYERS = [
   { f: 0.05, y0: 440, h: 290, paint(g, w) {
@@ -1018,22 +1030,22 @@ registerCity({
     '00000000000000000000000022000000300000300000R000000000000000222222222222222222222222222222222220000000000000300000000000000000000000000000000000000000220000000000000000000000',
     '000000000000000000000000000000000000000000000000000000000000222222222222222222222222222222222220000000000000000000003000000000000000000000000000000000220000000000000000000000',
     '0000000000000000000000000004000022000000000220000000000000000000000000000000200000000000000000000002000000000e00000000001111000000000e0000000000000000220000000000000000000000',
-    '000000000000000000000001111110000000000000000000000000000000000000000000000020000000000000e00000000200000004000000000000111100000000000300000000000030220300000000000000000000',
+    '000000000000000000000001111110000000000000000000000000000000000000000000000020000000000000000000000200000004000000000000111100000000000300000000000030220300000000000000000000',
     '000000000000000000000001111110000000000000000000000000000000000000000000000020R03300000000000000000200600111100000000000111100003003000000030000000000220000000000000000000000',
-    '000000000000000000003001111110000000000000e00000000000000000000030000000000022222220000000000000030200009111100c00000000111100000000000000000400000000220000000000000000000000',
-    '000000000000000003002201111113000000000000000000000000000000000000000000000000000000000000000000000111111111111110000300111188222222222222222222881111110000000000000000000000',
-    '000000000000000000000001111110000000003000000000003000000000000022000300003000000000022000030000000111111111111110000000111100000000000000000000001111110000000300000000000000',
+    '000000000000000000003001111110000000000000e00000000000000000000030000000000022222220000000000000030200009111100c00000000111100000000000000000000000000220000000000000000000000',
+    '000000000000000300002201111113000000000000000000000000000000000000000000000000000000000000000000000111111111111110000300111188222222222222222222881111110000000000000000000000',
+    '000000000000000000000001111110000000003000000000003000000000000022000300003000000000022000300000000111111111111110000000111100000000000000000000001111110000000300000000000000',
     '000000003000000000000001111110000000000000000000000000000000000022000200000000000000022000000000000111111111111110002200111100000000000000000000001111111000000000000000005000',
-    '0000000040111000090040011111100000000000000c000000000000000000v0220v020v0888000v0c0702200000000000011111111111111000000011110000030000R000030000071111111000040000000000000000',
-    '111111111111111111111111111110iiiiiii00iiiiiii00000000011111111111111111100011111111111000000011111111111111111111111111111111111111111111111111111111111111111111111111111111',
-    '111111111111111111111111111110111111100111111100000000011111111111111111100011111111111000000011111111111111111111111111111111111111111111111111111111111111111111111111111111',
+    '0000000040111009004000011111100000000000000c000000000000000000v0220v020v0888000v0c0702200000000000011111111111111000000711110000030000R000030000071111111000040000000000000000',
+    '111111111111111111111111111110iiiiiii00iiiiiii00000000111111111111111111100011111111111000000111111111111111111111111111111111111111111111111111111111111111111111111111111111',
+    '111111111111111111111111111110111111100111111100000000111111111111111111100011111111111000000111111111111111111111111111111111111111111111111111111111111111111111111111111111',
   ],
   // Every lift, cart and cable car waits at both ends for a moment
   movers: [
     { look: 'incline', c: 12, r: 11, w: 3, dc: 8, dr: -5, period: 420, phase: 0 },
     { look: 'gondola', c: 34.5, r: 5, w: 2, dc: 6, dr: 0, period: 320, phase: 0.1 },
-    { look: 'barge', c: 46, r: 12.9, w: 4, dc: 5, dr: 0, period: 440, phase: 0 },
-    { look: 'cart', c: 87, r: 12.4, w: 3, dc: 4, dr: 0, period: 320, phase: 0.2 },
+    { look: 'barge', c: 46, r: 12.9, w: 4, dc: 4, dr: 0, period: 400, phase: 0 },
+    { look: 'cart', c: 87, r: 12.4, w: 3, dc: 3, dr: 0, period: 300, phase: 0.2 },
     { look: 'lift', c: 95.4, r: 12.9, w: 3, dc: 0, dr: -7.9, period: 540, phase: 0 },
     { look: 'crane', c: 113, r: 9.5, w: 3, dc: 4, dr: -4.5, period: 360, phase: 0.4 },
     { look: 'glasslift', c: 146.6, r: 8.9, w: 3, dc: 0, dr: -5.9, period: 540, phase: 0 },
@@ -1068,7 +1080,7 @@ registerCity({
     box(g, '#ffd34d', 2, -41, 7, 23, 3.5); box(g, lin(g, 0, -21, 0, -14, '#ffe27a', '#d98500'), -17, -21, 51, 6.4, 3.2); disc(g, '#c41230', 14, -27, 4.6); g.fillStyle = '#fff'; g.font = '6px ' + FD; g.textAlign = 'center'; g.fillText('C', 14, -25); g.textAlign = 'left';
   },
   boss: {
-    name: 'Mike Trick', title: 'The Dean', hp: 5, speed: 3.2, cooldown: 80, guard: 270, glow: '#ffd24d',
+    name: 'Mike Trick', title: 'The Dean', hp: 5, speed: 3.6, cooldown: 48, guard: 320, near: true, glow: '#ffd24d',
     attack: pghDeanAttack, update: pghDeanUpdate, stomped: pghDeanStomped, land: pghDeanLand, paint: paintDean, projectile: pghPitch,
   },
 });

@@ -971,6 +971,7 @@ registerCity({
   ],
   wash: ['rgba(255,240,220,0)', 'rgba(255,190,190,.08)'],
   get rim() { const c = Math.round(miaNight(camera.x) * 6) / 6, s = Math.round(miaDusk(camera.x) * 6) / 6; return miaMix(miaMix('#fffaf0', '#ffe3c4', s), '#c9f6ff', c); },
+  get surface() { return miaAct(player.x) ? 'board' : 'sand'; }, // only the beach is sandy
   shadow: '#3a1560', spark: '#fff3b0', vignette: '#2a0b48', vignetteStrength: 0.42, dust: '#fff0dc',
   pit: ['#2fd6ff', '#0a0730'], pitPainter: miaPit, ambient: { color: '#fff3d0', n: 26, kind: 'mote' }, enamel: ['#8ff5ea', '#ff5fa2'],
   props: [

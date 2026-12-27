@@ -678,7 +678,7 @@ function svUpdateDudley(b) {
     b.vx = 0; const n = two ? 3 : 2, gap = two ? 17 : 24;
     if (c >= ready && (c - ready) % gap === 0 && (c - ready) / gap < n) {
       const far = Math.abs(me - mid) + ((c - ready) / gap - 0.5) * 70; const close = Math.abs(me - mid) < 150; // never point-blank: with Scotty beside him, the book sails clear
-      bossShoot({ x: mid + side * (close ? 78 : 26) - 18, y: b.y - (close ? 44 : 30), vx: side * Math.max(close ? 5 : 3.2, Math.min(7.4, far / 50)), vy: -7.5, gravity: 0.34, bounces: 2, w: 36, h: 28, life: 190, kind: 1, i: (S.turn + c) % 5 }); playSound('jump');
+      bossShoot({ x: mid + side * (close ? 78 : 26) - 18, y: b.y - (close ? 44 : 30), vx: side * Math.max(close ? 5 : 3.2, Math.min(7.4, far / 50)), vy: -7.5, gravity: 0.34, bounces: 2, w: 36, h: 28, life: 190, kind: 1, i: (S.turn + c) % 5 }); playSound('throw');
     }
     if (c > ready + n * gap + 6) svEndLesson(b);
   } else if (S.mode === 2) {
@@ -689,13 +689,14 @@ function svUpdateDudley(b) {
     b.vx = c < 50 ? 0 : S.dir * pace * 0.7; if (b.x <= b.startX - b.patrol) S.dir = 1; else if (b.x >= b.startX + b.patrol) S.dir = -1;
     const ok = SV_QUIZ[S.quiz].ok;
     if (c === ready - 26) for (let z = 0; z < 3; z++) if (z !== ok) for (let i = 0; i < 6; i++) bossShoot({ x: svZoneX(z) + 22 + i * 68, y: -60 - (i * 5 % 6) * 16, vy: 9, gravity: 0.55, w: 48, h: 38, life: 90, kind: 3, i: i + z });
+    if (c === ready + 17) playSound('crumble');
     if (c === ready + 14) { const right = me > svZoneX(ok) && me < svZoneX(ok) + 432; svSay(right ? 8 : 9, 80); if (right && !player.dead && S.turn < 25) { score += 100; playSound('coin'); popText(me, player.y - 20, '+100 CORRECT', '#8ff3b0'); spawnParticles(me, player.y, '#8ff3b0', 10); } }
     if (c > ready + 40) svEndLesson(b);
   }
 }
 function svEndLesson(b) { svState.mode = 0; svState.clock = 0; b.attackTimer = 0; b.vx = svState.dir * 3; }
 function svTeach(b) { // start the next lesson; every one gives at least 38 frames of warning
-  const S = svState; S.dir = Math.sign(b.vx) || S.dir; S.mode = (b.phase === 2 ? [2, 3, 2, 1] : [1, 3, 2, 1])[S.turn++ % 4]; S.clock = 0; svSay(S.mode, 80);
+  const S = svState; S.dir = Math.sign(b.vx) || S.dir; S.mode = (b.phase === 2 ? [2, 3, 2, 1] : [1, 3, 2, 1])[S.turn++ % 4]; S.clock = 0; svSay(S.mode, 80); playSound(S.mode === 3 ? 'bell' : 'charge');
   if (S.mode === 2) { const me = player.x + 24, mid = b.x + b.w / 2; S.lean = Math.sign(me - mid) || 1; S.base = S.lean > 0 ? Math.max(mid + 74, me - 250) : Math.min(mid - 74, me + 250); if (b.phase === 2) S.base = S.lean > 0 ? Math.max(mid + 74, me - 180) : Math.min(mid - 74, me + 180); }
   if (S.mode === 3) S.quiz = (S.quiz + 1) % SV_QUIZ.length;
 }

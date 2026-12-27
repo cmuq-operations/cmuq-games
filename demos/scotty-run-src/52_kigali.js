@@ -720,8 +720,9 @@ function africaCampus(g, x, y) { // CMU-Africa in Kigali Innovation City: long s
 // mode: 0 pacing, 1 folding a report, 2 loading the rolling briefcase, 3 calling an all-hands meeting.
 // Each plan is announced for `wind` frames before anything leaves his hands.
 const FUAD = { REPORT: 1, CASE: 2, MEETING: 3, WIND: 58, CALL: 66 };
-const FUAD_SAYS = { 1: 'Quarterly reports!', 2: 'Let me roll this out!', 3: 'All-hands meeting!', 11: 'Good feedback!', 12: 'Let\u2019s circle back!', 13: 'Now THAT is a pivot!', 20: 'Hire that dog!' };
-function fuadPace(b) { return (b.phase === 2 ? 3 : 2.2) * (b.guard > 0 ? 1.35 : 1); }
+const FUAD_SAYS = { 1: 'Quarterly reports!', 2: 'Let me roll this out!', 3: 'All-hands meeting!', 11: 'Good feedback!', 12: 'Let\u2019s circle back!', 13: 'Now THAT is a pivot!', 20: 'Hire that dog!', 31: 'Oops! After you.', 32: 'Take five. I insist!', 33: 'Sorry! Coffee break?' };
+const FUAD_BREAK = 110; // frames he gives Scotty to recover after a bump
+function fuadPace(b) { return (b.phase === 2 ? 2.6 : 1.7) * (b.guard > 0 ? 1.35 : 1); }
 function fuadSay(b, n, len) { b.say = n; b.sayT = len; }
 function fuadCaseOut() { return bossProjectiles.some(p => p.kind === FUAD.CASE); }
 function fuadAttack(b) {
@@ -733,12 +734,19 @@ function fuadAttack(b) {
 function fuadUpdate(b) {
   fuadCases();
   if (b.sayT > 0) b.sayT--;
+  if (b.inv === undefined) b.inv = player.invincible;
+  if (player.invincible > b.inv + 20) { // Scotty has just been hurt: whatever he was up to, he drops it, backs off and makes light of it
+    b.gloat = FUAD_BREAK; b.mode = 0; b.wind = 0; b.rest = 0; b.oops = ((b.oops || 0) % 3) + 1; for (const p of bossProjectiles) { p.life = 1; dust(p.x + p.w / 2, p.y + p.h / 2, 3, 2); } fuadSay(b, 30 + b.oops, FUAD_BREAK);
+    b.away = b.x + 40 >= player.x + 24 ? 1 : -1; if (Math.abs(b.x + b.away * 110 - b.startX) > b.patrol + 40) b.away *= -1;
+  }
+  b.inv = player.invincible;
+  if (b.gloat > 0) { b.gloat--; b.attackTimer = Math.min(b.attackTimer, b.attackCooldown - 45); b.vx = b.gloat > FUAD_BREAK - 32 ? b.away * 3.2 : 0; return; }
   if (b.mode > 0) {
     b.vx = 0;
     if (--b.wind <= 0) {
       const dx = player.x + 24 - (b.x + 40), dir = Math.sign(dx) || 1;
       if (b.mode === FUAD.REPORT) { // a lob that lands where Scotty stood; the second phase sends copies to everybody
-        for (const k of b.phase === 1 ? [1] : [0.55, 1, 1.45]) bossShoot({ kind: FUAD.REPORT, x: b.x + 28, y: b.y - 34, vx: dir * Math.max(2.4, Math.min(6.4, Math.abs(dx) / 92)) * k, vy: -2.6, gravity: 0.062, w: 30, h: 22, life: 240 });
+        for (const k of b.phase === 1 ? [1] : [0.55, 1, 1.45]) bossShoot({ kind: FUAD.REPORT, x: b.x + 36, y: b.y - 26, vx: dir * Math.max(2.4, Math.min(6.4, Math.abs(dx) / 92)) * k, vy: -2.6, gravity: 0.062, w: 8, h: 6, life: 240 });
         playSound('whoosh');
       } else if (b.mode === FUAD.CASE) { bossShoot({ kind: FUAD.CASE, x: b.x + 14, y: GROUND_Y - 44, vx: b.dir * (b.phase === 1 ? 4.4 : 5.6), home: b.phase === 2 ? 1 : 0, dir: b.dir, w: 52, h: 42, life: b.phase === 1 ? 170 : 196 }); b.guard = 0; playSound('whoosh'); } // no briefcase, no cover
      
@@ -752,9 +760,15 @@ function fuadUpdate(b) {
   else b.vx = Math.sign(b.vx) * fuadPace(b);
   if (b.phase === 2 && !b.vy && b.guard <= 0 && b.animTimer % 96 === 0) b.vy = -8.5; // full of energy now
 }
-function fuadStomped(b) { b.mode = 0; b.wind = 0; b.rest = 0; b.attackTimer = b.attackCooldown - 85; // a prompt reply, under cover of the briefcase
+function fuadGrace(b) { // kindnesses for people who chase and jump: rising past him never hurts, nor does brushing his sleeve, nor does touching him while he shelters under the briefcase or stands back to apologise
+  const stomping = player.vy > 0 && player.y + player.h - 16 < b.y + b.h / 2, rising = player.vy < 0 && !player.onGround, sleeve = Math.min(player.x + player.w - b.x, b.x + b.w - player.x) < 14;
+  b.brush = gameMode !== 2 && b.hitFlash <= 0 && (rising || ((sleeve || b.guard > 0 || b.gloat > 0) && !stomping)) && rectsOverlap(player, b) ? 1 : 0;
+  if (b.brush) b.hitFlash = 1; // one frame of the same grace a stomp gives
+}
+function fuadStomped(b) { b.gloat = 0; b.mode = 0; b.wind = 0; b.rest = 0; b.attackTimer = b.attackCooldown - 85; // a prompt reply, under cover of the briefcase
   b.vx = (player.x + 24 > b.x + 40 ? -1 : 1) * fuadPace(b); if (Math.abs(b.x + b.vx * 40 - b.startX) > b.patrol) b.vx *= -1; fuadSay(b, 10 + Math.min(3, b.maxHP - b.hp), 95); }
-function fuadCases() { for (const p of bossProjectiles) if (p.home) p.vx = p.dir * 5.6 * Math.cos(Math.min(p.age, 190) * Math.PI / 190); } // rolls out, slows, and comes home
+function fuadCases() { for (const p of bossProjectiles) if (p.kind === FUAD.REPORT && p.age < 24) { const w = 8 + 22 * Math.min(1, p.age / 22), h = w * 0.73; p.x += (p.w - w) / 2; p.y += (p.h - h) / 2; p.w = w; p.h = h; } // a report unfolds as it leaves his hand, so it is never full size at close range
+  else if (p.kind === FUAD.CASE) p.vx = p.dir * Math.min(1, (p.age + 6) / 32) * (p.home ? 5.6 * Math.cos(Math.min(p.age, 190) * Math.PI / 190) : 4.4); } // rolls out, slows, and comes home
 function kglPlane(g, s) { g.save(); g.scale(s, s); poly(g, '#223063', -19, -14, 23, 1, -19, 15, -12, 1); poly(g, '#ffffff', -16, -11, 19, 0, -10, 0); poly(g, '#c3cfee', -16, 11.5, 19, 0, -10, 0); poly(g, '#8fa0cf', -10, 0, 19, 0, -7, 6); line(g, '#c41230', 1.8, -8, -5, 5, -2); line(g, '#4f9f5a', 1.5, -9, -7.6, 0, -5.4); g.restore(); }
 function kglBriefcase(g, open) { // origin at its centre, 50 x 36
   box(g, '#fff2cc', -28, -20, 56, 41, 8); box(g, '#3a1a10', -7, -27, 14, 10, 4); box(g, '#ffd76a', -5, -25, 10, 6, 3); box(g, lin(g, 0, -18, 0, 19, '#d08a4a', '#a35f2e', '#6a3618'), -25, -18, 50, 36, 6); box(g, 'rgba(255,240,200,.45)', -21, -16, 42, 3, 1.5); box(g, '#5a2c14', -25, -3, 50, 3.4); for (const x of [-14, 10]) box(g, '#ffd76a', x, -6, 6, 9, 1.6); for (const m of [-1, 1]) { box(g, '#5a2c14', m > 0 ? 18 : -25, 11, 7, 7, 2); }
@@ -762,7 +776,7 @@ function kglBriefcase(g, open) { // origin at its centre, 50 x 36
 function kglProjectile(g, p) {
   if (p.kind === FUAD.CASE) { const u = p.age * 0.3 * Math.sign(p.vx || 1); g.translate(0, -1 + Math.sin(p.age * 0.7) * 1.2); g.rotate(Math.max(-0.09, Math.min(0.09, -p.vx * 0.012))); kglBriefcase(g); for (const x of [-15, 15]) { disc(g, '#1d1a22', x, 19, 6.4); disc(g, '#c9ced8', x, 19, 3.6); line(g, '#1d1a22', 1.6, x - Math.cos(u) * 3.4, 19 - Math.sin(u) * 3.4, x + Math.cos(u) * 3.4, 19 + Math.sin(u) * 3.4); } return; }
   if (p.kind === FUAD.MEETING) { g.rotate(Math.sin(p.age * 0.16) * 0.1); putSprite(g, kglInvite(), 0, 0); return; }
-  g.rotate(Math.atan2(p.vy, p.vx)); kglPlane(g, 1.05);
+  g.rotate(Math.atan2(p.vy, p.vx)); kglPlane(g, 0.45 + 0.6 * Math.min(1, p.age / 22));
 }
 function kglInvite() { return sprite('kglInvite', 70, 74, g => { box(g, '#fff2cc', -29, -29, 58, 60, 9); box(g, '#2a2140', -26, -26, 52, 54, 7); box(g, '#fffdf6', -24, -24, 48, 50, 5); box(g, '#c41230', -24, -24, 48, 16, 5); kglText(g, '9:00', 0, -11.5, 13, '#fff', FD); for (const x of [-13, 13]) { box(g, '#2a2140', x - 2.4, -33, 5, 12, 2.4); } for (let j = 0; j < 3; j++) for (let i = 0; i < 4; i++) box(g, j === 1 && i === 2 ? '#c41230' : '#cdd3e6', -19 + i * 10, -4 + j * 9, 7.4, 6.4, 1.4); }); }
 function kglBubble(g, x, y, text, k) { // speech bubble with its tail at x, y
@@ -780,12 +794,14 @@ function fuadOver(t) { // what he says, and where the meetings will land
 function kglTarget(g, x, k, t) { const r = 34 + (1 - k) * 34; g.save(); g.translate(x, GROUND_Y + 1); g.scale(1, 0.24); disc(g, 'rgba(120,6,28,.42)', 0, 0, 36); g.strokeStyle = '#fff'; g.lineWidth = 11; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.stroke(); g.strokeStyle = '#e2203f'; g.lineWidth = 6; g.setLineDash([20, 12]); g.lineDashOffset = -t; g.stroke(); g.setLineDash([]); g.restore(); }
 
 function paintFuad(g, p) { // bald, glasses, sharp navy suit, briefcase, and always up for a chat
+  if (boss && boss.brush) p = { ...p, hurt: false };
   const b = boss || {}, live = boss && gameState === 'bossFight' && bossIntroTimer <= 0 && boss.alive, mode = live ? b.mode || 0 : 0, w = mode ? 1 - b.wind / (mode === FUAD.MEETING ? FUAD.CALL : FUAD.WIND) : 0, out = live && fuadCaseOut(), guard = live && b.guard > 0 && !(mode === FUAD.CASE && w > 0.5);
+  const gloat = live && b.gloat > 0 && !guard;
   const crouch = mode === FUAD.CASE && !guard ? Math.min(1, w * 4) * 13 : 0, skin = '#dca878', shade = '#a86f48';
   g.save(); if (crouch) { g.scale(1.03, 1 - crouch * 0.009); }
   // legs: pressed trousers, polished shoes
   for (const m of [-1, 1]) { const f = m * 13 + p.step * m * 0.5; line(g, p.rim, 17, m * 11, -30, f, -9); line(g, '#1a2348', 13, m * 11, -30, f, -9); line(g, 'rgba(150,175,240,.5)', 1.8, m * 11 - 2, -30, f - 2, -9); g.fillStyle = '#4a2418'; g.beginPath(); g.moveTo(f - 9, 1); g.lineTo(f - 9, -8); g.quadraticCurveTo(f + 2, -13, f + 9, -7); g.quadraticCurveTo(f + 19, -5, f + 18, 1); g.closePath(); g.fill(); line(g, 'rgba(255,220,190,.7)', 1.6, f + 3, -8, f + 12, -5); }
-  g.translate(0, -p.hop); if (mode) g.rotate(mode === FUAD.CASE ? 0.1 : Math.sin(p.t * 0.7) * 0.012);
+  g.translate(0, -p.hop - (gloat ? Math.abs(Math.sin(p.t * 0.35)) * 3 : 0)); if (mode) g.rotate(mode === FUAD.CASE ? 0.1 : Math.sin(p.t * 0.7) * 0.012);
   const swing = Math.sin(p.t * 0.12), sleeve = (x0, y0, x1, y1, x2, y2, hand = 1) => { line(g, p.rim, 17, x0, y0, x1, y1, x2, y2); line(g, '#33467f', 13, x0, y0, x1, y1, x2, y2); const d = Math.hypot(x2 - x1, y2 - y1) || 1, ux = (x2 - x1) / d, uy = (y2 - y1) / d; line(g, '#ffffff', 11, x2 + ux * 2, y2 + uy * 2, x2 + ux * 5, y2 + uy * 5); if (hand) { disc(g, skin, x2 + ux * 11, y2 + uy * 11, 7, 6.6); disc(g, 'rgba(255,240,215,.5)', x2 + ux * 11 - 2, y2 + uy * 11 - 2, 2.6); } };
   // far arm
   if (guard && !mode) sleeve(24, -66, 36, -88, 24, -118); else if (mode === FUAD.REPORT) { sleeve(24, -66, 36, -52, 44, -66); } else if (mode === FUAD.MEETING) { sleeve(24, -66, 40, -80, 44, -104 + Math.sin(p.t * 0.5) * 3); }
@@ -800,7 +816,7 @@ function paintFuad(g, p) { // bald, glasses, sharp navy suit, briefcase, and alw
   g.save(); g.beginPath(); g.ellipse(hx, hy, 25, 27, 0, 0, TAU); g.clip(); disc(g, 'rgba(96,62,44,.30)', hx + 3, hy + 23, 24, 14); disc(g, 'rgba(230,110,90,.35)', -6, hy + 9, 6, 4); disc(g, 'rgba(230,110,90,.35)', 19, hy + 9, 6, 4); g.restore();
   bossEyes(g, p, 7, hy - 1, 10); for (const m of [-1, 1]) { g.fillStyle = 'rgba(190,228,255,.28)'; roundPath(g, 7 + m * 10.4 - 10, hy - 11, 20, 19, 8); g.fill(); g.strokeStyle = '#1d1a26'; g.lineWidth = 3.2; g.stroke(); line(g, 'rgba(255,255,255,.85)', 1.8, 7 + m * 10.4 - 5, hy - 7, 7 + m * 10.4 - 1, hy - 8.4); } line(g, '#1d1a26', 3, -13, hy - 4, -21, hy - 3); line(g, '#1d1a26', 2.6, 6, hy - 3, 8.4, hy - 3);
   const lift = mode ? 3 : 0; line(g, '#4a3024', 3.6, -9, hy - 15 - lift, 0, hy - 17 - lift); line(g, '#4a3024', 3.6, 13, hy - 17 - lift, 22, hy - 14.5 - lift); g.strokeStyle = shade; g.lineWidth = 2.6; g.beginPath(); g.moveTo(9, hy + 3); g.quadraticCurveTo(14, hy + 9, 8, hy + 9.4); g.stroke();
-  if (p.hurt) { disc(g, '#5a1f22', 8, hy + 17, 6, 5); disc(g, '#e88a88', 8, hy + 19.6, 3.8, 2.2); } else { g.fillStyle = '#6a2426'; g.beginPath(); g.moveTo(-3, hy + 12.4); g.quadraticCurveTo(8, hy + 15, 19, hy + 11.4); g.quadraticCurveTo(15, hy + (mode ? 26 : 22), 7, hy + (mode ? 25 : 21.5)); g.quadraticCurveTo(-1, hy + 21, -3, hy + 12.4); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(-1.4, hy + 13); g.quadraticCurveTo(8, hy + 15.4, 17.4, hy + 12.2); g.quadraticCurveTo(13, hy + 17.4, 7, hy + 17.4); g.quadraticCurveTo(1, hy + 17.4, -1.4, hy + 13); g.fill(); }
+  if (p.hurt) { disc(g, '#5a1f22', 8, hy + 17, 6, 5); disc(g, '#e88a88', 8, hy + 19.6, 3.8, 2.2); } else { g.fillStyle = '#6a2426'; g.beginPath(); g.moveTo(-3, hy + 12.4); g.quadraticCurveTo(8, hy + 15, 19, hy + 11.4); g.quadraticCurveTo(15, hy + (mode || gloat ? 26 : 22), 7, hy + (mode || gloat ? 25 : 21.5)); g.quadraticCurveTo(-1, hy + 21, -3, hy + 12.4); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(-1.4, hy + 13); g.quadraticCurveTo(8, hy + 15.4, 17.4, hy + 12.2); g.quadraticCurveTo(13, hy + 17.4, 7, hy + 17.4); g.quadraticCurveTo(1, hy + 17.4, -1.4, hy + 13); g.fill(); }
   // near arm and what it is up to
   if (guard) { g.save(); g.translate(1, -147 + Math.sin(p.t * 0.5) * 1.5); g.rotate(Math.sin(p.t * 0.35) * 0.05); g.scale(1.12, 1); kglBriefcase(g); g.restore(); }
   if (guard && !mode) sleeve(-24, -66, -36, -88, -22, -118);
@@ -808,6 +824,8 @@ function paintFuad(g, p) { // bald, glasses, sharp navy suit, briefcase, and alw
   else if (mode === FUAD.CASE && guard) { sleeve(-24, -66, -36, -88, -22, -118); sleeve(24, -66, 36, -88, 24, -118); }
   else if (mode === FUAD.CASE) { sleeve(-24, -66, -10, -44, 24, -30, 1); g.save(); g.translate(46 - w * 16 + Math.sin(p.t * 1.3) * 1.6 * w, -21 + p.hop); kglBriefcase(g); for (const x of [-15, 15]) { disc(g, '#1d1a22', x, 18, 6); disc(g, '#c9ced8', x, 18, 3.2); } g.restore(); sleeve(24, -62, 36, -44, 40 - w * 12, -38, 1); }
   else if (mode === FUAD.MEETING) { sleeve(-24, -66, -38, -46, -30, -34, 1); g.save(); g.translate(50, -122 + Math.sin(p.t * 0.5) * 3); g.rotate(0.12 + Math.sin(p.t * 0.9) * 0.06); g.scale(player.x > boss.x ? 0.72 : -0.72, 0.72); putSprite(g, kglInvite(), 0, 0); g.restore(); }
+  else if (gloat) { // palms up, all charm
+    if (!out) { g.save(); g.translate(-50, -20 + p.hop); g.scale(0.94, 0.94); kglBriefcase(g); g.restore(); } const u = Math.sin(p.t * 0.35) * 2; sleeve(-24, -66, -42, -50, -48, -66 + u, 1); sleeve(26, -65, 43, -50, 50, -66 - u, 1); }
   else { const lift2 = p.charge; g.save(); g.translate(-26, -65); g.rotate(0.24 + lift2 * 0.8 + swing * 0.1); if (!out) { g.save(); g.translate(-2, 58); g.scale(0.94, 0.94); kglBriefcase(g); g.restore(); } g.translate(26, 65); sleeve(-26, -65, -30, -46, -28, -30, 1); g.restore();
     sleeve(26, -65, 40, -50, 44 + swing * 3, -60 - lift2 * 14, 1); }
   g.restore();
@@ -968,9 +986,9 @@ registerCity({
     poly(g, lin(g, -6, 0, 36, 0, '#a5562c', '#d98c4e', '#8a4222'), -6, 15, 36, 15, 29, 40, 1, 40); for (let i = 0; i < 6; i++) line(g, '#fff3d6', 1.8, -5 + i * 8.2, 16, 1 + i * 7, 34); disc(g, '#7a3b1c', 15, 15, 22, 5.4); disc(g, '#fff6e2', 15, 14, 20.5, 4.4);
   },
   boss: {
-    name: 'Fuad', title: 'Area Head, Business Administration', hp: 4, speed: 2.2, cooldown: 120, shotSpeed: 3.5, glow: '#ffffff', guard: 260, near: true, // everything he does is announced for at least 58 frames
+    name: 'Fuad', title: 'Area Head, Business Administration', hp: 4, speed: 1.7, cooldown: 120, shotSpeed: 3.5, glow: '#ffffff', guard: 260, near: true, // everything he does is announced for at least 58 frames
    
-    paint: paintFuad, projectile: kglProjectile, attack: fuadAttack, update: fuadUpdate, stomped: fuadStomped,
+    paint: paintFuad, projectile: kglProjectile, attack: fuadAttack, update(b) { fuadUpdate(b); fuadGrace(b); }, stomped: fuadStomped,
     land(b) { dust(b.x + 40, GROUND_Y - 4, 6, 3); },
   },
 });

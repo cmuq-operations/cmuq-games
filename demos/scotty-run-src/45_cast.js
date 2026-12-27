@@ -252,12 +252,13 @@ function cupPuff() { return sprite('cast:steam', 40, 40, g => { g.fillStyle = ra
 function cupSteam(g, x, y, t, k) { // lazy curls
   for (let i = 0; i < 2; i++) { g.strokeStyle = `rgba(255,255,255,${0.62 * k})`; g.lineWidth = 3.2; g.beginPath(); for (let j = 0; j <= 8; j++) { const v = j / 8; g.lineTo(x + i * 11 - 6 + Math.sin(v * 5 - t * 0.07 + i * 2) * (1.6 + v * 4), y - v * (20 + i * 5)); } g.stroke(); }
 }
-function castAlert(g, x, y, k, t) { // the warning: impossible to miss, never confused with anything else
-  const s = k < 0.16 ? 0.4 + k / 0.16 * 0.95 : 1.12 + Math.sin(t * 0.7) * 0.07, flash = !reducedMotion && Math.floor(t / 5) % 2;
+function castAlert(g, x, y, k, t, now = false) { // the warning: impossible to miss, never confused with anything else. `now`: he is coming, in red
+  const beat = reducedMotion ? 0 : Math.sin(t * 0.7) * 0.07, s = now ? 0.84 + beat * 1.4 : k < 0.16 ? 0.4 + k / 0.16 * 0.95 : 1.12 + beat, flash = !reducedMotion && Math.floor(t / 5) % 2;
   g.save(); g.translate(x, y); g.scale(s, s);
-  putSprite(g, sprite('cast:alert' + (flash ? 1 : 0), 64, 64, q => {
+  putSprite(g, sprite('cast:alert' + (flash ? 1 : 0) + (now ? 'now' : ''), 64, 64, q => {
+    const ink = now ? (flash ? '#d5122f' : '#ffffff') : '#d5122f', face = now ? (flash ? '#ffffff' : '#e8182f') : flash ? '#ffffff' : '#ffd21f';
     const burst = (r1, r2, c) => { q.fillStyle = c; q.beginPath(); for (let i = 0; i < 20; i++) { const a = i / 20 * TAU, d = i % 2 ? r2 : r1; q.lineTo(Math.cos(a) * d, Math.sin(a) * d); } q.closePath(); q.fill(); };
-    burst(31, 24, '#3a0612'); burst(28, 21, flash ? '#ffffff' : '#ffd21f'); q.fillStyle = '#d5122f'; q.beginPath(); q.moveTo(-5.4, -17); q.lineTo(5.4, -17); q.lineTo(3, 4.6); q.lineTo(-3, 4.6); q.closePath(); q.fill(); disc(q, '#d5122f', 0, 11.6, 4.2);
+    burst(31, 24, '#3a0612'); burst(28, 21, face); q.fillStyle = ink; q.beginPath(); q.moveTo(-5.4, -17); q.lineTo(5.4, -17); q.lineTo(3, 4.6); q.lineTo(-3, 4.6); q.closePath(); q.fill(); disc(q, ink, 0, 11.6, 4.2);
   }), 0, 0); g.restore();
 }
 function paintCharger(g, e, rim) {
@@ -321,7 +322,7 @@ function paintCharger(g, e, rim) {
     box(g, '#3a0f16', L - 3.4, y + 7.4, 18, dash ? 9 : 7.4, 3); box(g, '#fff', L - 2.2, y + 8.5, 15.6, dash ? 6.8 : 5.2, 1.6); for (let i = 1; i < 5; i++) line(g, '#8a7a80', 0.9, L - 2.2 + i * 3.1, y + 8.6, L - 2.2 + i * 3.1, y + (dash ? 15 : 13.4));
   }
   g.restore();
-  if (idle) castZzz(g, 17, -58, t); else if (mood === 'windup') castAlert(g, (face < 0 ? 1 : -1) * wind * 14, -98 - up, wind, t);
+  if (idle) castZzz(g, 17, -58, t); else if (mood === 'windup') castAlert(g, (face < 0 ? 1 : -1) * wind * 14, -98 - up, wind, t); else if (dash) castAlert(g, (face < 0 ? -1 : 1) * 12, -94, 1, t, true);
 }
 
 // --- After the stomp: a short comic exit, harmless and out of the way -------------------

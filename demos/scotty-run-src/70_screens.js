@@ -236,7 +236,7 @@ function paintScroll(g) { // 62 x 40, centred
 }
 function drawTitle() {
   const S = titleShow, span = 2200, t = frameCount;
-  if (S.mode !== undefined) { gameMode = S.mode; S.mode = undefined; } // back from looking at an old diploma
+  if (S.mode !== undefined) { gameMode = clickedMode = S.mode; S.mode = undefined; } // back from looking at an old diploma
   if (typeof freeCommencement === 'function') freeCommencement();
   if (mapArt) freeMap();
   if (!reducedMotion) S.x += 5 * Math.max(0, Math.min(8, t - (S.seen === undefined ? t : S.seen)));
@@ -514,7 +514,7 @@ function keepDiploma() { diploma.year = new Date().getFullYear(); diploma.kept =
 function openDiploma() {
   const d = keptDiploma(); if (!d || gameState !== 'title') return;
   titleShow.mode = gameMode; score = d.score; lives = d.lives; retried = !!d.retried; gameMode = d.mode; usedPassNoPass = ROUTE.map((_, i) => !!d.pnp[i]); diploma.year = d.year;
-  gameState = 'victory'; menuLock = 30; pressed = {}; particles = []; camera.x = 0;
+  gameState = 'victory'; menuLock = 30; pressed = {}; particles = []; camera.x = 0; playSound('page');
 }
 const PLAY_AGAIN = { x: W / 2 - 200, y: 886, w: 400, h: 56 };
 STATES.victory = { tap(x, y) { if (y > PLAY_AGAIN.y - 8) pressed.Space = true; } }; // people tap the diploma while taking its picture: only the button leaves
