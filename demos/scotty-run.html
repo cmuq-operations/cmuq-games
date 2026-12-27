@@ -399,7 +399,7 @@ function buttonAt(touch) {
 let menuShown = '';
 function syncMenu() {
   const key = [gameState, gameMode, paused, assistBossHits > 0].join();
-  if (key === menuShown) return;
+  if (key === menuShown || Object.keys(activeTouches).length) return; // never replace a button under a finger
   menuShown = key;
   const go = text => `<button class="go" data-tap="Space">${text}</button>`;
   const contest = '<p>Take a screenshot and send it to falconweekly@andrew.cmu.edu for a chance to win a prize!</p>';
@@ -1110,6 +1110,7 @@ function spawnParticles(x, y, color, count) {
 
 // Fireworks for finishing a level
 function updateFireworks() {
+  if (reducedMotion) return;
   if (frameCount % 14 !== 0) return;
   const colors = ['#C41230', '#FFD700', '#ffffff', '#4fc3f7', '#00e676'];
   const x = camera.x + W * (0.15 + Math.random() * 0.7);
@@ -1256,18 +1257,30 @@ function line(g, color, width, ...p) {
   g.stroke();
 }
 
+// True once every `n` game frames, however often the screen refreshes
+const lastFired = {};
+function everyFrames(key, n) {
+  if (frameCount >= (lastFired[key] || 0) && frameCount < (lastFired[key] || 0) + n) return false;
+  lastFired[key] = frameCount;
+  return true;
+}
+
 // --- Cached layers -------------------------------------------------
 function makeLayer(w, y0, h, paint, scale = Math.min(renderScale, 1.25)) {
   const c = document.createElement('canvas');
   c.width = Math.ceil(w * scale);
   c.height = Math.ceil(h * scale);
   const g = c.getContext('2d');
+  if (!g) throw new Error('out of canvas memory');
   g.scale(scale, scale);
   g.translate(0, -y0);
   g.lineCap = 'round';
   g.lineJoin = 'round';
   paint(g, w);
   return { c, w, y0, h, scale };
+}
+function freeLayers(layers) { // phones cap total canvas memory, so give it back at once
+  for (const L of layers) if (L && L.c) L.c.width = L.c.height = 0;
 }
 function drawLayer(L, x) {
   const sx = Math.max(0, -x), dx = Math.max(0, x);
@@ -2165,6 +2178,8 @@ function loadScene(idx) { // paints a city's layers; keeps only one city in memo
   const scale = Math.min(renderScale, 1.25);
   if (scene.idx === idx && Math.abs(scene.scale - scale) < 0.05) return;
   const city = CITIES[idx];
+  if (scene.sky) freeLayers([scene.sky, ...scene.layers.map(l => l.img)]);
+  scene = { idx: -1 };
   scene = {
     idx, scale, city,
     sky: makeLayer(W, 0, H, g => city.sky(g), Math.min(1, scale)),
@@ -2325,6 +2340,8 @@ function loadTerrain(idx) {
   const scale = Math.min(renderScale, 1.5);
   if (terrain.idx === idx && Math.abs(terrain.scale - scale) < 0.05) return;
   const rows = allLevelData[idx], look = TERRAIN[idx], city = CITIES[idx], strips = [];
+  if (terrain.strips) freeLayers(terrain.strips);
+  terrain = { idx: -1 };
   const paint = g => {
     for (let r = 0; r < 13; r++) for (const [a, b] of runsInRow(rows, r, '2')) {
       const x0 = a * T, x1 = b * T, y = r * T;
@@ -2433,7 +2450,7 @@ function paintScottyHead(g, p = {}) {
 }
 function scottyLeg(g, hx, hy, a, lift, col, rim) { // short, feathered legs
   const w = 9.5, fx = hx + Math.sin(a) * 15, fy = -3 - lift;
-  g.fillStyle = col;
+  if (col) g.fillStyle = col;
   g.beginPath(); g.moveTo(hx - w * 0.75, hy); g.lineTo(hx + w * 0.75, hy);
   g.quadraticCurveTo(hx + w * 0.7 + (fx - hx) * 0.5, (hy + fy) / 2, fx + w * 0.52, fy); g.lineTo(fx + w * 0.86, fy + 3); g.lineTo(fx - w * 0.62, fy + 3); g.lineTo(fx - w * 0.52, fy - 2);
   g.quadraticCurveTo(hx - w * 0.8 + (fx - hx) * 0.5, (hy + fy) / 2, hx - w * 0.75, hy);
@@ -2856,7 +2873,9 @@ function drawAir(front) {
     for (let i = 0; i < am.n; i++) {
       const z = r(), x0 = r() * 1800, y0 = r() * 760, k = r() * TAU;
       const x = (((x0 + t * (0.15 + z * 0.35) - camera.x * (0.3 + z * 0.8)) % 1720) + 1720) % 1720 - 60, y = 90 + y0 + Math.sin(t * 0.014 + k) * 26;
-      ctx.globalAlpha = (0.25 + 0.4 * Math.sin(t * 0.03 + k)) * 0.9; if (ctx.globalAlpha <= 0.02 || ctx.globalAlpha === 1) continue; disc(ctx, am.color, x, y, 1.6 + z * 2.6);
+      const a = (0.25 + 0.4 * Math.sin(t * 0.03 + k)) * 0.9;
+      if (a <= 0.02) continue;
+      ctx.globalAlpha = a; disc(ctx, am.color, x, y, 1.6 + z * 2.6);
     }
   }
   ctx.globalAlpha = 1;
@@ -2912,9 +2931,16 @@ function drawHUD() {
   }
   if (gameState === 'bossFight' && boss && bossIntroTimer <= 0) drawBossBar();
 }
-function drawScottyHead(x, y, r) { // round life badge
-  disc(ctx, '#fff', x, y, r + 1.6); disc(ctx, rad(ctx, x - r * 0.3, y - r * 0.4, r * 1.6, '#fff4d6', '#f0b46a'), x, y, r);
-  ctx.save(); ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.clip(); ctx.translate(x - r * 0.42, y + r * 0.34); ctx.scale(r / 36, r / 36); paintScottyHead(ctx, {}); ctx.fillStyle = RED; ctx.fillRect(-20, 16, 60, 20); ctx.restore();
+let badge = null;
+function drawScottyHead(x, y, r) { // round life badge, painted once
+  if (!badge) {
+    badge = document.createElement('canvas'); badge.width = badge.height = 144;
+    const g = badge.getContext('2d'); g.translate(72, 72); g.scale(3, 3); g.lineJoin = g.lineCap = 'round';
+    disc(g, '#fff', 0, 0, 22.8); disc(g, rad(g, -6, -8, 34, '#fff4d6', '#f0b46a'), 0, 0, 21);
+    g.beginPath(); g.arc(0, 0, 21, 0, TAU); g.clip(); g.translate(-9, 7); g.scale(0.58, 0.58); paintScottyHead(g, {}); g.fillStyle = tartanFill(g); g.fillRect(-24, 15, 70, 20);
+  }
+  const k = r / 21 * 24;
+  ctx.drawImage(badge, x - k, y - k, k * 2, k * 2);
 }
 function drawBossBar() {
   const w = 700, x = W / 2 - w / 2, y = 88, seg = (w - 28) / boss.maxHP;
@@ -2929,7 +2955,8 @@ let logoArt = null;
 function logo() { // tartan lettering, rendered once the display font is ready
   if (logoArt) return logoArt;
   const c = document.createElement('canvas'); c.width = 2400; c.height = 560;
-  const g = c.getContext('2d'); g.scale(2, 2); g.font = '196px ' + FD; g.textAlign = 'center'; g.lineJoin = 'round';
+  const g = c.getContext('2d'); g.scale(2, 2); g.lineJoin = 'round';
+  g.font = '196px ' + FD; const size = Math.min(196, 196 * 1130 / g.measureText('SCOTTY RUN').width); g.font = size + 'px ' + FD;
   const word = (dy, fn) => { let x = 600 - g.measureText('SCOTTY RUN').width / 2; g.textAlign = 'left'; [...'SCOTTY RUN'].forEach((ch, i) => { g.save(); g.translate(x, 196 + dy + Math.sin(i * 1.15) * 7); g.rotate(Math.sin(i * 1.7) * 0.035); fn(ch); g.restore(); x += g.measureText(ch).width; }); };
   word(15, ch => { g.strokeStyle = '#2a0b2e'; g.lineWidth = 40; g.strokeText(ch, 0, 0); });
   word(0, ch => { g.strokeStyle = '#2a0b2e'; g.lineWidth = 38; g.strokeText(ch, 0, 0); });
@@ -2950,9 +2977,11 @@ function modeIcon(i, x, y) {
 }
 function drawTitle() {
   const S = titleShow, span = 2200, t = frameCount;
-  if (!reducedMotion) S.x += 5;
+  if (!reducedMotion) S.x += 5 * Math.max(0, Math.min(8, t - (S.seen === undefined ? t : S.seen)));
+  S.seen = t;
   if (S.x > span) { S.x = 0; S.city = (S.city + 1) % 4; }
   currentLevel = S.city;
+  if (S.ground && S.ground.city !== S.city) { freeLayers([S.ground]); S.ground = null; }
   if (!S.ground || S.ground.city !== S.city || Math.abs(S.ground.scale - Math.min(renderScale, 1.25)) > 0.05) { S.ground = makeLayer(W + span + 20, 760, 200, (g, w) => TERRAIN[S.city].ground(g, -40, w + 40, GROUND_Y, seeded(S.city + 3))); S.ground.city = S.city; }
   const cam = 200 + S.x * 1.2; drawBackground(cam); const keep = camera.x; camera.x = cam; drawAir(false); drawLayer(S.ground, -S.x);
   footShadow(ctx, W / 2 - 6, GROUND_Y + 4, 88);
@@ -2960,7 +2989,7 @@ function drawTitle() {
   ctx.save(); ctx.translate(W / 2 - 12, GROUND_Y + 2); ctx.scale(1.9, 1.9);
   if (!reducedMotion) { for (const [k, s] of anim.scarf.entries()) { s[0] = [0, -41]; for (let i = 1; i < s.length; i++) s[i] = [-i * 5.6, -41 - i * 0.6 + Math.sin(t * 0.3 - i * 0.9 + k * 1.2) * i * 0.95 + k * 3]; } }
   paintScotty(ctx, { t, move: reducedMotion ? 0 : 1, phase: t * 0.32, rim: CITIES[S.city].rim, scarf: anim.scarf, ear: Math.sin(t * 0.6) * 0.06, blink: t % 170 < 7 }); ctx.restore();
-  if (!reducedMotion && t % 5 === 0) dust(cam + W / 2 - 60, GROUND_Y + 2, 1, 1.6);
+  if (!reducedMotion && everyFrames('titleDust', 5)) dust(cam + W / 2 - 60, GROUND_Y + 2, 1, 1.6);
   drawParticles(); drawAir(true); drawVignette(); camera.x = keep;
 
   const lg = logo(), bob = breathe(0.04) * 4; ctx.drawImage(lg, W / 2 - 600, 6 + bob, 1200, 280);
@@ -2987,7 +3016,7 @@ function drawTitle() {
 // --- Level intro: a boarding pass ---------------------------------------
 function drawLevelIntro() {
   camera.x = 0; drawBackground(0); drawAir(false); drawTiles(); drawAir(true); drawVignette();
-  const info = levelInfo[currentLevel], age = 150 - levelIntroTimer, slide = Math.pow(Math.max(0, 1 - age / 24), 3);
+  const info = levelInfo[currentLevel], age = 150 - levelIntroTimer, slide = reducedMotion ? 0 : Math.pow(Math.max(0, 1 - age / 24), 3);
   const w = 1080, h = 440, x = W / 2 - w / 2, y = 236 + slide * 760;
   ctx.save(); ctx.translate(W / 2, y + h / 2); ctx.rotate(-0.018 + slide * 0.12); ctx.translate(-W / 2, -y - h / 2);
   card(x, y, w, h, 28, CREAM);
@@ -3010,7 +3039,7 @@ function drawLevelIntro() {
 
 // --- Boss introduction ----------------------------------------------------
 function drawBossIntro() {
-  const age = 60 - bossIntroTimer, k = Math.min(1, age / 11), out = Math.max(0, (age - 50) / 10), e = 1 - Math.pow(1 - k, 3);
+  const age = 60 - bossIntroTimer, k = reducedMotion ? 1 : Math.min(1, age / 11), out = Math.max(0, (age - 50) / 10), e = 1 - Math.pow(1 - k, 3);
   ctx.save(); ctx.globalAlpha = 1 - out;
   box(ctx, 'rgba(20,4,24,.62)', 0, 0, W, H);
   ctx.save(); ctx.translate(W / 2, H / 2 + 30); ctx.rotate(-0.06); ctx.scale(1, e);
@@ -3094,7 +3123,7 @@ function drawVictory() {
   levelInfo.forEach((l, i) => { const cx = x + 170 + i * 260, cy = y + 602; drawCoin(cx - 78, cy - 8, 1, i, 0.95); label(['Doha', 'Kigali', 'Silicon Valley', 'Pittsburgh'][i], cx - 38, cy - 8, 26, INK, { align: 'left', max: 150 }); label(usedPassNoPass[i] ? 'Pass/No-Pass' : 'Complete', cx - 38, cy + 20, 21, usedPassNoPass[i] ? '#1f7f66' : '#7a6993', { align: 'left' }); });
   label((isTouchUI() ? 'Tap' : 'Press SPACE') + ' to play again', W / 2, 758, 34, '#fff', { outline: 9 });
   drawContest(784);
-  if (!reducedMotion && frameCount % 3 === 0) particles.push({ x: Math.random() * W + camera.x, y: -12, vx: (Math.random() - 0.5) * 2, vy: 1 + Math.random() * 2, life: 170, color: ['#c41230', '#ffd24d', '#ffffff', '#3fae6a', '#58b4ea'][Math.floor(Math.random() * 5)], size: 5 + Math.random() * 4, kind: 'confetti' });
+  if (!reducedMotion && everyFrames('confetti', 3)) particles.push({ x: Math.random() * W + camera.x, y: -12, vx: (Math.random() - 0.5) * 2, vy: 1 + Math.random() * 2, life: 170, color: ['#c41230', '#ffd24d', '#ffffff', '#3fae6a', '#58b4ea'][Math.floor(Math.random() * 5)], size: 5 + Math.random() * 4, kind: 'confetti' });
 }
 
 // ============================================================
@@ -3161,14 +3190,41 @@ function draw() {
 }
 
 // --- Keep it smooth: step the resolution down if frames are running long ---
-let autoQuality = true, slowTotal = 0, slowCount = 0;
+// Only when it is sustained, and only if it helps: a phone in low-power mode is simply capped
+// at 30 frames a second, and blurring the picture would gain nothing.
+let autoQuality = true;
+const pace = { total: 0, count: 0, slowRuns: 0, steps: 0, before: 0, goodRuns: 0, restored: false };
 function noteFrameTime(dt) {
   if (!autoQuality || dt > 250) return; // ignore tab switches and one-off loads
-  slowTotal += dt;
-  if (++slowCount < 90) return;
-  const avg = slowTotal / slowCount;
-  slowTotal = slowCount = 0;
-  if (avg > 23 && renderScale > 0.62) { qualityCap = Math.max(0.6, renderScale * 0.78); fitCanvas(); }
+  pace.total += dt;
+  if (++pace.count < 90) return;
+  const avg = pace.total / pace.count;
+  pace.total = pace.count = 0;
+  if (avg <= 23) {
+    pace.slowRuns = 0;
+    // a rough start may have cost sharpness: once, give it back if things now run smoothly
+    if (pace.steps && !pace.restored && avg < 18 && ++pace.goodRuns >= 5) { pace.restored = true; pace.steps = 0; qualityCap = 2; fitCanvas(); }
+    return;
+  }
+  pace.goodRuns = 0;
+  if (++pace.slowRuns < 2) return;
+  pace.slowRuns = 0;
+  if (!pace.steps) pace.before = avg;
+  if (pace.steps >= 2 && avg > pace.before * 0.9) { qualityCap = 2; autoQuality = false; } // no gain: put it back
+  else if (renderScale > 0.62) { qualityCap = Math.max(0.6, renderScale * 0.78); pace.steps++; }
+  else { autoQuality = false; return; }
+  fitCanvas();
+}
+// If a phone runs out of canvas memory, drop the resolution and carry on
+let drawFailures = 0;
+function safeDraw() {
+  try { draw(); }
+  catch (err) {
+    if (++drawFailures > 6) throw err;
+    console.warn('Redrawing at lower quality:', err);
+    autoQuality = false; scene = { idx: -1 }; terrain = { idx: -1 }; titleShow.ground = null;
+    qualityCap = Math.max(0.5, renderScale * 0.7); fitCanvas();
+  }
 }
 window.addEventListener('resize', () => fitCanvas());
 
@@ -3317,6 +3373,7 @@ let lastTime = null;
 let acc = 0;
 
 function gameLoop(now) {
+  requestAnimationFrame(gameLoop); // first, so one bad frame can never stop the game
   if (lastTime !== null) {
     let dt = now - lastTime;
     noteFrameTime(dt);
@@ -3328,9 +3385,8 @@ function gameLoop(now) {
   document.body.classList.toggle('ingame', isGameplay() && !paused);
   document.body.classList.toggle('float', gameMode === 2);
   jumpBtn.textContent = gameMode === 2 ? 'UP' : 'JUMP';
-  draw();
+  safeDraw();
   syncMenu();
-  requestAnimationFrame(gameLoop);
 }
 
 // Initialize and start
@@ -3341,6 +3397,7 @@ fitCanvas();
 // Lettering is painted into images, so wait for the embedded fonts (or give up after a moment)
 const fontsReady = document.fonts ? Promise.all([document.fonts.load('40px "Lilita One"'), document.fonts.load('600 20px Fredoka')]) : Promise.resolve();
 Promise.race([fontsReady, new Promise(done => setTimeout(done, 1500))]).catch(() => {}).then(() => requestAnimationFrame(gameLoop));
+fontsReady.then(() => { logoArt = null; coinFaces.length = 0; flagCloth = null; scene = { idx: -1 }; terrain = { idx: -1 }; }).catch(() => {}); // repaint lettering if fonts came late
 </script>
 </body>
 </html>
