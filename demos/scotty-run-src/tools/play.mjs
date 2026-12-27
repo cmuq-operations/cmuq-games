@@ -20,11 +20,14 @@ for (let i = 0; i < ids.length; i += 3) await Promise.all(ids.slice(i, i + 3).ma
     // --- how far from the goal is every spot? learned by exploring without enemies
     let togo = new Map();
     if (!bossOnly) {
-      startLevel(idx); gameMode = 0; gameState = 'playing'; enemies = []; const edges = new Map(), seen = new Set(), q = []; let goal = null;
-      player.x = 128; player.y = groundRow(2) * T - 56; q.push(snap()); const t0 = performance.now();
+      startLevel(idx); gameMode = 0; gameState = 'playing'; enemies = []; const edges = new Map(), seen = new Set(); let goal = null;
+      // states are kept by position, and half the picks come from the leading edge, so long levels are crossed in time
+      const B = []; let left = 0; const add = s => { const b = Math.floor(s.p[0] / 384); (B[b] = B[b] || []).push(s); left++; };
+      player.x = 128; player.y = groundRow(2) * T - 56; add(snap()); const t0 = performance.now();
       const acts = []; for (const d of [1, -1, 0]) for (const j of [0, 1]) for (const n of [8, 20]) acts.push([d, j, 99, n]);
-      while (q.length && performance.now() - t0 < 14000) {
-        const s = q.splice(Math.floor(q.length * rnd()), 1)[0];
+      while (left && performance.now() - t0 < 14000) {
+        const n = B.filter(b => b && b.length), b = n[rnd() < 0.5 ? n.length - 1 - Math.floor(rnd() * Math.min(3, n.length)) : Math.floor(rnd() * n.length)];
+        const s = b.splice(Math.floor(b.length * rnd()), 1)[0]; left--;
         for (const a of acts) {
           back(s); const from = cell(player.x, player.y); let bad = false;
           for (let f = 0; f < a[3]; f++) { act(a, f); updateMechanics(); updatePlayer(); if (gameState !== 'playing') break; if (player.dead || player.invincible > 0) { bad = true; break; } }
@@ -32,7 +35,7 @@ for (let i = 0; i < ids.length; i += 3) await Promise.all(ids.slice(i, i + 3).ma
           if (gameState !== 'playing') { goal = 'goal'; } const dest = gameState !== 'playing' ? 'goal' : to;
           if (!edges.has(dest)) edges.set(dest, new Map()); const e = edges.get(dest); if (!e.has(from) || e.get(from) > a[3]) e.set(from, a[3]);
           if (dest === 'goal') continue;
-          const k = [to, Math.sign(Math.round(player.vx / 3)), Math.round(player.vy / 6), player.jumps, Math.floor(levelClock / 40) % 10].join(); if (!seen.has(k)) { seen.add(k); q.push(snap()); }
+          const k = [to, Math.sign(Math.round(player.vx / 3)), Math.round(player.vy / 6), player.jumps, Math.floor(levelClock / 40) % 10].join(); if (!seen.has(k)) { seen.add(k); add(snap()); }
         }
       }
       togo.set('goal', 0); const open = [['goal', 0]];

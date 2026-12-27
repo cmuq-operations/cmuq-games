@@ -64,6 +64,7 @@ function draw() {
   else if (gameState === 'gameover') drawGameOver();
   else if (gameState === 'victory') drawVictory();
   else if (STATES[gameState]) STATES[gameState].draw();
+  if (typeof drawLore === 'function') drawLore();
   drawIris();
   if (paused) drawBanner('PAUSED', isTouchUI() ? 'Tap to continue' : 'Press SPACE or ESC to continue', 0.55);
   ctx.restore();

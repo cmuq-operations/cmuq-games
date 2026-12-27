@@ -63,6 +63,7 @@ function update() {
   if (screenShake > 0) screenShake--;
   if (menuLock > 0) { menuLock--; pressed = {}; }
   updateState();
+  if (typeof updateLore === 'function') updateLore();
   pressed = {}; // a press belongs to one update, so it can't also trigger the next screen
 }
 
@@ -88,6 +89,7 @@ function updateState() {
     if (pressed.ArrowRight || pressed.KeyD) gameMode = Math.min(2, gameMode + 1);
     if (pressed.Space) resetGame();
     else if (pressed.KeyC && savedRun()) resumeRun(savedRun(), true);
+    else if (pressed.KeyL && typeof openScrapbook === 'function') openScrapbook();
   } else if (gameState === 'levelIntro') {
     levelIntroTimer--;
     if (levelIntroTimer <= 0 || pressed.Space) gameState = 'playing';

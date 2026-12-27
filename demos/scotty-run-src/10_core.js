@@ -362,6 +362,7 @@ function initEntities() {
     else if (ch === '9') hazards.push({ x: c * T, y: r * T, w: T, h: T });
     else if (ch === 'v') vents.push({ x: c * T, y: r * T, w: T, h: 200, phase: (c * 37) % VENT_PERIOD });
   }
+  relics.sort((a, b) => a.x - b.x || a.y - b.y).forEach((r, i) => { r.index = i; }); // numbered in walking order
   for (const m of city().movers || []) movers.push({ dc: 0, dr: 0, period: 240, phase: 0, w: 3, ...m, x: 0, y: 0, dx: 0, dy: 0, h: 26, thin: true, wpx: (m.w || 3) * T });
   for (const d of city().drafts || []) drafts.push({ x: d.c * T, y: d.r * T, w: (d.w || 2) * T, h: d.h * T, lift: d.lift || 1.15 });
   moveMovers();
@@ -566,6 +567,7 @@ function updatePlayer() {
       player.dead = true;
       player.deadTimer = 0;
       player.vy = -17; // pop back into view so the fall reads as a death
+      playSound('splash');
       playSound('hit');
     }
   }
@@ -633,6 +635,7 @@ function startLevel(idx) {
     if (c > 4 && !checkpoints.includes(c)) checkpoints.push(c);
   }
   camera.x = 0;
+  if (city().start) city().start();
   gameState = 'levelIntro';
   levelIntroTimer = 150; // ~2.5 seconds
   saveRun();
