@@ -332,7 +332,7 @@ function animateScotty() {
   A.phase += Math.abs(vx) * (player.onIce && grounded ? 0.19 : 0.105); // matches foot travel to ground speed, except on ice
   if (grounded && A.air) { // landing: squash and dust
     A.vsq = Math.min(0.16, 0.05 + Math.abs(A.landV) * 0.009);
-    if (A.landV > 5) { dust(mid, feet, 7, 2.6); if (A.landV > 11) fxLanding(mid, feet); }
+    if (A.landV > 5) { dust(mid, feet, 7, 2.6); playSound('land'); if (A.landV > 11) fxLanding(mid, feet); }
     A.flip = 0;
   }
   if (!grounded && !A.air && player.vy < 0) { A.vsq = -0.1; dust(mid, feet, 5, 1.8); }
@@ -346,6 +346,7 @@ function animateScotty() {
   A.air = !grounded; A.landV = player.vy || A.landV * 0.9;
   A.vsq += -A.squash * 0.28; A.vsq *= 0.74; A.squash += A.vsq;
   if (grounded && Math.abs(vx) > 4 && frameCount % 9 === 0) dust(mid - Math.sign(vx) * 22, feet, 2, 1.2);
+  if (grounded && Math.abs(vx) > 4 && frameCount % 11 === 0) playSound('step');
   if (gameMode === 2 && frameCount % 3 === 0 && Math.hypot(vx, player.vy) > 2) particles.push({ x: mid - vx * 4, y: player.y + player.h / 2 - player.vy * 4, vx: (Math.random() - 0.5), vy: (Math.random() - 0.5), life: 30, color: '#a9c8ff', size: 5, kind: 'spark' });
 
   // braking, reversing and losing his grip

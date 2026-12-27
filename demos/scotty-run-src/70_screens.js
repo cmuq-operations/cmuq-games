@@ -178,11 +178,13 @@ function titleButtons(run) {
   return {
     resume: run ? { x: W / 2 - 500, y, w: 560, h } : null, start: run ? { x: W / 2 + 90, y, w: 410, h } : { x: W / 2 - 230, y, w: 460, h },
     book: typeof loreCount === 'function' && typeof openScrapbook === 'function' ? { x: 1312, y: 690, w: 272, h: 212 } : null,
+    paper: keptDiploma() ? { x: 16, y: 690, w: 272, h: 212 } : null,
   };
 }
 function titleTap(x, y) { // a tap on the title that did not land on a mode
   const b = titleButtons(savedRun()), hit = (q, m) => q && x > q.x - m && x < q.x + q.w + m && y > q.y - m && y < q.y + q.h + m;
   if (hit(b.book, 8)) pressed.KeyL = true;
+  else if (hit(b.paper, 8)) openDiploma();
   else if (hit(b.resume, 14)) pressed.KeyC = true;
   else if (!b.resume || hit(b.start, 14)) pressed.Space = true; // with a saved game, a stray tap must not start a new one
 }
@@ -190,9 +192,11 @@ function titleMenu(go) { // the same choices as full-size buttons, for phones he
   const run = savedRun(), info = ['5 lives. Play for an A+', 'You can\u2019t die. Best grade: C', 'Fly with a shield. Grade: Pass'], on = i => gameMode === i ? 'on' : '';
   const modes = innerHeight > 750 ? MODE_NAMES.map((n, i) => `<button data-tap="mode${i}" class="${on(i)}"><b>${n}</b>${info[i]}</button>`).join('')
     : '<div style="display:flex;gap:8px">' + MODE_NAMES.map((n, i) => `<button data-tap="mode${i}" class="${on(i)}" style="flex:1 1 auto;padding:8px 4px"><b style="font-size:19px">${n}</b></button>`).join('') + `</div><p>${info[gameMode]}</p>`;
-  return (run ? `<button class="go" data-tap="KeyC" style="background:#ffc93c;border-color:#fff0b8;color:${INK};font-size:24px">Continue: ${CITIES[run.level].short}</button>` : '') + modes + go(run ? 'New game' : 'Start')
-    + (titleButtons(run).book ? `<button data-tap="KeyL" style="min-height:48px"><b style="font-size:20px">Scrapbook ${loreCount()}/15</b></button>` : '');
+  const paper = keptDiploma(), extra = [[titleButtons(run).book, 'KeyL', () => 'Scrapbook ' + loreCount() + '/15'], [paper, 'diploma', () => 'Diploma ' + paper.grade]].filter(e => e[0]);
+  return (run ? `<button class="go" data-tap="KeyC" style="background:#ffc93c;border-color:#fff0b8;color:${INK};font-size:24px">Continue: ${CITIES[run.level].short}<span style="display:block;font:600 15px Fredoka,sans-serif">${runWords(run)}</span></button>` : '') + modes + go(run ? 'New game' : 'Start')
+    + (extra.length ? '<div style="display:flex;gap:8px">' + extra.map(([, tap, text]) => `<button data-tap="${tap}" style="flex:1 1 auto;min-height:48px;padding:8px 6px"><b style="font-size:19px">${text()}</b></button>`).join('') + '</div>' : '');
 }
+function runWords(run) { return MODE_NAMES[run.mode] + ' mode' + (run.mode ? '' : '  \u2022  ' + run.lives + (run.lives === 1 ? ' life' : ' lives')) + '  \u2022  ' + run.score + ' points'; }
 function bigButton(b, text, sub, key, cols, ink, beat) {
   const p = beat ? 1 + breathe(0.09) * 0.022 : 1, w = b.w, h = b.h;
   ctx.save(); ctx.translate(b.x + w / 2, b.y + h / 2); ctx.scale(p, p);
@@ -219,8 +223,20 @@ function scrapbook(b, found) { // a tartan album standing in the corner
   if (key) keycap('L', b.x + 32, b.y + b.h - 30, 34);
   label('Scrapbook', x, y, 26, CREAM, { align: 'left' }); label(found + '/15', b.x + b.w - 20, y, 27, '#aef5ff', { font: FD, align: 'right' });
 }
+function diplomaButton(b, grade) { // rolled up in the other corner, ready to unroll again
+  const s = sprite('titleDiploma', 250, 170, g => { g.save(); g.shadowColor = 'rgba(20,8,40,.45)'; g.shadowBlur = 16; g.shadowOffsetY = 8; g.rotate(-0.2); box(g, '#8a6a34', -96, -31, 192, 62, 26); g.restore(); g.rotate(-0.2); g.scale(3.1, 3.1); paintScroll(g); });
+  putSprite(ctx, s, b.x + b.w / 2, b.y + 82 - (reducedMotion ? 0 : Math.max(0, Math.sin(frameCount * 0.05 + 2)) * 3));
+  panel(b.x, b.y + b.h - 54, b.w, 50, 25, 'rgba(26,16,48,.86)');
+  const key = !isTouchUI(), y = b.y + b.h - 20;
+  if (key) keycap('P', b.x + 32, b.y + b.h - 30, 34);
+  label('Diploma', b.x + (key ? 62 : 22), y, 26, CREAM, { align: 'left' }); label(grade, b.x + b.w - 22, y, 27, GOLD, { font: FD, align: 'right' });
+}
+function paintScroll(g) { // 62 x 40, centred
+  box(g, '#8a6a34', -31, -10.5, 62, 21, 9); box(g, lin(g, 0, -9, 0, 9, '#fffdf2', '#f0dcae'), -29.5, -9, 59, 18, 8); disc(g, '#d9b980', 27, 0, 3.4, 7.4); disc(g, '#fff6df', 27, 0, 1.6, 4); box(g, RED, -6, -10.5, 11, 21, 2); poly(g, RED, -4, 8, -11, 19, -2, 16, 5, 19, 3, 8); disc(g, GOLD, -0.5, 0, 4.6);
+}
 function drawTitle() {
   const S = titleShow, span = 2200, t = frameCount;
+  if (S.mode !== undefined) { gameMode = S.mode; S.mode = undefined; } // back from looking at an old diploma
   if (typeof freeCommencement === 'function') freeCommencement();
   if (mapArt) freeMap();
   if (!reducedMotion) S.x += 5 * Math.max(0, Math.min(8, t - (S.seen === undefined ? t : S.seen)));
@@ -256,10 +272,11 @@ function drawTitle() {
   if (t - S.asked > 30 || t < S.asked) { S.run = savedRun(); S.asked = t; }
   const b = titleButtons(S.run), red = ['#ff5a6e', '#c41230', '#6d0a1c'];
   if (b.resume) {
-    bigButton(b.resume, 'CONTINUE: ' + CITIES[S.run.level].short.toUpperCase(), MODE_NAMES[S.run.mode] + ' mode  \u2022  ' + S.run.score + ' points', 'C', ['#ffe58a', '#f0a51e', '#8a5205'], INK, true);
+    bigButton(b.resume, 'CONTINUE: ' + CITIES[S.run.level].short.toUpperCase(), runWords(S.run), 'C', ['#ffe58a', '#f0a51e', '#8a5205'], INK, true);
     bigButton(b.start, 'NEW GAME', '', 'SPACE', red, '#fff');
   } else bigButton(b.start, touch ? 'TAP TO START' : 'PRESS SPACE', '', '', red, '#fff', true);
   if (b.book) scrapbook(b.book, loreCount());
+  if (b.paper) diplomaButton(b.paper, keptDiploma().grade);
   const how = gameMode === 2 ? (touch ? 'Hold UP or DOWN to fly' : 'Arrow keys fly   \u2022   ESC pause   \u2022   M mute') : (touch ? 'Tap JUMP again in the air to double jump' : '\u2190 \u2192 move   \u2022   SPACE jump, twice to double jump   \u2022   ESC pause   \u2022   M mute');
   panel(W / 2 - 440, 890, 880, 52, 26); label(how, W / 2, 925, 27, CREAM, { max: 840 });
 }
@@ -414,7 +431,7 @@ function drawBanner(title, subtitle, dim, color = RED, age = 99) { // `age`: fra
     relics.forEach((r, i) => relicPip(W / 2 + 92 + i * 42, y + 324, 17, i < relics.filter(q => q.collected).length));
     line(ctx, 'rgba(255,255,255,.3)', 2, W / 2 + 34, y + 306, W / 2 + 34, y + 342);
   } else label(subtitle, W / 2, y + 208, 38, '#fff', { outline: 10 });
-  if (paused && hasScrapbook() && /pauseTap/.test(String(tapScreen))) bigButton(PAUSE_BOOK, 'SCRAPBOOK  ' + loreCount() + '/15', '', 'L', ['#ffe58a', '#f0a51e', '#8a5205'], INK);
+  if (paused && hasScrapbook()) bigButton(PAUSE_BOOK, 'SCRAPBOOK  ' + loreCount() + '/15', '', 'L', ['#ffe58a', '#f0a51e', '#8a5205'], INK);
   ctx.restore();
 }
 function drawBossDefeated() {
@@ -490,6 +507,17 @@ function medalIcon(x, y, r, kind) {
   for (const m of [-1, 1]) poly(ctx, m < 0 ? RED : '#8e0c22', x + m * 2, y - r * 0.6, x + m * r * 0.95, y - r * 1.9, x + m * r * 0.35, y - r * 1.9, x - m * r * 0.4, y - r * 0.6);
   disc(ctx, c[2], x, y + 1.5, r + 1); disc(ctx, lin(ctx, x - r, y - r, x + r, y + r, ...c), x, y, r); disc(ctx, c[1], x, y, r * 0.7); star(ctx, x, y, r * 0.55, c[0]);
 }
+// The last diploma is kept from the moment the ceremony starts, so neither a stray tap nor a closed page can lose it
+const diploma = { kept: undefined, year: new Date().getFullYear() };
+function keptDiploma() { if (diploma.kept === undefined) { const d = store.get('diploma'); diploma.kept = d && Array.isArray(d.pnp) && MODE_NAMES[d.mode] && typeof d.score === 'number' && typeof d.grade === 'string' ? d : null; } return diploma.kept; }
+function keepDiploma() { diploma.year = new Date().getFullYear(); diploma.kept = { score, lives, mode: gameMode, pnp: usedPassNoPass.slice(), retried, grade: calculateGrade().letter, year: diploma.year }; store.set('diploma', diploma.kept); }
+function openDiploma() {
+  const d = keptDiploma(); if (!d || gameState !== 'title') return;
+  titleShow.mode = gameMode; score = d.score; lives = d.lives; retried = !!d.retried; gameMode = d.mode; usedPassNoPass = ROUTE.map((_, i) => !!d.pnp[i]); diploma.year = d.year;
+  gameState = 'victory'; menuLock = 30; pressed = {}; particles = []; camera.x = 0;
+}
+const PLAY_AGAIN = { x: W / 2 - 200, y: 886, w: 400, h: 56 };
+STATES.victory = { tap(x, y) { if (y > PLAY_AGAIN.y - 8) pressed.Space = true; } }; // people tap the diploma while taking its picture: only the button leaves
 function drawVictory() {
   if (typeof drawCutAtDawn === 'function') drawCutAtDawn(); else drawWorld();
   box(ctx, 'rgba(20,8,40,.42)', 0, 0, W, H); drawParticles();
@@ -499,19 +527,36 @@ function drawVictory() {
   ctx.save(); roundPath(ctx, x + 14, y + 14, w - 28, h - 28, 10); ctx.lineWidth = 17; ctx.strokeStyle = tartanFill(ctx); ctx.stroke(); ctx.restore(); ctx.strokeStyle = '#c99a2e'; ctx.lineWidth = 3; roundPath(ctx, x + 31, y + 31, w - 62, h - 62, 6); ctx.stroke(); ctx.lineWidth = 1.2; roundPath(ctx, x + 38, y + 38, w - 76, h - 76, 4); ctx.stroke();
   for (const mx of [0, 1]) for (const my of [0, 1]) { const cx = x + 31 + mx * (w - 62), cy = y + 31 + my * (h - 62); disc(ctx, '#a8741c', cx, cy, 19); disc(ctx, rad(ctx, cx - 5, cy - 6, 24, '#fff3c0', '#ffc93c', '#c68a1c'), cx, cy, 17); paw(ctx, cx, cy - 1, 0.75, '#8a5205'); }
   { const cx = W / 2 - 6, cy = y + 318; for (let i = 0; i < 24; i++) { const a = i / 24 * TAU; poly(ctx, 'rgba(240,180,60,.10)', cx, cy, cx + Math.cos(a) * 270, cy + Math.sin(a) * 210, cx + Math.cos(a + 0.13) * 270, cy + Math.sin(a + 0.13) * 210); } }
-  label('GRADUATED!', W / 2, y + 126, 100, RED, { font: FD }); label('Scotty has completed every campus and earned the grade of', W / 2, y + 174, 31, '#5b4a75', { max: 1100 });
+  label('GRADUATED!', W / 2, y + 126, 100, RED, { font: FD }); label('Scotty has visited every campus and earned the grade of', W / 2, y + 174, 31, '#5b4a75', { max: 1100 });
   // Scotty, class of this year
   const lx = x + 236; disc(ctx, 'rgba(90,60,20,.16)', lx - 6, y + 456, 120, 13); gradScotty(lx - 14, y + 456, 2.35, { pant: true });
-  { const c = 'CLASS OF ' + new Date().getFullYear(), ry = y + 474; for (const m of [-1, 1]) poly(ctx, '#7d0a20', lx + m * 108, ry + 10, lx + m * 158, ry + 10, lx + m * 142, ry + 31, lx + m * 158, ry + 52, lx + m * 108, ry + 52); box(ctx, lin(ctx, 0, ry, 0, ry + 46, '#e2203f', '#a50f28'), lx - 130, ry, 260, 46, 5); label(c, lx, ry + 34, 31, '#fff', { font: FD, max: 240 }); }
+  { const c = 'CLASS OF ' + diploma.year, ry = y + 474; for (const m of [-1, 1]) poly(ctx, '#7d0a20', lx + m * 108, ry + 10, lx + m * 158, ry + 10, lx + m * 142, ry + 31, lx + m * 158, ry + 52, lx + m * 108, ry + 52); box(ctx, lin(ctx, 0, ry, 0, ry + 46, '#e2203f', '#a50f28'), lx - 130, ry, 260, 46, 5); label(c, lx, ry + 34, 31, '#fff', { font: FD, max: 240 }); }
   // grade seal
   const sx = W / 2 - 6, sy = y + 318; ctx.save(); ctx.translate(sx, sy); for (const m of [-1, 1]) { poly(ctx, '#c41230', m * 14, 60, m * 62, 60, m * 74, 172, m * 44, 150, m * 20, 172); poly(ctx, '#8e0c22', m * 14, 60, m * 26, 60, m * 36, 160, m * 20, 172); } disc(ctx, 'rgba(90,60,20,.25)', 3, 8, 116); ctx.fillStyle = lin(ctx, -100, -100, 100, 100, '#fff0a8', '#f2b632', '#b9790f'); ctx.beginPath(); for (let i = 0; i < 48; i++) { const a = (i / 48) * TAU + by * 0.003, d = i % 2 ? 108 : 118; ctx.lineTo(Math.cos(a) * d, Math.sin(a) * d); } ctx.fill(); disc(ctx, '#fffaf0', 0, 0, 92); ctx.strokeStyle = '#c99a2e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, 84, 0, TAU); ctx.stroke(); label(grade.letter, grade.letter.length > 1 ? -2 : 0, grade.letter.length > 1 ? 35 : 42, grade.letter.length > 1 ? 98 : 122, RED, { font: FD }); ctx.restore();
   label(grade.label, sx, y + 526, 36, INK, { max: 430 });
   // the record
   const rx = x + w - 398, rw = 336; label('FINAL SCORE', rx + rw / 2, y + 248, 26, '#7a6993'); label(String(score), rx + rw / 2, y + 322, 80, INK, { font: FD, max: rw });
-  const rows = [['Mode', MODE_NAMES[gameMode]]]; if (typeof loreCount === 'function') rows.push(['Relics', loreCount() + ' of 15']); const m = bestBuggyMedal(); if (m) rows.push(['Buggy', m[0].toUpperCase() + m.slice(1)]);
-  rows.forEach(([k, v], i) => { const ry = y + 382 + i * 54; line(ctx, 'rgba(201,154,46,.55)', 2, rx, ry - 38, rx + rw, ry - 38); label(k, rx + 4, ry, 29, '#6d5c86', { align: 'left' }); label(v, rx + rw - 4, ry + 1, 33, INK, { font: FD, align: 'right' }); if (k === 'Buggy') medalIcon(rx + rw - 30 - ctx.measureText(v).width, ry - 7, 15, m); });
+  const rows = [['Mode', MODE_NAMES[gameMode]]]; if (typeof loreCount === 'function') rows.push(['Relics found', loreCount() + ' of 15']); const m = bestBuggyMedal(); if (m) rows.push(['Best buggy', m[0].toUpperCase() + m.slice(1)]);
+  rows.forEach(([k, v], i) => { const ry = y + 382 + i * 54; line(ctx, 'rgba(201,154,46,.55)', 2, rx, ry - 38, rx + rw, ry - 38); label(k, rx + 4, ry, 29, '#6d5c86', { align: 'left' }); label(v, rx + rw - 4, ry + 1, 33, INK, { font: FD, align: 'right' }); if (k === 'Best buggy') medalIcon(rx + rw - 30 - ctx.measureText(v).width, ry - 7, 15, m); });
   CITIES.forEach((c, i) => putSprite(ctx, inkStamp(i, !!usedPassNoPass[i]), x + w / 2 + (i - 2) * 238, y + 632));
   drawContest(784);
-  label((isTouchUI() ? 'Tap' : 'Press SPACE') + ' to play again', W / 2, 924, 32, '#fff', { outline: 9 });
+  bigButton(PLAY_AGAIN, 'PLAY AGAIN', '', 'SPACE', ['#ff5a6e', '#c41230', '#6d0a1c'], '#fff');
   if (!reducedMotion && everyFrames('confetti', 3)) particles.push({ x: Math.random() * W + camera.x, y: -12, vx: (Math.random() - 0.5) * 2, vy: 1 + Math.random() * 2, life: 170, color: ['#c41230', '#ffd24d', '#ffffff', '#3fae6a', '#58b4ea'][Math.floor(Math.random() * 5)], size: 5 + Math.random() * 4, kind: 'confetti' });
 }
+
+// --- Keyboard and assistive technology ------------------------------------------------
+// Buttons under the picture answer to Enter, Space and a plain click(), and Enter works wherever Space does on a menu.
+function pressMenu(btn) {
+  const tap = btn.dataset.tap; if (tap === 'diploma') openDiploma(); else tapMenu(btn);
+  setTimeout(() => { const b = document.querySelector(`.menu [data-tap="${tap}"]`); if (b && document.activeElement === document.body) b.focus(); }, 80); // the menu is rebuilt: keep the place
+}
+window.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const btn = e.target.closest && e.target.closest('.menu [data-tap]');
+  if (btn && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) { pressMenu(btn); initAudio(); } }
+  else if (e.repeat) return;
+  else if (e.code === 'Enter' && (paused || !document.body.classList.contains('ingame'))) pressed.Space = true;
+  else if (e.code === 'KeyP' && gameState === 'title') openDiploma();
+}, true);
+document.querySelector('.menu').addEventListener('click', e => { const btn = e.target.closest('[data-tap]'); if (btn && e.detail === 0) pressMenu(btn); });
+for (const type of ['touchstart', 'mousedown']) document.querySelector('.menu').addEventListener(type, e => { if (e.target.closest('[data-tap=diploma]')) openDiploma(); }, { passive: true });

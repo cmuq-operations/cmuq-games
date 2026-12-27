@@ -4,16 +4,21 @@
 // ============================================================
 const CEREMONY = { walk: 320, stairs: 510, stage: 560, give: 610, toss: 735, end: 1110 }; // frames
 const STAGE_DECK = 748, STAGE_CARPET = 884;
-const commence = { timer: 0, scale: 0, art: {} };
-AFTER_LEVEL.pittsburgh = () => { gameState = 'commencement'; commence.timer = 0; menuLock = 30; camera.x = 0; particles = []; bossProjectiles = []; };
+const commence = { timer: 0, quiet: 0, ask: 0, scale: 0, art: {} };
+AFTER_LEVEL.pittsburgh = () => { gameState = 'commencement'; Object.assign(commence, { timer: 0, quiet: 0, ask: 0 }); menuLock = 0; keepDiploma(); clearSavedRun(); camera.x = 0; particles = []; bossProjectiles = []; };
 STATES.commencement = {
   music: 'ending',
-  menu: go => go('Skip'),
+  menu: () => '<button class="go" data-tap="skip">Skip</button>',
   tap() { pressed.Space = true; },
   update() {
     const t = ++commence.timer, over = t >= (reducedMotion ? 420 : CEREMONY.end);
     if (!reducedMotion) { if (t === CEREMONY.give + 40) playSound('relic'); if (t === CEREMONY.toss) playSound('bossDefeat'); }
-    if (over || pressed.Space || pressed.Enter) { clearSavedRun(); gameState = 'victory'; menuLock = 90; }
+    // Two presses skip. Somebody still hammering jump after the boss is not asking to: early on, a press only counts after a second's quiet.
+    const hit = pressed.Space || pressed.Enter, twice = hit && commence.ask > 0;
+    if (commence.ask > 0) commence.ask--;
+    if (hit && (commence.quiet > 60 || t > 300)) commence.ask = 240;
+    commence.quiet = hit ? 0 : commence.quiet + 1;
+    if (over || twice || pressed.skip) { gameState = 'victory'; menuLock = 90; }
   },
   draw() { drawCommencement(reducedMotion ? CEREMONY.toss + 96 : commence.timer); },
 };
@@ -80,7 +85,7 @@ function cutCampus(g, dawn) {
   { const r = seeded(dawn ? 6 : 7); for (let i = 0; i < 260; i++) { const x = r() * W, y = 730 + Math.pow(r(), 1.3) * 220, s = (y - 690) / 160; if (dawn) line(g, r() > 0.5 ? 'rgba(240,250,150,.55)' : 'rgba(20,90,50,.4)', 1.6 + s, x, y, x + (r() - 0.5) * 5, y - 4 - s * 7); else disc(g, r() > 0.5 ? 'rgba(255,255,255,.6)' : 'rgba(110,110,180,.18)', x, y, 8 + r() * 30, 1.4 + s * 1.5); } }
   for (const [x, s, n] of [[30, 1.55, 4], [566, 1.0, 12], [1585, 1.7, 21]]) { disc(g, 'rgba(30,20,70,.2)', x + (x < 700 ? -30 : 30), 752, 90 * s, 9); cutTree(g, x, 752, s, n, dawn); }
   // the Fence, painted overnight
-  { const x = 96, y = 806; for (let i = 0; i < 9; i++) { box(g, 'rgba(30,20,70,.18)', x + i * 46 - 4, y - 2, 22, 7, 3); box(g, i % 2 ? '#fff' : RED, x + i * 46, y - 74, 12, 76, 3); } for (const [yy, c, t] of [[y - 70, RED, 'CONGRATS SCOTTY!'], [y - 34, '#fff', 'MY HEART IS IN THE WORK']]) { box(g, 'rgba(30,20,70,.25)', x - 14, yy + 4, 410, 26, 6); box(g, c, x - 14, yy, 410, 26, 6); labelOn(g, t, x + 191, yy + 21, 22, c === RED ? '#fff' : RED, { font: FD }); } if (!dawn) { box(g, '#fff', x - 15, y - 75, 412, 8, 4); box(g, '#fff', x - 15, y - 38, 412, 6, 3); } }
+  { const x = 96, y = 806; for (let i = 0; i < 9; i++) { box(g, 'rgba(30,20,70,.18)', x + i * 46 - 4, y - 2, 22, 7, 3); box(g, i % 2 ? '#fff' : RED, x + i * 46, y - 74, 12, 76, 3); } for (const [yy, c, t] of [[y - 70, RED, 'CONGRATS, SCOTTY!'], [y - 34, '#fff', 'MY HEART IS IN THE WORK']]) { box(g, 'rgba(30,20,70,.25)', x - 14, yy + 4, 410, 26, 6); box(g, c, x - 14, yy, 410, 26, 6); labelOn(g, t, x + 191, yy + 21, 22, c === RED ? '#fff' : RED, { font: FD }); } if (!dawn) { box(g, '#fff', x - 15, y - 75, 412, 8, 4); box(g, '#fff', x - 15, y - 38, 412, 6, 3); } }
   cutStage(g, dawn);
 }
 function cutStage(g, dawn) {
@@ -191,7 +196,7 @@ function tartanConfetti(t) {
     ctx.save(); ctx.translate(x0 + Math.sin(age * 0.045 + sw) * 34, y); ctx.rotate(age * 0.06 + sw); ctx.scale(1.15, Math.cos(age * 0.13 + sw)); if (i % 5 < 3) putSprite(ctx, bit, 0, 0); else { ctx.fillStyle = cols[i % 4]; ctx.fillRect(-9, -5, 18, 10); } ctx.restore();
   }
 }
-function diplomaScroll(x, y, rot, s) { ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s, s); putSprite(ctx, sprite('scroll', 76, 40, g => { box(g, '#8a6a34', -31, -10.5, 62, 21, 9); box(g, lin(g, 0, -9, 0, 9, '#fffdf2', '#f0dcae'), -29.5, -9, 59, 18, 8); disc(g, '#d9b980', 27, 0, 3.4, 7.4); disc(g, '#fff6df', 27, 0, 1.6, 4); box(g, RED, -6, -10.5, 11, 21, 2); poly(g, RED, -4, 8, -11, 19, -2, 16, 5, 19, 3, 8); disc(g, GOLD, -0.5, 0, 4.6); }), 0, 0); ctx.restore(); }
+function diplomaScroll(x, y, rot, s) { ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s, s); putSprite(ctx, sprite('scroll', 76, 40, paintScroll), 0, 0); ctx.restore(); }
 
 // --- The scene --------------------------------------------------------------------------------
 function cutScotty(t) { // where he is, how he moves
@@ -203,15 +208,11 @@ function cutScotty(t) { // where he is, how he moves
   const j = t - C.toss; if (j >= 0) { const k = j % 58; if (k < 38) { S.y -= Math.sin(k / 38 * Math.PI) * (j < 58 ? 92 : 44); S.air = k < 19 ? -0.7 : 0.7; } }
   return S;
 }
-// No hard feelings: a smile over each boss's fighting frown, placed only while the frown is still drawn where we expect it.
-// (Painters are also told p.happy, so one that smiles by itself needs nothing here.)
-const BOSS_GRINS = { Fuad: [8, -79, '-1, -80, 8, -78, 16, -81'], Dudley: [7, -85, '0, -85, 7, -83, 13, -86'], 'Mike Trick': [7, -82, '1, -84, 7, -82, 13, -85'] };
 function cutGuestOfHonour(i, x, s, t, cheer, o = {}) { // a former boss, applauding
   const b = CITIES[i] && CITIES[i].boss; if (!b) return;
   const k = t * 0.16 + i * 1.7, hop = Math.abs(Math.sin(k)) * (cheer ? 13 : 3);
   footShadow(ctx, x, STAGE_DECK + 3, 56, 0.28); ctx.save(); ctx.translate(x, STAGE_DECK); ctx.scale(-s, s); ctx.lineJoin = ctx.lineCap = 'round'; ctx.rotate(Math.sin(k) * 0.02 + (o.bow || 0));
   ctx.save(); b.paint(ctx, { t, hop, step: 0, charge: cheer ? 0.35 + 0.35 * Math.sin(k * 2) : 0, rage: false, hurt: false, rim: '#fff0c8', happy: true }); ctx.restore();
-  const grin = BOSS_GRINS[b.name]; if (grin && (grin[3] = grin[3] || (String(b.paint).includes(grin[2]) ? 'yes' : 'no')) === 'yes') { ctx.translate(grin[0], grin[1] - hop); ctx.fillStyle = '#7a1f2c'; ctx.beginPath(); ctx.moveTo(-9, -3); ctx.quadraticCurveTo(0, 0, 9, -3); ctx.quadraticCurveTo(7, 8, 0, 8); ctx.quadraticCurveTo(-7, 8, -9, -3); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(-7.5, -2.2); ctx.quadraticCurveTo(0, 0.6, 7.5, -2.2); ctx.lineTo(6, 1.4); ctx.quadraticCurveTo(0, 3.4, -6, 1.4); ctx.fill(); }
   ctx.restore();
   if (o.clap) { const f = (t * 0.09 + i * 0.37) % 1; ctx.globalAlpha = (1 - f) * o.clap; for (let j = -2; j <= 2; j++) { const a = -Math.PI / 2 + j * 0.42; line(ctx, '#fff', 4, x + Math.cos(a) * (96 + f * 16), STAGE_DECK - 92 * s + Math.sin(a) * (70 + f * 16), x + Math.cos(a) * (108 + f * 26), STAGE_DECK - 92 * s + Math.sin(a) * (82 + f * 26)); } ctx.globalAlpha = 1; }
 }
@@ -255,6 +256,10 @@ function drawCommencement(t) {
   // words
   const say = (big, small, from, to) => { const a = Math.min(1, (t - from) / 16, (to - t) / 16); if (a <= 0) return; ctx.globalAlpha = a; label(big, W / 2, 176 - (reducedMotion ? 0 : Math.pow(1 - Math.min(1, (t - from) / 16), 2) * 40), 104, '#fff', { font: FD, outline: 22, ink: 'rgba(60,8,44,.88)', max: 1500 }); label(small, W / 2, 240, 42, '#fff3cf', { outline: 11, ink: 'rgba(60,8,44,.88)' }); ctx.globalAlpha = 1; };
   say('COMMENCEMENT', 'The Cut, Carnegie Mellon University', 30, 260); say('CONGRATULATIONS!', 'Five cities. One very good dog.', C.toss + 26, C.end + 99);
-  if (t < C.end - 60) { if (isTouchUI()) label('Tap to skip', W - 34, 50, 28, '#fff', { align: 'right', outline: 7 }); else { label('to skip', W - 34, 50, 27, '#fff', { align: 'right', outline: 7 }); keycap('SPACE', W - 172, 41, 38); } }
+  if (t < C.end - 60) { // how to skip, and what the first press did
+    const again = commence.ask > 0 ? ' again' : '', touch = isTouchUI(), text = touch ? 'Tap' + (again || ' twice') + ' to skip' : (again || 'twice') + ' to skip'; ctx.font = '600 27px ' + FB;
+    const wide = ctx.measureText(text.trim()).width + (touch ? 44 : 146); if (again) panel(W - 12 - wide, 12, wide, 58, 29, 'rgba(26,16,48,.86)', GOLD);
+    label(text.trim(), W - 34, 50, 27, again ? GOLD : '#fff', { align: 'right', outline: again ? 0 : 7 }); if (!touch) keycap('SPACE', W - 34 - ctx.measureText(text.trim()).width - 62, 41, 38);
+  }
   const white = reducedMotion ? 0 : Math.max(1 - t / 30, (t - C.end + 20) / 20); if (white > 0) { ctx.globalAlpha = Math.min(1, white); box(ctx, '#fffaf0', 0, 0, W, H); ctx.globalAlpha = 1; }
 }

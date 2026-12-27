@@ -56,6 +56,8 @@ function resumeRun(from, again) { // again: after a game over, rather than comin
 function clearSavedRun() { store.set('run', null); } // graduated: the next journey starts fresh
 function savedRun() { const r = store.get('run'); return r && CITIES[r.level] && Array.isArray(r.pnp) ? r : null; }
 
+const MENU_SCREENS = ['title', 'levelIntro', 'passNoPass', 'gameover', 'victory'];
+let clickedMode = 0; // the mode last shown on the title, so that choosing another one clicks
 function update() {
   if (paused) {
     if (pressed.Space) paused = false; else if (pressed.KeyL) openPauseBook();
@@ -65,7 +67,10 @@ function update() {
   frameCount++;
   if (screenShake > 0) screenShake--;
   if (menuLock > 0) { menuLock--; pressed = {}; }
+  const from = gameState;
   updateState();
+  if (gameState !== from && MENU_SCREENS.includes(from) && (pressed.Space || pressed.KeyP || pressed.KeyC) || gameState === 'title' && gameMode !== clickedMode) playSound('click');
+  clickedMode = gameMode;
   if (typeof updateLore === 'function') updateLore();
   pressed = {}; // a press belongs to one update, so it can't also trigger the next screen
 }
