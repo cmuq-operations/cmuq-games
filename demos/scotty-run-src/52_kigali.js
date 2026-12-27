@@ -225,12 +225,17 @@ function kglDrumSound(n, combo) { // skin and body: a falling tone with a slap o
   const out = soundOut(); if (!out) return;
   try {
     const t = audioCtx.currentTime, f = { 1: 174.6, 2: 130.8, 3: 87.3 }[n] * [1, 1.122, 1.26, 1.498, 1.682, 2][Math.min(5, combo)];
-    for (const [type, a, b, v, len] of [['sine', f * 1.9, f, 0.34, 0.42], ['triangle', f * 3.1, f * 1.5, 0.1, 0.12]]) {
+    const o3 = f * { 1: 4, 2: 5, 3: 8 }[n]; // an overtone and a slap of the palm, so that phones without bass still hear the drum
+    for (const [type, a, b, v, len] of [['sine', f * 1.9, f, 0.3, 0.42], ['triangle', f * 3.1, f * 1.5, 0.1, 0.12], ['sine', o3 * 1.15, o3, 0.13, 0.3]]) {
       const o = audioCtx.createOscillator(), q = audioCtx.createGain(); o.type = type;
       o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(b, t + 0.05);
       q.gain.setValueAtTime(v, t); q.gain.exponentialRampToValueAtTime(0.001, t + len);
       o.connect(q); q.connect(out); o.start(t); o.stop(t + len + 0.02);
     }
+    if (!kglDrumSound.skin) { kglDrumSound.skin = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * 0.12), audioCtx.sampleRate); const d = kglDrumSound.skin.getChannelData(0); for (let i = 0, s = 7; i < d.length; i++) { s = s * 16807 % 2147483647; d[i] = (s / 1073741824 - 1) * Math.exp(-i / d.length * 7); } }
+    const slap = audioCtx.createBufferSource(), band = audioCtx.createBiquadFilter(), g = audioCtx.createGain();
+    slap.buffer = kglDrumSound.skin; band.type = 'bandpass'; band.frequency.value = { 1: 1900, 2: 1350, 3: 950 }[n]; band.Q.value = 0.8; g.gain.value = { 1: 0.4, 2: 0.55, 3: 0.75 }[n];
+    slap.connect(band); band.connect(g); g.connect(out); slap.start(t);
   } catch (e) { /* silence is fine */ }
 }
 

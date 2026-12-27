@@ -218,7 +218,7 @@ function miaMainStreet(g, w) {
   [[-70, 330, 330, 'TARTAN'], [300, 292, 400, 'THE PAWS'], [632, 340, 350, 'HOTEL A+'], [1010, 300, 430, 'TERRIER'], [1350, 352, 340, 'BISCUIT'], [1742, 300, 392, 'WOOF INN']].forEach(([x, bw, bh, n], i) => miaHotel(g, x, y, bw, bh, i, n));
   // Act 2: warehouses, seen over the top of the painted walls
   [[2110, 300, 356], [2430, 260, 420], [2716, 320, 372], [3060, 250, 436], [3330, 330, 364], [3680, 210, 400]].forEach(([x, bw, bh], i) => miaWarehouse(g, x, y, bw, bh, i));
-  if (inView(g, 2110, 300)) { miaNeon(g, '#2ff0e0', 3.5, q => roundPath(q, 2136, y - 268, 248, 84, 14)); g.save(); g.shadowColor = '#ff4fa3'; g.shadowBlur = 18 * g.view.scale; miaText(g, 'WYNWOOD', 2260, y - 224, 46, '#fff0f8', { line: 6, ink: '#c22f86' }); miaText(g, 'WALLS THIS WAY', 2244, y - 196, 19, '#ffe27a', { body: true }); g.restore(); poly(g, '#ffe27a', 2336, y - 210, 2350, y - 202, 2336, y - 194); }
+  if (inView(g, 2110, 300)) { miaNeon(g, '#2ff0e0', 3.5, q => roundPath(q, 2136, y - 268, 248, 84, 14)); g.save(); g.shadowColor = '#ff4fa3'; g.shadowBlur = 18 * g.view.scale; miaText(g, 'WYNWOOD', 2260, y - 224, 46, '#fff0f8', { line: 6, ink: '#c22f86' }); miaText(g, 'MURALS THIS WAY', 2244, y - 196, 19, '#ffe27a', { body: true }); g.restore(); poly(g, '#ffe27a', 2336, y - 210, 2350, y - 202, 2336, y - 194); }
   // Act 3: an empty site at night, pegged out and waiting. Nothing has been built.
   miaTowerCrane(g, 4040, y, 520, 1, 330); miaTowerCrane(g, 5060, y, 470, -1, 300); miaTowerCrane(g, 5700, y, 540, -1, 260);
   miaSurvey(g, 3960, y, 430, 5); miaSurvey(g, 4680, y, 380, 6); miaSurvey(g, 5200, y, 820, 8);
@@ -484,14 +484,14 @@ function miaParasol(g, x, y, h, a, c1, c2) {
   for (let i = 0; i < 6; i++) { const p = -R + i * R / 3, q = p + R / 3; g.fillStyle = i % 2 ? c1 : c2; g.beginPath(); g.moveTo(0, -h - 34); g.quadraticCurveTo(p * 0.82, -h - 26, p, -h + 12); g.quadraticCurveTo((p + q) / 2, -h + 4, q, -h + 12); g.quadraticCurveTo(q * 0.82, -h - 26, 0, -h - 34); g.fill(); }
   disc(g, '#ffffff', 0, -h - 36, 5); g.restore();
 }
-function miaHoarding(g, x, y, w, h) { // FUTURE HOME OF CMU MIAMI
+function miaHoarding(g, x, y, w, h) { // PROPOSED HOME OF CMU MIAMI
   if (!inView(g, x - 20, w + 40)) return;
   g.save(); g.shadowColor = 'rgba(8,4,40,.6)'; g.shadowBlur = 20; box(g, '#13204f', x, y - h, w, h, 4); g.restore();
   for (let i = 0; i < w / 100; i++) box(g, lin(g, x + i * 100, 0, x + i * 100 + 100, 0, '#1d3f8f', '#234ca8', '#1a3780'), x + i * 100 + 1, y - h + 2, Math.min(98, w - i * 100 - 2), h - 4, 2);
   g.globalAlpha = 0.28; for (let i = 0; i < w / 25; i++) box(g, '#8fe6ff', x + i * 25, y - h + 26, 1, h - 60); for (let i = 1; i < (h - 60) / 25; i++) box(g, '#8fe6ff', x, y - h + 26 + i * 25, w, 1); g.globalAlpha = 1;
   g.save(); g.beginPath(); g.rect(x, y - h, w, 24); g.clip(); g.fillStyle = tartanFill(g); g.fillRect(x, y - h, w, 24); g.restore(); box(g, '#ffffff', x, y - h + 24, w, 3);
   g.save(); g.beginPath(); g.rect(x, y - 26, w, 26); g.clip(); box(g, '#ffc62e', x, y - 26, w, 26); for (let i = -1; i < w / 34; i++) poly(g, '#1a1436', x + i * 34, y, x + i * 34 + 17, y, x + i * 34 + 37, y - 26, x + i * 34 + 20, y - 26); g.restore();
-  miaText(g, 'FUTURE HOME OF', x + w / 2, y - h + 62, 31, '#bfeeff', { max: w - 40 }); miaText(g, 'CMU MIAMI', x + w / 2, y - h + 126, 70, '#ffffff', { line: 10, ink: '#0c1c50', max: w - 60 });
+  miaText(g, 'PROPOSED HOME OF', x + w / 2, y - h + 62, 31, '#bfeeff', { max: w - 40 }); miaText(g, 'CMU MIAMI', x + w / 2, y - h + 126, 70, '#ffffff', { line: 10, ink: '#0c1c50', max: w - 60 });
   g.setLineDash([9, 8]); g.strokeStyle = '#8fe6ff'; g.lineWidth = 2.5; roundPath(g, x + w / 2 - 176, y - h + 140, 352, 34, 8); g.stroke(); g.setLineDash([]); miaText(g, 'PLANNED CAMPUS, WYNWOOD', x + w / 2, y - h + 165, 23, '#ffe27a', { body: true, max: 330 }); miaText(g, 'Still on the drawing board', x + w / 2, y - h + 204, 24, '#d8fbff', { body: true, max: w - 60 });
   for (const m of [0.16, 0.5, 0.84]) { const lx = x + w * m; g.strokeStyle = '#8a7ac8'; g.lineWidth = 4; g.beginPath(); g.moveTo(lx - 20, y - h); g.quadraticCurveTo(lx - 20, y - h - 30, lx, y - h - 26); g.stroke(); poly(g, '#c9bcf0', lx - 12, y - h - 30, lx + 14, y - h - 26, lx + 10, y - h - 14, lx - 14, y - h - 18); glow(g, lx, y - h + 4, 120, '#fff0b8', 0.35); }
 }

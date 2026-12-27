@@ -91,7 +91,7 @@ function glassOffice(g, x, y, w, h, tint, seed, name) {
   for (let i = 1; i * 24 < w; i++) box(g, 'rgba(30,75,100,.28)', x + i * 24, y - h, 2, h);
   g.globalAlpha = 0.28; poly(g, '#fff', x + w * 0.16, y - h, x + w * 0.4, y - h, x + w * 0.14, y, x - w * 0.1, y); g.globalAlpha = 1;
   g.restore();
-  if (name) { g.font = '19px ' + FD; const tw = g.measureText(name).width + 22; box(g, '#17405c', x + w / 2 - tw / 2, y - h - 26, tw, 27, 5); svText(g, name, x + w / 2, y - h - 6, 19, '#eafaff'); }
+  if (name) { g.font = '19px ' + FD; const tw = g.measureText(name).width + 22, cx = x + w / 2 - Math.max(0, tw - w) / 2; box(g, '#17405c', cx - tw / 2, y - h - 26, tw, 27, 5); svText(g, name, cx, y - h - 6, 19, '#eafaff'); } // a long name overhangs to the left
 }
 function svTile(g, x, y, w, h, over = 14) { // clay-tile roof, barrel tiles catching the light
   poly(g, lin(g, 0, y - h, 0, y, '#e8855a', '#c65a36', '#96381f'), x - over, y, x + over * 1.4, y - h, x + w - over * 1.4, y - h, x + w + over, y);
@@ -146,7 +146,8 @@ function svBillboard(g, x, y, w, h, legs, bg, ink, big, small, icon) { // start-
   for (const m of [-w * 0.32, w * 0.32]) { box(g, '#5d6f7a', x + m - 5, y, 10, legs, 2); box(g, '#94a7b1', x + m + 1, y, 3, legs); }
   box(g, '#2c4152', x - w / 2 - 6, y - h - 6, w + 12, h + 12, 6); box(g, bg, x - w / 2, y - h, w, h, 3);
   g.save(); g.beginPath(); g.rect(x - w / 2, y - h, w, h); g.clip(); g.globalAlpha = 0.14; poly(g, '#fff', x - w * 0.1, y - h, x + w * 0.3, y - h, x, y, x - w * 0.4, y); g.globalAlpha = 1; if (icon) icon(); g.restore();
-  svText(g, big, x + (icon ? w * 0.13 : 0), y - h * 0.47, h * 0.36, ink, FD, 'center', w * (icon ? 0.66 : 0.92)); svText(g, small, x + (icon ? w * 0.13 : 0), y - h * 0.17, h * 0.2, ink, FB, 'center', w * (icon ? 0.68 : 0.92));
+  const room = w * (icon ? 0.66 : 0.9); g.font = h * 0.36 + 'px ' + FD; const fit = Math.min(1, room / g.measureText(big).width); // a long name is set smaller, not squashed
+  svText(g, big, x + (icon ? w * 0.13 : 0), y - h * (0.42 + 0.05 * fit), h * 0.36 * fit, ink, FD, 'center', room); svText(g, small, x + (icon ? w * 0.13 : 0), y - h * 0.17, h * 0.2, ink, FB, 'center', w * (icon ? 0.68 : 0.92));
   box(g, '#3d5364', x - w / 2 - 6, y + 4, w + 12, 7, 2); for (let i = 0; i < 4; i++) { const lx = x - w * 0.36 + i * w * 0.24; line(g, '#3d5364', 3, lx, y + 6, lx, y + 18); }
 }
 function cypress(g, x, y, h, dark = '#234f3c', mid = '#3b7550') {
@@ -525,7 +526,7 @@ function svGround(g, x0, x1, y, r, h) {
     if (raised && act === 2) svCrates(g, a, b, y, seed);
     else if (raised && act === 3) { // steel test blocks
       box(g, lin(g, a, 0, b, 0, '#31475a', '#6d8b9c', '#3b5366'), a, y, b - a, GROUND_Y - y); for (let yy = y + 26; yy < GROUND_Y; yy += 74) { box(g, 'rgba(10,24,38,.45)', a, yy, b - a, 4); box(g, 'rgba(235,248,252,.25)', a, yy + 4, b - a, 2); for (let x = a + 14; x < b; x += 33) disc(g, 'rgba(10,24,38,.45)', x, yy + 13, 2.8); }
-      box(g, '#ffd24d', a + (b - a) / 2 - 27, y + 48, 54, 40, 4); svText(g, b - a > 150 ? 'No 1' : 'No 2', a + (b - a) / 2, y + 76, 21, '#22364a');
+      box(g, '#ffd24d', a + (b - a) / 2 - 27, y + 48, 54, 40, 4); svText(g, b - a > 150 ? 'No. 1' : 'No. 2', a + (b - a) / 2, y + 76, 21, '#22364a');
       box(g, lin(g, 0, y, 0, y + 13, '#f4fdff', '#7fc4d8'), a, y, b - a, 13, 3); for (let x = a + 6; x < b - 10; x += 30) poly(g, '#e0a92f', x, y + 20, x + 9, y + 13, x + 20, y + 13, x + 11, y + 20);
     } else if (act === 1) { box(g, lin(g, 0, y + 14, 0, y + 28, '#e8f0f0', '#93abb8'), a, y + 16, b - a, 10); box(g, 'rgba(5,20,35,.35)', a, y + 26, b - a, 5); }
     else if (act === 2) { // polished concrete with a painted guide line
@@ -553,7 +554,7 @@ function svPlatform(g, x0, x1, y, r) {
   if (act === 3) { // riveted test-rig beam
     for (const m of [x0 + 24, x1 - 24]) poly(g, '#3b3658', m - 9, y + 60, m + 9, y + 60, m + 5, y + 78, m - 5, y + 78);
     box(g, '#221f3c', x0 - 1, y, w + 2, 64, 8); box(g, lin(g, 0, y, 0, y + 64, '#8f7fa3', '#4d4670', '#332f52'), x0 + 2, y + 2, w - 4, 59, 7); for (let x = x0 + 20; x < x1 - 12; x += 22) disc(g, 'rgba(255,222,184,.5)', x, y + 53, 2.6);
-    box(g, '#221f3c', cx - 48, y + 21, 96, 25, 5); svText(g, y < 400 ? 'STAFF ONLY' : 'RIG No 4', cx, y + 39, 15, '#ffc98f'); box(g, lin(g, 0, y, 0, y + 13, '#fff3dc', '#ffb56b'), x0, y, w, 12, 6); box(g, 'rgba(12,8,30,.35)', x0 + 3, y + 12, w - 6, 3); return;
+    box(g, '#221f3c', cx - 48, y + 21, 96, 25, 5); svText(g, y < 400 ? 'STAFF ONLY' : 'RIG No. 4', cx, y + 39, 15, '#ffc98f'); box(g, lin(g, 0, y, 0, y + 13, '#fff3dc', '#ffb56b'), x0, y, w, 12, 6); box(g, 'rgba(12,8,30,.35)', x0 + 3, y + 12, w - 6, 3); return;
   }
   for (let x = x0 + 16; x < x1 - 8; x += 21) box(g, lin(g, 0, y + 60, 0, y + 78, '#fff0b0', '#c08a2e'), x, y + 58, 9, 18, 2);
   box(g, lin(g, 0, y, 0, y + 64, '#46708c', '#1c3a52', '#122a3e'), x0, y, w, 64, 11); g.strokeStyle = 'rgba(95,227,230,.8)'; g.lineWidth = 2; roundPath(g, x0 + 9, y + 20, w - 18, 36, 6); g.stroke(); glow(g, cx, y + 38, 60, '#5fe3e6', 0.35);
@@ -646,7 +647,7 @@ function svSign(g, lines, w, h) { // freeway green
 //   1 bouncing textbooks   2 required reading (a tower of books that topples)   3 a pop quiz: stand on the right answer
 // After every stomp he shelters under an open book (`guard`) and teaches the next lesson.
 // ------------------------------------------------------------
-const SV_SAY = ['', 'Open your books!', 'Required reading!', 'Pop quiz!', 'Excellent footwork!', 'Now show your working!', 'Finals week, everyone!', 'Splendid. Class dismissed!', 'Correct! Top marks!', 'Not quite. Try again!'];
+const SV_SAY = ['', 'Open your books!', 'Required reading!', 'Pop quiz!', 'Excellent footwork!', 'Now show your work!', 'Finals week, everyone!', 'Splendid. Class dismissed!', 'Correct! Full credit!', 'Not quite. Try again!'];
 const SV_COVERS = ['#c41230', '#2f7fc4', '#2f9e5b', '#8a4fb0', '#d9822b'];
 function svSay(i, n = 90) { svState.line = i; svState.lineT = n; }
 const svWindup = () => { const two = boss && boss.phase === 2; return [0, two ? 38 : 46, two ? 68 : 72, two ? 136 : 150][svState.mode]; };
@@ -678,7 +679,7 @@ function svUpdateDudley(b) {
     b.vx = 0; const n = two ? 3 : 2, gap = two ? 17 : 24;
     if (c >= ready && (c - ready) % gap === 0 && (c - ready) / gap < n) {
       const far = Math.abs(me - mid) + ((c - ready) / gap - 0.5) * 70; const close = Math.abs(me - mid) < 150; // never point-blank: with Scotty beside him, the book sails clear
-      bossShoot({ x: mid + side * (close ? 78 : 26) - 18, y: b.y - (close ? 44 : 30), vx: side * Math.max(close ? 5 : 3.2, Math.min(7.4, far / 50)), vy: -7.5, gravity: 0.34, bounces: 2, w: 36, h: 28, life: 190, kind: 1, i: (S.turn + c) % 5 }); playSound('throw');
+      bossShoot({ x: mid + side * (close ? 78 : 26) - 18, y: b.y - (close ? 44 : 30), vx: side * Math.max(close ? 5 : 3.2, Math.min(7.4, far / 50)), vy: -7.5, gravity: 0.34, bounces: 2, w: 36, h: 28, life: 190, kind: 1, i: (S.turn + c) % 5 });
     }
     if (c > ready + n * gap + 6) svEndLesson(b);
   } else if (S.mode === 2) {
@@ -858,7 +859,7 @@ registerCity({
       haze(g, w, 600, 820, alphaHex('#fff2cf', 0.05), alphaHex('#fbf1d2', 0.4));
     }),
     svActLayer(1, 0.26, 500, 380, (g, w) => { // the airfield and a few start-ups
-      const y = 780, r = seeded(12), names = ['WOOFWARE', 0, 'NAPBASE', 0, 0, 'PIVOTLY & SONS', 0, 'TREATCOIN', 0, 0]; let n = 0;
+      const y = 780, r = seeded(12), names = [0, 0, 'NAPS AS A SERVICE', 0, 0, 'PIVOT, PIVOT & SONS', 0, 'BISCUIT FUTURES', 0, 'SIT, STAY & DEPLOY']; let n = 0;
       for (let x = -20; x < w; x += 64 + r() * 90) if ((x < 260 || x > 1000) && Math.abs(x - 1560) > 280) { const h = 44 + r() * 76, bw = 90 + r() * 90; const tint = ['#9fcbd9', '#b5d8d2', '#8fc0d3'][Math.floor(r() * 3)], name = names[n++ % names.length]; if (inView(g, x - 60, bw + 120)) glassOffice(g, x, y, bw, h, tint, 0, name); }
       hangarOne(g, 470, y, 1.12); ringCampus(g, 1560, y - 6, 1.05);
       for (let i = 0; i < 64; i++) { const x = r() * w, ty = y + 6 + r() * 14, s = 0.5 + r() * 0.36; if (inView(g, x - 50, 100)) leafTree(g, x, ty, s, '#376f42', '#5a974a', '#9cc665', i); }
@@ -868,8 +869,8 @@ registerCity({
     { f: 0.26, live(x0, t) { if (camera.x < SVX.door || gameState === 'title') for (const [px, py, sp] of [[300, 330, 0.9], [1300, 400, -0.6], [2000, 270, 0.7]]) drone(((px + t * sp + x0) % 2400 + 2400) % 2400 - 200, py + Math.sin(t * 0.04 + px) * 14, t); } },
     svActLayer(1, 0.55, 400, 560, (g, w) => { // Building 23 and its gardens
       const y = 838;
-      svBillboard(g, 812, 668, 262, 108, 170, '#ffd24d', '#1c2f45', 'WOOFWARE', 'Tail-driven development', () => paw(g, 712, 612, 1.7, '#1c2f45'));
-      svBillboard(g, 2080, 690, 260, 104, 148, '#f2f7f9', '#a80f29', 'NAPBASE', 'Sleep, now serverless');
+      svBillboard(g, 796, 668, 310, 108, 170, '#ffd24d', '#1c2f45', 'SIT, STAY & DEPLOY', 'Tail-driven development', () => paw(g, 684, 612, 1.7, '#1c2f45'));
+      svBillboard(g, 2080, 690, 310, 104, 148, '#f2f7f9', '#a80f29', 'NAPS AS A SERVICE', 'Sleep, now serverless');
       for (const x of [1720, 1770, 1812, 2360]) if (inView(g, x - 60, 120)) cypress(g, x, y, 210 + x % 50);
       if (inView(g, 940, 790)) missionCampus(g, 960, y);
       for (const x of [420, 540, 1900, 2560, 2740]) solarTree(g, x, y, 1.05);

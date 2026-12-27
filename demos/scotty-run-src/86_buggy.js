@@ -431,7 +431,7 @@ function buggySound(kind, k = 1) {
     g.gain.setValueAtTime(0.0008, t); g.gain.linearRampToValueAtTime(vol, t + rise); g.gain.exponentialRampToValueAtTime(0.0008, t + len); s.connect(b); b.connect(g); g.connect(out); s.start(t); };
   if (kind === 'beep') tone('triangle', 520, 520, 0, 0.2, 0.16);
   else if (kind === 'go') { tone('triangle', 1040, 1040, 0, 0.45, 0.18); hiss(900, 0.7, 0.9, 0.1, 0.2); }
-  else if (kind === 'shove') { tone('sine', 130, 60, 0, 0.14, 0.2 * k); hiss(420, 1, 0.1, 0.1 * k); }
+  else if (kind === 'shove') { tone('sine', 130, 60, 0, 0.14, 0.18 * k); tone('triangle', 720, 420, 0, 0.12, 0.1 * k); hiss(1100, 0.8, 0.12, 0.17 * k); }
   else if (kind === 'bell') for (const d of [0, 0.13, 0.26]) { tone('square', 812, 800, d, 0.16, 0.022); tone('square', 545, 540, d, 0.2, 0.026); } // cowbell
   else if (kind === 'cheer') { hiss(1150, 0.8, 1.5, 0.12, 0.3); hiss(700, 0.9, 1.3, 0.09, 0.22); }
   else if (kind === 'whoosh') hiss(1500, 0.7, 0.45, 0.12, 0.12);
@@ -1160,9 +1160,9 @@ function drawBuggyOpening(t) {
   ctx.save(); ctx.globalAlpha = reducedMotion ? 1 : Math.max(0, Math.min(1, (B.t - 72) / 18));
   label('A Carnegie Mellon tradition since 1920: no engine, five pushers, one small driver', W / 2, 262, 34, '#fff', { outline: 9 });
   // three things to know
-  const key = buggyKey(), cards = [['1', 'PUSH', [key], 'when the rings meet'], ['2', 'ROLL', ['\u25C0', '\u25B6', key], 'steer and hop'], ['3', 'THE CHUTE', ['\u25B6'], 'hold right round the bend']];
+  const key = buggyKey(), cards = [['1', 'PUSH', [key], 'when the rings meet'], ['2', 'ROLL', ['\u25C0', '\u25B6', key], 'steer and hop'], ['3', 'THE CHUTE', ['\u25B6'], 'hold right in the turn']];
   cards.forEach(([n, h, ks, text], i) => { const x = W / 2 - 600 + i * 408, y = 300, w = 384; panel(x, y, w, 190, 24, 'rgba(26,16,48,.86)', 'rgba(255,255,255,.35)'); disc(ctx, RED, x + 42, y + 42, 24); label(n, x + 42, y + 54, 33, '#fff', { font: FD }); label(h, x + 80, y + 55, 38, GOLD, { font: FD, align: 'left' }); let tw = ks.reduce((s, q) => s + Math.max(60, 34 + q.length * 19) + 12, -12), kx = x + w / 2 - tw / 2; for (const q of ks) { const z = Math.max(60, 34 + q.length * 19); buggyKeycap(kx + z / 2, y + 103, q, 60); kx += z + 12; } label(text, x + w / 2, y + 170, 31, '#fff', { max: w - 24 }); });
-  panel(W / 2 - 390, 742, 780, 52, 26); label('Extra credit! Mistakes only cost time. Up to 2000 points.', W / 2, 778, 30, '#fff', { max: 750 });
+  panel(W / 2 - 390, 742, 780, 52, 26); label('Extra credit! Mistakes only cost time. Up to 2,000 points.', W / 2, 778, 30, '#fff', { max: 750 });
   const p = 1 + breathe(0.09) * 0.02; ctx.save(); ctx.translate(BUGGY_BTN.go.x + 210, 852); ctx.scale(p, p); ctx.translate(-BUGGY_BTN.go.x - 210, -852); buggyButton(BUGGY_BTN.go, touch ? 'TAP TO RACE' : 'SPACE: RACE!', true, 44); ctx.restore(); buggyButton(BUGGY_BTN.skip, touch ? 'SKIP' : 'S: SKIP', false, 32);
   const best = store.get('buggyBest'); if (typeof best === 'number') label('Your best: ' + buggyClockText(best), W / 2, 936, 28, '#fff', { outline: 8 }); else if (B.t > 480) label('Starting by itself in ' + Math.ceil((780 - B.t) / 60), W / 2, 936, 28, '#fff', { outline: 8 });
   ctx.restore();

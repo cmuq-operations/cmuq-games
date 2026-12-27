@@ -327,7 +327,7 @@ function paintCharger(g, e, rim) {
 
 // --- After the stomp: a short comic exit, harmless and out of the way -------------------
 const CAST_EXIT = 58;
-const CAST_QUIPS = { deadline: ['SNOOZED!', 'EXTENDED!', 'SUBMITTED!'], profRedPen: ['CURVED!', 'FULL MARKS!', 'DISMISSED!'], flyer: ['INBOX ZERO!', 'ARCHIVED!', 'UNSUBSCRIBED!'], charger: ['DECAF!', 'SPILLED!', 'NAP TIME!'] };
+const CAST_QUIPS = { deadline: ['SNOOZED!', 'EXTENDED!', 'SUBMITTED!'], profRedPen: ['CURVED!', 'FULL CREDIT!', 'DISMISSED!'], flyer: ['INBOX ZERO!', 'ARCHIVED!', 'UNSUBSCRIBED!'], charger: ['DECAF!', 'SPILLED!', 'NAP TIME!'] };
 let castStomps = 0;
 function castQuip(e) { const q = CAST_QUIPS[e.type] || ['NICE!']; return q[(castStomps - 1) % q.length]; }
 function castStomped(e) { // called once, at the moment of the stomp

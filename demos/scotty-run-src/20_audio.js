@@ -123,21 +123,24 @@ const Sound = (() => {
   };
 
   // --- Sampled parts of the effects: [seconds, r => t => sample] -------------
+  // Phones reproduce little below 450 Hz, so every low sound also has something to say between 700 and 2500 Hz
   const PARTS = {
-    jump: [0.2, r => { const o = osc(r), f = filter(r); return t => (0.8 * o(250 + 420 * Math.pow(Math.min(t / 0.15, 1), 0.7), true) * ad(t, 0.006, 0.06)) + 0.2 * f(noise(), 900 + 6000 * t, 1, 1) * ad(t, 0.02, 0.04); }],
+    jump: [0.2, r => { const o = osc(r), f = filter(r); const p = osc(r); return t => ((0.8 * o(250 + 420 * Math.pow(Math.min(t / 0.15, 1), 0.7), true) + 0.4 * p(500 + 840 * Math.pow(Math.min(t / 0.15, 1), 0.7))) * ad(t, 0.006, 0.06)) + 0.2 * f(noise(), 900 + 6000 * t, 1, 1) * ad(t, 0.02, 0.04); }],
     doubleJump: [0.26, r => { const o = osc(r), p = osc(r), f = filter(r); return t => 0.65 * o(420 + 620 * Math.pow(Math.min(t / 0.16, 1), 0.6), true) * ad(t, 0.005, 0.055) + 0.18 * p(1560 + 2200 * t) * ad(t - 0.05, 0.01, 0.05) + 0.3 * f(noise(), 1800 + 9000 * t, 1.2, 1) * ad(t, 0.05, 0.06); }],
     thud: [0.24, r => { const o = osc(r), f = filter(r); return t => o(54 + 150 * Math.exp(-t * 30)) * ad(t, 0.002, 0.06) + 0.5 * f(noise(), 700 * Math.exp(-t * 14) + 160, 0.8, 0) * ad(t, 0.001, 0.04); }],
-    squash: [0.24, r => { const o = osc(r), f = filter(r); return t => 0.55 * o(t < 0.07 ? 330 - 2600 * t : 150 + 2900 * (t - 0.07), true) * ad(t, 0.003, 0.09) + 0.4 * f(noise(), 1500 - 4000 * t, 1.4, 1) * ad(t, 0.001, 0.03); }],
+    squash: [0.24, r => { const o = osc(r), p = osc(r), f = filter(r); return t => { const h = t < 0.07 ? 330 - 2600 * t : 150 + 2900 * (t - 0.07); return 0.55 * o(h, true) * ad(t, 0.003, 0.09) + 0.4 * p(h * 3) * ad(t, 0.004, 0.09) + 1.1 * f(noise(), 1700 - 3500 * t, 1.1, 1) * ad(t, 0.001, 0.035); }; }],
     ouch: [0.36, r => { const o = osc(r), p = osc(r), f = filter(r), g = filter(r); return t => { const h = 430 * Math.exp(-t * 3.6) * (1 + 0.05 * Math.sin(t * 95)); return 0.7 * f(o(h, true) + 0.5 * p(h * 1.5, true), 1700, 0.8, 0) * ad(t, 0.004, 0.11) + 0.7 * g(noise(), 1300, 0.9, 1) * ad(t, 0.001, 0.018); }; }],
-    smack: [0.4, r => { const o = osc(r), p = osc(r), f = filter(r), g = filter(r); return t => o(48 + 190 * Math.exp(-t * 24)) * ad(t, 0.002, 0.1) + 0.35 * p(210 - 260 * t, true) * ad(t, 0.004, 0.07) + 0.8 * f(noise(), 2100 * Math.exp(-t * 12) + 250, 0.9, 0) * ad(t, 0.001, 0.05) + 0.25 * g(noise(), 3600, 1, 1) * ad(t, 0.001, 0.012); }],
+    smack: [0.4, r => { const o = osc(r), p = osc(r), q = osc(r), f = filter(r), g = filter(r); return t => o(48 + 190 * Math.exp(-t * 24)) * ad(t, 0.002, 0.1) + 0.35 * p(210 - 260 * t, true) * ad(t, 0.004, 0.07) + 0.8 * f(noise(), 2100 * Math.exp(-t * 12) + 250, 0.9, 0) * ad(t, 0.001, 0.05) + 0.45 * q(1020 * Math.exp(-t * 2.4), true) * ad(t, 0.002, 0.07) + 0.9 * g(noise(), 1900, 0.9, 1) * ad(t, 0.001, 0.04); }],
     boing: [0.5, r => { const o = osc(r), p = osc(r); return t => { const h = (190 + 520 * Math.min(t / 0.2, 1)) * (1 + 0.16 * Math.exp(-t * 7) * Math.sin(TAU * 19 * t)); return (0.8 * o(h, true) + 0.25 * p(h * 2.01)) * ad(t, 0.005, 0.13); }; }],
     crack: [0.6, r => { const f = filter(r), g = filter(r); let e = 0; return t => { if (rnd() < 104 * Math.exp(-t * 5) / r) e = 0.5 + rnd() * 0.5; e *= 1 - 150 / r; return Math.tanh(2.2 * f(noise(), 900 + 700 * e, 1.1, 1) * e) + 0.7 * g(noise(), 190, 0.9, 0) * ad(t, 0.03, 0.16); }; }],
     whoosh: [0.55, r => { const f = filter(r), g = filter(r); return t => { const k = Math.sin(Math.PI * Math.min(t / 0.55, 1)); return (f(noise(), 350 + 1500 * k, 1.6, 1) + 0.25 * g(noise(), 2600 + 1500 * k, 1.2, 1)) * k * k; }; }],
     swish: [0.24, r => { const f = filter(r), o = osc(r); return t => f(noise(), 900 + 9000 * t, 2, 1) * ad(t, 0.05, 0.045) + 0.18 * o(300 + 1700 * t, true) * ad(t, 0.02, 0.05); }],
-    growl: [0.6, r => { const o = osc(r), p = osc(r), f = filter(r); return t => { const k = t / 0.6; return f(o(82 + 150 * k * k, true) + 0.6 * p(124 + 226 * k * k, true) + 0.25 * noise(), 420 + 1500 * k, 1.8, 0) * (0.65 + 0.35 * Math.sin(TAU * (9 * t + 14 * t * t))) * Math.min(1, t * 9) * Math.min(1, (0.6 - t) * 14); }; }],
+    growl: [0.6, r => { const o = osc(r), p = osc(r), f = filter(r), g = filter(r); return t => { // a spring being wound: the rumble, and a ratchet that small speakers can carry
+      const k = t / 0.6, beat = Math.sin(TAU * (9 * t + 14 * t * t)), body = f(o(82 + 150 * k * k, true) + 0.6 * p(124 + 226 * k * k, true) + 0.25 * noise(), 420 + 1500 * k, 1.8, 0) * (0.65 + 0.35 * beat);
+      return (body + 1.5 * g(noise(), 950 + 1150 * k, 2.2, 1) * Math.pow(Math.max(0, beat), 2)) * Math.min(1, t * 9) * Math.min(1, (0.6 - t) * 14); }; }],
     roar: [1.1, r => { const o = osc(r), p = osc(r), f = filter(r), g = filter(r), n = filter(r); return t => { const h = 92 + 46 * Math.sin(Math.min(t / 0.9, 1) * Math.PI) + 5 * Math.sin(t * 160), x = o(h, true) + 0.7 * p(h * 1.51, true) + 0.7 * noise(), e = Math.min(1, t * 14) * Math.min(1, (1.1 - t) * 3); return (f(x, 480 + 500 * Math.sin(Math.min(t, 1) * Math.PI), 3, 1) * 1.4 + g(x, 1250, 3, 1) * 0.5 + n(x, 220, 0.8, 0) * 0.6) * e; }; }],
     clang: [1.1, r => { const d = new Float32Array(Math.ceil(1.1 * r)); for (const [f, a, t] of [[523, 0.5, 0.9], [811, 0.6, 0.75], [1290, 0.7, 0.6], [1873, 0.45, 0.45], [2710, 0.4, 0.3], [3920, 0.25, 0.18], [5230, 0.15, 0.1]]) ring(d, r, f, a, t); puff(d, r, 0.8, 3800, 0.9, 0.006); return t => d[Math.round(t * r)]; }],
-    dust: [0.16, r => { const o = osc(r), f = filter(r); return t => 0.8 * o(62 + 70 * Math.exp(-t * 45)) * ad(t, 0.003, 0.03) + 0.5 * f(noise(), 620, 0.8, 0) * ad(t, 0.004, 0.03); }],
+    dust: [0.16, r => { const o = osc(r), f = filter(r), g = filter(r); return t => 0.8 * o(62 + 70 * Math.exp(-t * 45)) * ad(t, 0.003, 0.03) + 0.5 * f(noise(), 620, 0.8, 0) * ad(t, 0.004, 0.03) + 0.35 * g(noise(), 1300, 0.9, 1) * ad(t, 0.003, 0.022); }],
     paw: [0.07, r => { const o = osc(r), f = filter(r); return t => 0.5 * o(150 - 500 * t) * ad(t, 0.002, 0.012) + 0.5 * f(noise(), 1500, 0.9, 1) * ad(t, 0.001, 0.009); }],
     splash: [0.95, r => { const f = filter(r), g = filter(r), drops = []; for (let i = 0; i < 9; i++) drops.push({ at: 0.12 + rnd() * 0.55, f: 480 + rnd() * 900, o: osc(r), a: 0.12 + rnd() * 0.16 }); return t => { let x = f(noise(), 700 + 3200 * Math.exp(-t * 6), 0.8, 1) * ad(t, 0.012, 0.16) + 0.6 * g(noise(), 300, 0.8, 0) * ad(t, 0.004, 0.07); for (const p of drops) if (t > p.at) { const s = t - p.at; if (s < 0.12) x += p.a * p.o(p.f * (1 + s * 7)) * ad(s, 0.003, 0.022); } return x; }; }],
     cheer: [1.9, r => { const f = [filter(r), filter(r), filter(r)], g = filter(r), folk = []; let clap = 0, sway = 0; for (let i = 0; i < 11; i++) folk.push({ o: osc(r), f: 210 + rnd() * 330, at: rnd() * 0.3, w: 4 + rnd() * 3, up: 0.25 + rnd() * 0.5 }); return t => { let v = 0; for (const p of folk) { const s = t - p.at; if (s > 0) v += p.o(p.f * (1 + p.up * Math.min(s * 2.4, 1) - 0.12 * s) * (1 + 0.02 * Math.sin(s * p.w * 6)), true); } sway += (rnd() - 0.5 - sway * 0.02) * 0.03; if (rnd() < 34 / r) clap = 0.6 + rnd() * 0.4; clap *= 1 - 120 / r; const x = v * 0.11 + noise() * 0.5; return (f[0](x, 760, 2.6, 1) + 0.8 * f[1](x, 1180, 3, 1) + 0.35 * f[2](x, 2700, 2, 1)) * (0.85 + sway) * Math.min(1, t * 7) * Math.min(1, (1.9 - t) * 1.1) + 0.35 * g(noise(), 1500, 1.2, 1) * clap * Math.min(1, (1.9 - t) * 1.3); }; }],
@@ -146,7 +149,7 @@ const Sound = (() => {
     page: [0.42, r => { const f = filter(r), g = filter(r); let c = 0; return t => { if (rnd() < 90 / r) c = rnd(); c *= 1 - 700 / r; const k = Math.sin(Math.PI * Math.min(t / 0.3, 1)); return f(noise(), 2100 + 3400 * k, 1.1, 1) * (0.55 * k * k + 0.5 * c * (1 - t / 0.42)) + 0.6 * g(noise(), 1500, 1, 1) * ad(t - 0.29, 0.004, 0.02); }; }],
     paint: [0.42, r => { const f = filter(r), o = osc(r); return t => { const k = Math.sin(Math.PI * t / 0.42), w = 0.6 + 0.4 * Math.sin(TAU * (6 * t + 9 * t * t)); return f(noise(), 700 + 1500 * k * w, 2.4, 1) * k * w + 0.14 * o(260 + 240 * w) * k * w; }; }],
     steam: [0.95, r => { const f = filter(r), g = filter(r); return t => (f(noise(), 5200 - 1800 * t, 0.9, 1) + 0.4 * g(noise(), 1300, 1, 1)) * Math.min(1, t * 22) * Math.pow(Math.max(0, 1 - t / 0.95), 1.4) * (0.9 + 0.1 * Math.sin(t * 130)); }],
-    thunder: [2.8, r => { const f = filter(r), g = filter(r), h = filter(r), rolls = []; for (let i = 0; i < 7; i++) rolls.push([0.08 + rnd() * 1.4, 0.35 + rnd() * 0.65]); let b = 0; return t => { b = b * 0.985 + noise() * 0.15; let e = 0.25 * ad(t, 0.02, 0.9); for (const [at, a] of rolls) e += a * ad(t - at, 0.07, 0.24) * 0.6; return (f(b * 3, 170, 0.8, 0) * 1.5 + 0.35 * g(noise(), 420, 0.8, 0)) * e * Math.min(1, (2.8 - t) * 2) + 0.5 * h(noise(), 1900, 0.7, 1) * ad(t, 0.002, 0.045); }; }],
+    thunder: [2.8, r => { const f = filter(r), g = filter(r), h = filter(r), rolls = []; for (let i = 0; i < 7; i++) rolls.push([0.08 + rnd() * 1.4, 0.35 + rnd() * 0.65]); let b = 0; return t => { b = b * 0.985 + noise() * 0.15; let e = 0.25 * ad(t, 0.02, 0.9); for (const [at, a] of rolls) e += a * ad(t - at, 0.07, 0.24) * 0.6; return (f(b * 3, 170, 0.8, 0) * 1.5 + 0.35 * g(noise(), 420, 0.8, 0)) * e * Math.min(1, (2.8 - t) * 2) + h(noise(), 1300, 0.6, 1) * (2 * ad(t, 0.002, 0.08) + 1.6 * e * e) * Math.min(1, (2.8 - t) * 2); }; }],
     shimmer: [1.3, r => { const d = new Float32Array(Math.ceil(1.3 * r)); for (let i = 0; i < 26; i++) ring(d, r, 2600 + rnd() * 6000, 0.12, 0.35 + rnd() * 0.3, rnd() * 0.7); return t => d[Math.floor(t * r)] * Math.min(1, (1.3 - t) * 4); }],
   };
   for (const name in PARTS) VOICES['x' + name] = { sec: PARTS[name][0], rate: /thunder|engine|roar|cheer/.test(name) ? 22050 : /smack|splash|crack/.test(name) ? 32000 : 44100, make: (d, r) => { const fn = PARTS[name][1](r); for (let i = 0; i < d.length; i++) d[i] = fn(i / r); } };
@@ -155,11 +158,14 @@ const Sound = (() => {
   // p.part(name, pitch, gain, delay) plays a sample; p.note(voice, step, gain, delay, length) plays a note of the scene's own scale,
   // so coins, relics and flags are always in tune with the music
   let coinRun = 0, lastCoin = -9;
+  // Sounds that can come round again and again (four vents on one screen, a boss throwing a handful) are clear the first time,
+  // then step back, and recover after a rest: [seconds to recover, quietest they get]
+  const WEARY = { warn: [5, 0.45], steam: [5, 0.4], throw: [1.5, 0.45], whoosh: [2.5, 0.45], land: [1, 0.5] };
   const FX = {
     jump: [0.56, 1, 40, 0, 0, p => p.part('jump', p.vary(0.07))],
     doubleJump: [0.51, 1, 40, 0, 0.1, p => p.part('doubleJump', p.vary(0.07))],
-    bounce: [0.69, 2, 60, 0, 0.1, p => { p.part('boing', p.vary(0.05)); p.part('dust', 1, 0.6); }],
-    land: [0.42, 0, 90, 0, 0, p => p.part('dust', p.vary(0.14))],
+    bounce: [0.68, 2, 60, 0, 0.1, p => { p.part('boing', p.vary(0.05)); p.part('dust', 1, 0.6); }],
+    land: [0.41, 0, 90, 0, 0, p => p.part('dust', p.vary(0.14))],
     step: [0.22, 0, 70, 0, 0, p => p.part('paw', p.vary(0.2), 0.8 + rnd() * 0.3)],
     coin: [0.63, 2, 35, 0, 0.15, p => {
       coinRun = p.now - lastCoin < 0.75 ? coinRun + 1 : 0; lastCoin = p.now;
@@ -169,18 +175,18 @@ const Sound = (() => {
     shield: [0.40, 2, 80, 0.15, 0.4, p => { for (let i = 0; i < 6; i++) p.note('harp', i + 2, 0.8, i * 0.045); p.note('glock', 10, 0.5, 0.27); p.part('shimmer', 1, 0.35, 0.1); }],
     relic: [0.41, 3, 150, 0.45, 0.6, p => { [0, 2, 4, 5, 7, 9].forEach((s, i) => { p.note('glock', s + 3, 0.7, i * 0.085); p.note('harp', s, 0.8, i * 0.085); }); p.note('bell', 5, 0.55, 0.5); p.part('shimmer', 1, 0.6, 0.2); }],
     checkpoint: [0.45, 2, 150, 0.2, 0.35, p => { p.part('whoosh', 1.5, 0.45); p.note('bell', 3, 0.8, 0.04); p.note('bell', 5, 1, 0.17); p.note('glock', 10, 0.4, 0.17); }],
-    stomp: [1.00, 2, 50, 0, 0, p => { p.part('thud', p.vary(0.06)); p.part('squash', p.vary(0.1), 0.8); }],
-    hit: [1.07, 3, 80, 0.4, 0, p => { p.part('ouch', p.vary(0.05)); p.part('thud', 0.9, 0.7); }],
-    bossHit: [1.04, 3, 60, 0.3, 0.15, p => { p.part('smack', p.vary(0.05)); p.part('squash', 0.7, 0.4, 0.02); }],
+    stomp: [0.87, 2, 50, 0, 0, p => { p.part('thud', p.vary(0.06)); p.part('squash', p.vary(0.1), 0.8); }],
+    hit: [0.74, 3, 80, 0.4, 0, p => { p.part('ouch', p.vary(0.05)); p.part('thud', 0.9, 0.7); }],
+    bossHit: [0.84, 3, 60, 0.3, 0.15, p => { p.part('smack', p.vary(0.05)); p.part('squash', 0.7, 0.4, 0.02); }],
     bossDefeat: [0.76, 3, 300, 0.12, 0.35, p => {
       if (!/ending|buggy|scrapbook/.test(p.scene)) { p.key = 60; p.scale = SCALE.major; } // the victory tune follows, and it is in C
       p.part('smack', 0.8, 0.7); [0, 2, 3, 5].forEach((s, i) => { p.note('brass', s, 0.62, i * 0.1, i < 3 ? 0.11 : 0.6); p.note('glock', s + 5, 0.4, i * 0.1); }); p.note('timp', -5, 0.8, 0.3); p.part('shimmer', 1, 0.5, 0.3); }],
     clang: [0.63, 2, 80, 0.1, 0.25, p => p.part('clang', p.vary(0.05))],
     crumble: [0.57, 1, 90, 0, 0, p => p.part('crack', p.vary(0.12))],
     whoosh: [0.26, 1, 150, 0, 0.1, p => p.part('whoosh', p.vary(0.14))],
-    throw: [0.39, 1, 60, 0, 0, p => p.part('swish', p.vary(0.12))],
+    throw: [0.33, 1, 60, 0, 0, p => p.part('swish', p.vary(0.12))],
     charge: [0.64, 2, 120, 0, 0, p => p.part('growl', p.vary(0.05))],
-    warn: [0.49, 2, 160, 0, 0, p => { p.note('chip', 8, 0.8, 0, 0.07); p.note('chip', 8, 1, 0.13, 0.09); }],
+    warn: [0.43, 2, 450, 0, 0, p => { p.note('chip', 8, 0.8, 0, 0.07); p.note('chip', 8, 1, 0.13, 0.09); }],
     rage: [0.79, 3, 400, 0.4, 0.3, p => { p.part('roar', p.vary(0.04)); p.part('thunder', 1.7, 0.35); }],
     splash: [0.47, 2, 120, 0, 0.15, p => p.part('splash', p.vary(0.08))],
     cheer: [0.49, 2, 500, 0.2, 0.2, p => p.part('cheer', p.vary(0.04))],
@@ -191,7 +197,7 @@ const Sound = (() => {
     paint: [0.36, 1, 90, 0, 0.05, p => p.part('paint', p.vary(0.14))],
     spray: [0.32, 1, 60, 0, 0, p => p.part('swish', 0.8 * p.vary(0.12))],
     splat: [0.56, 1, 60, 0, 0.1, p => { p.part('squash', 1.3 * p.vary(0.1)); p.part('splash', 1.7, 0.6); }],
-    steam: [0.22, 1, 120, 0, 0.1, p => p.part('steam', p.vary(0.08))],
+    steam: [0.22, 1, 450, 0, 0.1, p => p.part('steam', p.vary(0.08))],
     thunder: [1.20, 2, 400, 0.25, 0.3, p => p.part('thunder', p.vary(0.1))],
   };
 
@@ -597,7 +603,7 @@ const Sound = (() => {
   const openingReady = id => opening(id).every(n => bank.has(n.key));
   function tick() {
     if (document.hidden) return;
-    if (want || (rig && !muted)) computeSome(3);
+    if (want || (rig && !muted)) computeSome(playing || !rig ? 3 : 8); // hurry only while there is nothing to hear yet
     if (!rig || rig.ctx.state !== 'running') return;
     const ctx = rig.ctx, now = ctx.currentTime;
     if (now === clockSeen) { if (++clockStuck > 50) { clockStuck = -500; const p = ctx.suspend(); if (p && p.then) p.then(() => ctx.resume()).catch(() => {}); } } else { clockSeen = now; clockStuck = 0; } // some phones stop the clock after a call
@@ -619,7 +625,7 @@ const Sound = (() => {
   }
 
   // --- Effects ---------------------------------------------------------------
-  const live = [], lastPlayed = {};
+  const live = [], lastPlayed = {}, worn = {};
   function effect(type) {
     const def = FX.hasOwnProperty(type) && FX[type];
     if (!def || !rig || rig.ctx.state !== 'running') return;
@@ -632,7 +638,9 @@ const Sound = (() => {
       const g = live.splice(k, 1)[0].out.gain; g.cancelScheduledValues(now); g.setTargetAtTime(0, now, 0.012);
     }
     lastPlayed[type] = now;
-    const out = rig.gain(vol, rig.fx), tune = TUNES[split(scene)[0]];
+    let ease = 1;
+    if (WEARY[type]) { const [rest, floor] = WEARY[type], w = worn[type] || (worn[type] = { n: 0, at: now }); w.n *= Math.exp((w.at - now) / rest); w.at = now; ease = Math.max(floor, Math.pow(0.72, w.n)); w.n++; }
+    const out = rig.gain(vol * ease, rig.fx), tune = TUNES[split(scene)[0]];
     if (echo) out.connect(rig.gain(echo, rig.wetFx));
     let until = now;
     const p = {

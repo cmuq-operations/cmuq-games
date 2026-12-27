@@ -31,7 +31,7 @@ function keycap(text, x, y, h = 40) { // centred on x, y; returns its width
 // --- What each city brings to every screen: colours, a woven border and some manners -----
 // `poster` [size, x, y] and `face` [size, x, y] frame a boss who is not built like the others
 const FLAVOUR = {
-  doha: { ribbon: ['#ff8f5e', '#a81e4c'], stage: ['#e2596a', '#7d1238'], ink: '#96193f', hello: 'Marhaba!', note: 'Education City', thanks: 'Shukran, Doha!', rest: 'Even camels take a rest.' },
+  doha: { ribbon: ['#ff8f5e', '#a81e4c'], stage: ['#e2596a', '#7d1238'], ink: '#96193f', hello: 'Marhaba!', note: 'Education City', thanks: 'Shukran, Doha!', rest: 'Even falcons come in to land.' },
   kigali: { ribbon: ['#58b95c', '#14653a'], stage: ['#46b25c', '#0f5a32'], ink: '#1c743a', hello: 'Murakaza neza!', note: 'Kigali Innovation City', thanks: 'Murakoze, Kigali!', rest: 'A thousand hills, one more try.' },
   valley: { ribbon: ['#49aef0', '#1b4fa6'], stage: ['#3a9ae8', '#143f8c'], ink: '#1c59b0', hello: 'Hello, world!', note: 'Moffett Field', thanks: 'Shipped!', rest: 'Fail fast, then try again.' },
   miami: { ribbon: ['#ff78b4', '#b5157a'], stage: ['#ff68ae', '#8d1275'], ink: '#bb1a78', hello: '\u00a1Bienvenidos!', thanks: '\u00a1Gracias, Miami!', rest: 'Shake off the sand.', note: 'Planned campus', win: 'SPRING BREAK IS OVER!', poster: [2.55, 46, -52], face: [1.02, 22, -160] },
@@ -527,7 +527,7 @@ function drawVictory() {
   ctx.save(); roundPath(ctx, x + 14, y + 14, w - 28, h - 28, 10); ctx.lineWidth = 17; ctx.strokeStyle = tartanFill(ctx); ctx.stroke(); ctx.restore(); ctx.strokeStyle = '#c99a2e'; ctx.lineWidth = 3; roundPath(ctx, x + 31, y + 31, w - 62, h - 62, 6); ctx.stroke(); ctx.lineWidth = 1.2; roundPath(ctx, x + 38, y + 38, w - 76, h - 76, 4); ctx.stroke();
   for (const mx of [0, 1]) for (const my of [0, 1]) { const cx = x + 31 + mx * (w - 62), cy = y + 31 + my * (h - 62); disc(ctx, '#a8741c', cx, cy, 19); disc(ctx, rad(ctx, cx - 5, cy - 6, 24, '#fff3c0', '#ffc93c', '#c68a1c'), cx, cy, 17); paw(ctx, cx, cy - 1, 0.75, '#8a5205'); }
   { const cx = W / 2 - 6, cy = y + 318; for (let i = 0; i < 24; i++) { const a = i / 24 * TAU; poly(ctx, 'rgba(240,180,60,.10)', cx, cy, cx + Math.cos(a) * 270, cy + Math.sin(a) * 210, cx + Math.cos(a + 0.13) * 270, cy + Math.sin(a + 0.13) * 210); } }
-  label('GRADUATED!', W / 2, y + 126, 100, RED, { font: FD }); label('Scotty has visited every campus and earned the grade of', W / 2, y + 174, 31, '#5b4a75', { max: 1100 });
+  label('GRADUATED!', W / 2, y + 126, 100, RED, { font: FD }); label('Scotty has visited every city and earned the grade of', W / 2, y + 174, 31, '#5b4a75', { max: 1100 });
   // Scotty, class of this year
   const lx = x + 236; disc(ctx, 'rgba(90,60,20,.16)', lx - 6, y + 456, 120, 13); gradScotty(lx - 14, y + 456, 2.35, { pant: true });
   { const c = 'CLASS OF ' + diploma.year, ry = y + 474; for (const m of [-1, 1]) poly(ctx, '#7d0a20', lx + m * 108, ry + 10, lx + m * 158, ry + 10, lx + m * 142, ry + 31, lx + m * 158, ry + 52, lx + m * 108, ry + 52); box(ctx, lin(ctx, 0, ry, 0, ry + 46, '#e2203f', '#a50f28'), lx - 130, ry, 260, 46, 5); label(c, lx, ry + 34, 31, '#fff', { font: FD, max: 240 }); }

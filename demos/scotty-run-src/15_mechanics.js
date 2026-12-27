@@ -27,6 +27,10 @@ function ventState(v) { // 'off', 'warn' (about to blow) or 'on'
 function updateMechanics() {
   levelClock++;
   moveMovers();
+  for (const v of vents) if (onScreen(v.x, T, 0)) { // heard before it is felt
+    const k = (levelClock + v.phase) % VENT_PERIOD;
+    if (k === VENT_PERIOD - VENT_WARN + 1) playSound('warn'); else if (k === 0) playSound('steam');
+  }
   const ride = player.ride;
   if (ride && !player.dead && gameMode !== 2) { // carried along
     if (ride.dx) {

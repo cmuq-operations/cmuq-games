@@ -77,7 +77,7 @@
 </style>
 </head>
 <body>
-<canvas id="game" role="img" aria-label="Scotty Run, a platform game. Arrow keys move, Space jumps, Escape pauses, M mutes. On the title screen, Left and Right choose Normal, Assist or Invincible mode.">Scotty Run needs a browser with canvas support.</canvas>
+<canvas id="game" role="img" aria-label="Scotty Run, a platform game. Arrow keys move, Space jumps, Escape pauses, M mutes. On the title screen, Left and Right choose Normal, Assist or Invincible mode, and C continues a saved journey. L opens the scrapbook from the title or pause screen.">Scotty Run needs a browser with canvas support.</canvas>
 <div class="pad sys"><button data-key="Escape" aria-label="Pause">II</button><button data-key="KeyM" id="muteBtn" aria-label="Mute sound">SND</button></div>
 <div class="pad move"><button data-key="ArrowLeft" aria-label="Move left">&#9664;&#xFE0E;</button><button data-key="ArrowRight" aria-label="Move right">&#9654;&#xFE0E;</button></div>
 <div class="menu" aria-live="polite"></div>
@@ -690,6 +690,7 @@ function updatePlayer() {
       assistBossHits = 0;
       spawnBoss();
       bossIntroTimer = 60;
+      playSound('thunder');
     } else {
       gameState = 'levelComplete';
       levelIntroTimer = 130;
@@ -712,6 +713,7 @@ function continueJourney() {
 }
 
 function startLevel(idx) {
+  if (idx !== currentLevel) clearSprites(); // small pictures of the last city are no longer needed
   loadLevel(idx);
   levelClock = 0;
   initEntities();
@@ -924,6 +926,7 @@ function updateBoss() {
 
 // Throw something. Options: vx, vy, gravity, bounces (off the ground), w, h, life, kind (for the painter), x, y
 function bossShoot(o) {
+  playSound('throw');
   bossProjectiles.push({
     x: boss.x + boss.w / 2 - 12, y: boss.y + boss.h / 2 - 12, vx: 0, vy: 0, gravity: 0, bounces: 0,
     w: 24, h: 24, life: 220, kind: 0, age: 0, ...o,
@@ -1072,6 +1075,10 @@ function ventState(v) { // 'off', 'warn' (about to blow) or 'on'
 function updateMechanics() {
   levelClock++;
   moveMovers();
+  for (const v of vents) if (onScreen(v.x, T, 0)) { // heard before it is felt
+    const k = (levelClock + v.phase) % VENT_PERIOD;
+    if (k === VENT_PERIOD - VENT_WARN + 1) playSound('warn'); else if (k === 0) playSound('steam');
+  }
   const ride = player.ride;
   if (ride && !player.dead && gameMode !== 2) { // carried along
     if (ride.dx) {
@@ -1375,21 +1382,24 @@ const Sound = (() => {
   };
 
   // --- Sampled parts of the effects: [seconds, r => t => sample] -------------
+  // Phones reproduce little below 450 Hz, so every low sound also has something to say between 700 and 2500 Hz
   const PARTS = {
-    jump: [0.2, r => { const o = osc(r), f = filter(r); return t => (0.8 * o(250 + 420 * Math.pow(Math.min(t / 0.15, 1), 0.7), true) * ad(t, 0.006, 0.06)) + 0.2 * f(noise(), 900 + 6000 * t, 1, 1) * ad(t, 0.02, 0.04); }],
+    jump: [0.2, r => { const o = osc(r), f = filter(r); const p = osc(r); return t => ((0.8 * o(250 + 420 * Math.pow(Math.min(t / 0.15, 1), 0.7), true) + 0.4 * p(500 + 840 * Math.pow(Math.min(t / 0.15, 1), 0.7))) * ad(t, 0.006, 0.06)) + 0.2 * f(noise(), 900 + 6000 * t, 1, 1) * ad(t, 0.02, 0.04); }],
     doubleJump: [0.26, r => { const o = osc(r), p = osc(r), f = filter(r); return t => 0.65 * o(420 + 620 * Math.pow(Math.min(t / 0.16, 1), 0.6), true) * ad(t, 0.005, 0.055) + 0.18 * p(1560 + 2200 * t) * ad(t - 0.05, 0.01, 0.05) + 0.3 * f(noise(), 1800 + 9000 * t, 1.2, 1) * ad(t, 0.05, 0.06); }],
     thud: [0.24, r => { const o = osc(r), f = filter(r); return t => o(54 + 150 * Math.exp(-t * 30)) * ad(t, 0.002, 0.06) + 0.5 * f(noise(), 700 * Math.exp(-t * 14) + 160, 0.8, 0) * ad(t, 0.001, 0.04); }],
-    squash: [0.24, r => { const o = osc(r), f = filter(r); return t => 0.55 * o(t < 0.07 ? 330 - 2600 * t : 150 + 2900 * (t - 0.07), true) * ad(t, 0.003, 0.09) + 0.4 * f(noise(), 1500 - 4000 * t, 1.4, 1) * ad(t, 0.001, 0.03); }],
+    squash: [0.24, r => { const o = osc(r), p = osc(r), f = filter(r); return t => { const h = t < 0.07 ? 330 - 2600 * t : 150 + 2900 * (t - 0.07); return 0.55 * o(h, true) * ad(t, 0.003, 0.09) + 0.4 * p(h * 3) * ad(t, 0.004, 0.09) + 1.1 * f(noise(), 1700 - 3500 * t, 1.1, 1) * ad(t, 0.001, 0.035); }; }],
     ouch: [0.36, r => { const o = osc(r), p = osc(r), f = filter(r), g = filter(r); return t => { const h = 430 * Math.exp(-t * 3.6) * (1 + 0.05 * Math.sin(t * 95)); return 0.7 * f(o(h, true) + 0.5 * p(h * 1.5, true), 1700, 0.8, 0) * ad(t, 0.004, 0.11) + 0.7 * g(noise(), 1300, 0.9, 1) * ad(t, 0.001, 0.018); }; }],
-    smack: [0.4, r => { const o = osc(r), p = osc(r), f = filter(r), g = filter(r); return t => o(48 + 190 * Math.exp(-t * 24)) * ad(t, 0.002, 0.1) + 0.35 * p(210 - 260 * t, true) * ad(t, 0.004, 0.07) + 0.8 * f(noise(), 2100 * Math.exp(-t * 12) + 250, 0.9, 0) * ad(t, 0.001, 0.05) + 0.25 * g(noise(), 3600, 1, 1) * ad(t, 0.001, 0.012); }],
+    smack: [0.4, r => { const o = osc(r), p = osc(r), q = osc(r), f = filter(r), g = filter(r); return t => o(48 + 190 * Math.exp(-t * 24)) * ad(t, 0.002, 0.1) + 0.35 * p(210 - 260 * t, true) * ad(t, 0.004, 0.07) + 0.8 * f(noise(), 2100 * Math.exp(-t * 12) + 250, 0.9, 0) * ad(t, 0.001, 0.05) + 0.45 * q(1020 * Math.exp(-t * 2.4), true) * ad(t, 0.002, 0.07) + 0.9 * g(noise(), 1900, 0.9, 1) * ad(t, 0.001, 0.04); }],
     boing: [0.5, r => { const o = osc(r), p = osc(r); return t => { const h = (190 + 520 * Math.min(t / 0.2, 1)) * (1 + 0.16 * Math.exp(-t * 7) * Math.sin(TAU * 19 * t)); return (0.8 * o(h, true) + 0.25 * p(h * 2.01)) * ad(t, 0.005, 0.13); }; }],
     crack: [0.6, r => { const f = filter(r), g = filter(r); let e = 0; return t => { if (rnd() < 104 * Math.exp(-t * 5) / r) e = 0.5 + rnd() * 0.5; e *= 1 - 150 / r; return Math.tanh(2.2 * f(noise(), 900 + 700 * e, 1.1, 1) * e) + 0.7 * g(noise(), 190, 0.9, 0) * ad(t, 0.03, 0.16); }; }],
     whoosh: [0.55, r => { const f = filter(r), g = filter(r); return t => { const k = Math.sin(Math.PI * Math.min(t / 0.55, 1)); return (f(noise(), 350 + 1500 * k, 1.6, 1) + 0.25 * g(noise(), 2600 + 1500 * k, 1.2, 1)) * k * k; }; }],
     swish: [0.24, r => { const f = filter(r), o = osc(r); return t => f(noise(), 900 + 9000 * t, 2, 1) * ad(t, 0.05, 0.045) + 0.18 * o(300 + 1700 * t, true) * ad(t, 0.02, 0.05); }],
-    growl: [0.6, r => { const o = osc(r), p = osc(r), f = filter(r); return t => { const k = t / 0.6; return f(o(82 + 150 * k * k, true) + 0.6 * p(124 + 226 * k * k, true) + 0.25 * noise(), 420 + 1500 * k, 1.8, 0) * (0.65 + 0.35 * Math.sin(TAU * (9 * t + 14 * t * t))) * Math.min(1, t * 9) * Math.min(1, (0.6 - t) * 14); }; }],
+    growl: [0.6, r => { const o = osc(r), p = osc(r), f = filter(r), g = filter(r); return t => { // a spring being wound: the rumble, and a ratchet that small speakers can carry
+      const k = t / 0.6, beat = Math.sin(TAU * (9 * t + 14 * t * t)), body = f(o(82 + 150 * k * k, true) + 0.6 * p(124 + 226 * k * k, true) + 0.25 * noise(), 420 + 1500 * k, 1.8, 0) * (0.65 + 0.35 * beat);
+      return (body + 1.5 * g(noise(), 950 + 1150 * k, 2.2, 1) * Math.pow(Math.max(0, beat), 2)) * Math.min(1, t * 9) * Math.min(1, (0.6 - t) * 14); }; }],
     roar: [1.1, r => { const o = osc(r), p = osc(r), f = filter(r), g = filter(r), n = filter(r); return t => { const h = 92 + 46 * Math.sin(Math.min(t / 0.9, 1) * Math.PI) + 5 * Math.sin(t * 160), x = o(h, true) + 0.7 * p(h * 1.51, true) + 0.7 * noise(), e = Math.min(1, t * 14) * Math.min(1, (1.1 - t) * 3); return (f(x, 480 + 500 * Math.sin(Math.min(t, 1) * Math.PI), 3, 1) * 1.4 + g(x, 1250, 3, 1) * 0.5 + n(x, 220, 0.8, 0) * 0.6) * e; }; }],
     clang: [1.1, r => { const d = new Float32Array(Math.ceil(1.1 * r)); for (const [f, a, t] of [[523, 0.5, 0.9], [811, 0.6, 0.75], [1290, 0.7, 0.6], [1873, 0.45, 0.45], [2710, 0.4, 0.3], [3920, 0.25, 0.18], [5230, 0.15, 0.1]]) ring(d, r, f, a, t); puff(d, r, 0.8, 3800, 0.9, 0.006); return t => d[Math.round(t * r)]; }],
-    dust: [0.16, r => { const o = osc(r), f = filter(r); return t => 0.8 * o(62 + 70 * Math.exp(-t * 45)) * ad(t, 0.003, 0.03) + 0.5 * f(noise(), 620, 0.8, 0) * ad(t, 0.004, 0.03); }],
+    dust: [0.16, r => { const o = osc(r), f = filter(r), g = filter(r); return t => 0.8 * o(62 + 70 * Math.exp(-t * 45)) * ad(t, 0.003, 0.03) + 0.5 * f(noise(), 620, 0.8, 0) * ad(t, 0.004, 0.03) + 0.35 * g(noise(), 1300, 0.9, 1) * ad(t, 0.003, 0.022); }],
     paw: [0.07, r => { const o = osc(r), f = filter(r); return t => 0.5 * o(150 - 500 * t) * ad(t, 0.002, 0.012) + 0.5 * f(noise(), 1500, 0.9, 1) * ad(t, 0.001, 0.009); }],
     splash: [0.95, r => { const f = filter(r), g = filter(r), drops = []; for (let i = 0; i < 9; i++) drops.push({ at: 0.12 + rnd() * 0.55, f: 480 + rnd() * 900, o: osc(r), a: 0.12 + rnd() * 0.16 }); return t => { let x = f(noise(), 700 + 3200 * Math.exp(-t * 6), 0.8, 1) * ad(t, 0.012, 0.16) + 0.6 * g(noise(), 300, 0.8, 0) * ad(t, 0.004, 0.07); for (const p of drops) if (t > p.at) { const s = t - p.at; if (s < 0.12) x += p.a * p.o(p.f * (1 + s * 7)) * ad(s, 0.003, 0.022); } return x; }; }],
     cheer: [1.9, r => { const f = [filter(r), filter(r), filter(r)], g = filter(r), folk = []; let clap = 0, sway = 0; for (let i = 0; i < 11; i++) folk.push({ o: osc(r), f: 210 + rnd() * 330, at: rnd() * 0.3, w: 4 + rnd() * 3, up: 0.25 + rnd() * 0.5 }); return t => { let v = 0; for (const p of folk) { const s = t - p.at; if (s > 0) v += p.o(p.f * (1 + p.up * Math.min(s * 2.4, 1) - 0.12 * s) * (1 + 0.02 * Math.sin(s * p.w * 6)), true); } sway += (rnd() - 0.5 - sway * 0.02) * 0.03; if (rnd() < 34 / r) clap = 0.6 + rnd() * 0.4; clap *= 1 - 120 / r; const x = v * 0.11 + noise() * 0.5; return (f[0](x, 760, 2.6, 1) + 0.8 * f[1](x, 1180, 3, 1) + 0.35 * f[2](x, 2700, 2, 1)) * (0.85 + sway) * Math.min(1, t * 7) * Math.min(1, (1.9 - t) * 1.1) + 0.35 * g(noise(), 1500, 1.2, 1) * clap * Math.min(1, (1.9 - t) * 1.3); }; }],
@@ -1398,7 +1408,7 @@ const Sound = (() => {
     page: [0.42, r => { const f = filter(r), g = filter(r); let c = 0; return t => { if (rnd() < 90 / r) c = rnd(); c *= 1 - 700 / r; const k = Math.sin(Math.PI * Math.min(t / 0.3, 1)); return f(noise(), 2100 + 3400 * k, 1.1, 1) * (0.55 * k * k + 0.5 * c * (1 - t / 0.42)) + 0.6 * g(noise(), 1500, 1, 1) * ad(t - 0.29, 0.004, 0.02); }; }],
     paint: [0.42, r => { const f = filter(r), o = osc(r); return t => { const k = Math.sin(Math.PI * t / 0.42), w = 0.6 + 0.4 * Math.sin(TAU * (6 * t + 9 * t * t)); return f(noise(), 700 + 1500 * k * w, 2.4, 1) * k * w + 0.14 * o(260 + 240 * w) * k * w; }; }],
     steam: [0.95, r => { const f = filter(r), g = filter(r); return t => (f(noise(), 5200 - 1800 * t, 0.9, 1) + 0.4 * g(noise(), 1300, 1, 1)) * Math.min(1, t * 22) * Math.pow(Math.max(0, 1 - t / 0.95), 1.4) * (0.9 + 0.1 * Math.sin(t * 130)); }],
-    thunder: [2.8, r => { const f = filter(r), g = filter(r), h = filter(r), rolls = []; for (let i = 0; i < 7; i++) rolls.push([0.08 + rnd() * 1.4, 0.35 + rnd() * 0.65]); let b = 0; return t => { b = b * 0.985 + noise() * 0.15; let e = 0.25 * ad(t, 0.02, 0.9); for (const [at, a] of rolls) e += a * ad(t - at, 0.07, 0.24) * 0.6; return (f(b * 3, 170, 0.8, 0) * 1.5 + 0.35 * g(noise(), 420, 0.8, 0)) * e * Math.min(1, (2.8 - t) * 2) + 0.5 * h(noise(), 1900, 0.7, 1) * ad(t, 0.002, 0.045); }; }],
+    thunder: [2.8, r => { const f = filter(r), g = filter(r), h = filter(r), rolls = []; for (let i = 0; i < 7; i++) rolls.push([0.08 + rnd() * 1.4, 0.35 + rnd() * 0.65]); let b = 0; return t => { b = b * 0.985 + noise() * 0.15; let e = 0.25 * ad(t, 0.02, 0.9); for (const [at, a] of rolls) e += a * ad(t - at, 0.07, 0.24) * 0.6; return (f(b * 3, 170, 0.8, 0) * 1.5 + 0.35 * g(noise(), 420, 0.8, 0)) * e * Math.min(1, (2.8 - t) * 2) + h(noise(), 1300, 0.6, 1) * (2 * ad(t, 0.002, 0.08) + 1.6 * e * e) * Math.min(1, (2.8 - t) * 2); }; }],
     shimmer: [1.3, r => { const d = new Float32Array(Math.ceil(1.3 * r)); for (let i = 0; i < 26; i++) ring(d, r, 2600 + rnd() * 6000, 0.12, 0.35 + rnd() * 0.3, rnd() * 0.7); return t => d[Math.floor(t * r)] * Math.min(1, (1.3 - t) * 4); }],
   };
   for (const name in PARTS) VOICES['x' + name] = { sec: PARTS[name][0], rate: /thunder|engine|roar|cheer/.test(name) ? 22050 : /smack|splash|crack/.test(name) ? 32000 : 44100, make: (d, r) => { const fn = PARTS[name][1](r); for (let i = 0; i < d.length; i++) d[i] = fn(i / r); } };
@@ -1407,11 +1417,14 @@ const Sound = (() => {
   // p.part(name, pitch, gain, delay) plays a sample; p.note(voice, step, gain, delay, length) plays a note of the scene's own scale,
   // so coins, relics and flags are always in tune with the music
   let coinRun = 0, lastCoin = -9;
+  // Sounds that can come round again and again (four vents on one screen, a boss throwing a handful) are clear the first time,
+  // then step back, and recover after a rest: [seconds to recover, quietest they get]
+  const WEARY = { warn: [5, 0.45], steam: [5, 0.4], throw: [1.5, 0.45], whoosh: [2.5, 0.45], land: [1, 0.5] };
   const FX = {
     jump: [0.56, 1, 40, 0, 0, p => p.part('jump', p.vary(0.07))],
     doubleJump: [0.51, 1, 40, 0, 0.1, p => p.part('doubleJump', p.vary(0.07))],
-    bounce: [0.69, 2, 60, 0, 0.1, p => { p.part('boing', p.vary(0.05)); p.part('dust', 1, 0.6); }],
-    land: [0.42, 0, 90, 0, 0, p => p.part('dust', p.vary(0.14))],
+    bounce: [0.68, 2, 60, 0, 0.1, p => { p.part('boing', p.vary(0.05)); p.part('dust', 1, 0.6); }],
+    land: [0.41, 0, 90, 0, 0, p => p.part('dust', p.vary(0.14))],
     step: [0.22, 0, 70, 0, 0, p => p.part('paw', p.vary(0.2), 0.8 + rnd() * 0.3)],
     coin: [0.63, 2, 35, 0, 0.15, p => {
       coinRun = p.now - lastCoin < 0.75 ? coinRun + 1 : 0; lastCoin = p.now;
@@ -1421,18 +1434,18 @@ const Sound = (() => {
     shield: [0.40, 2, 80, 0.15, 0.4, p => { for (let i = 0; i < 6; i++) p.note('harp', i + 2, 0.8, i * 0.045); p.note('glock', 10, 0.5, 0.27); p.part('shimmer', 1, 0.35, 0.1); }],
     relic: [0.41, 3, 150, 0.45, 0.6, p => { [0, 2, 4, 5, 7, 9].forEach((s, i) => { p.note('glock', s + 3, 0.7, i * 0.085); p.note('harp', s, 0.8, i * 0.085); }); p.note('bell', 5, 0.55, 0.5); p.part('shimmer', 1, 0.6, 0.2); }],
     checkpoint: [0.45, 2, 150, 0.2, 0.35, p => { p.part('whoosh', 1.5, 0.45); p.note('bell', 3, 0.8, 0.04); p.note('bell', 5, 1, 0.17); p.note('glock', 10, 0.4, 0.17); }],
-    stomp: [1.00, 2, 50, 0, 0, p => { p.part('thud', p.vary(0.06)); p.part('squash', p.vary(0.1), 0.8); }],
-    hit: [1.07, 3, 80, 0.4, 0, p => { p.part('ouch', p.vary(0.05)); p.part('thud', 0.9, 0.7); }],
-    bossHit: [1.04, 3, 60, 0.3, 0.15, p => { p.part('smack', p.vary(0.05)); p.part('squash', 0.7, 0.4, 0.02); }],
+    stomp: [0.87, 2, 50, 0, 0, p => { p.part('thud', p.vary(0.06)); p.part('squash', p.vary(0.1), 0.8); }],
+    hit: [0.74, 3, 80, 0.4, 0, p => { p.part('ouch', p.vary(0.05)); p.part('thud', 0.9, 0.7); }],
+    bossHit: [0.84, 3, 60, 0.3, 0.15, p => { p.part('smack', p.vary(0.05)); p.part('squash', 0.7, 0.4, 0.02); }],
     bossDefeat: [0.76, 3, 300, 0.12, 0.35, p => {
       if (!/ending|buggy|scrapbook/.test(p.scene)) { p.key = 60; p.scale = SCALE.major; } // the victory tune follows, and it is in C
       p.part('smack', 0.8, 0.7); [0, 2, 3, 5].forEach((s, i) => { p.note('brass', s, 0.62, i * 0.1, i < 3 ? 0.11 : 0.6); p.note('glock', s + 5, 0.4, i * 0.1); }); p.note('timp', -5, 0.8, 0.3); p.part('shimmer', 1, 0.5, 0.3); }],
     clang: [0.63, 2, 80, 0.1, 0.25, p => p.part('clang', p.vary(0.05))],
     crumble: [0.57, 1, 90, 0, 0, p => p.part('crack', p.vary(0.12))],
     whoosh: [0.26, 1, 150, 0, 0.1, p => p.part('whoosh', p.vary(0.14))],
-    throw: [0.39, 1, 60, 0, 0, p => p.part('swish', p.vary(0.12))],
+    throw: [0.33, 1, 60, 0, 0, p => p.part('swish', p.vary(0.12))],
     charge: [0.64, 2, 120, 0, 0, p => p.part('growl', p.vary(0.05))],
-    warn: [0.49, 2, 160, 0, 0, p => { p.note('chip', 8, 0.8, 0, 0.07); p.note('chip', 8, 1, 0.13, 0.09); }],
+    warn: [0.43, 2, 450, 0, 0, p => { p.note('chip', 8, 0.8, 0, 0.07); p.note('chip', 8, 1, 0.13, 0.09); }],
     rage: [0.79, 3, 400, 0.4, 0.3, p => { p.part('roar', p.vary(0.04)); p.part('thunder', 1.7, 0.35); }],
     splash: [0.47, 2, 120, 0, 0.15, p => p.part('splash', p.vary(0.08))],
     cheer: [0.49, 2, 500, 0.2, 0.2, p => p.part('cheer', p.vary(0.04))],
@@ -1443,7 +1456,7 @@ const Sound = (() => {
     paint: [0.36, 1, 90, 0, 0.05, p => p.part('paint', p.vary(0.14))],
     spray: [0.32, 1, 60, 0, 0, p => p.part('swish', 0.8 * p.vary(0.12))],
     splat: [0.56, 1, 60, 0, 0.1, p => { p.part('squash', 1.3 * p.vary(0.1)); p.part('splash', 1.7, 0.6); }],
-    steam: [0.22, 1, 120, 0, 0.1, p => p.part('steam', p.vary(0.08))],
+    steam: [0.22, 1, 450, 0, 0.1, p => p.part('steam', p.vary(0.08))],
     thunder: [1.20, 2, 400, 0.25, 0.3, p => p.part('thunder', p.vary(0.1))],
   };
 
@@ -1849,7 +1862,7 @@ const Sound = (() => {
   const openingReady = id => opening(id).every(n => bank.has(n.key));
   function tick() {
     if (document.hidden) return;
-    if (want || (rig && !muted)) computeSome(3);
+    if (want || (rig && !muted)) computeSome(playing || !rig ? 3 : 8); // hurry only while there is nothing to hear yet
     if (!rig || rig.ctx.state !== 'running') return;
     const ctx = rig.ctx, now = ctx.currentTime;
     if (now === clockSeen) { if (++clockStuck > 50) { clockStuck = -500; const p = ctx.suspend(); if (p && p.then) p.then(() => ctx.resume()).catch(() => {}); } } else { clockSeen = now; clockStuck = 0; } // some phones stop the clock after a call
@@ -1871,7 +1884,7 @@ const Sound = (() => {
   }
 
   // --- Effects ---------------------------------------------------------------
-  const live = [], lastPlayed = {};
+  const live = [], lastPlayed = {}, worn = {};
   function effect(type) {
     const def = FX.hasOwnProperty(type) && FX[type];
     if (!def || !rig || rig.ctx.state !== 'running') return;
@@ -1884,7 +1897,9 @@ const Sound = (() => {
       const g = live.splice(k, 1)[0].out.gain; g.cancelScheduledValues(now); g.setTargetAtTime(0, now, 0.012);
     }
     lastPlayed[type] = now;
-    const out = rig.gain(vol, rig.fx), tune = TUNES[split(scene)[0]];
+    let ease = 1;
+    if (WEARY[type]) { const [rest, floor] = WEARY[type], w = worn[type] || (worn[type] = { n: 0, at: now }); w.n *= Math.exp((w.at - now) / rest); w.at = now; ease = Math.max(floor, Math.pow(0.72, w.n)); w.n++; }
+    const out = rig.gain(vol * ease, rig.fx), tune = TUNES[split(scene)[0]];
     if (echo) out.connect(rig.gain(echo, rig.wetFx));
     let until = now;
     const p = {
@@ -3194,7 +3209,7 @@ function paintCharger(g, e, rim) {
 
 // --- After the stomp: a short comic exit, harmless and out of the way -------------------
 const CAST_EXIT = 58;
-const CAST_QUIPS = { deadline: ['SNOOZED!', 'EXTENDED!', 'SUBMITTED!'], profRedPen: ['CURVED!', 'FULL MARKS!', 'DISMISSED!'], flyer: ['INBOX ZERO!', 'ARCHIVED!', 'UNSUBSCRIBED!'], charger: ['DECAF!', 'SPILLED!', 'NAP TIME!'] };
+const CAST_QUIPS = { deadline: ['SNOOZED!', 'EXTENDED!', 'SUBMITTED!'], profRedPen: ['CURVED!', 'FULL CREDIT!', 'DISMISSED!'], flyer: ['INBOX ZERO!', 'ARCHIVED!', 'UNSUBSCRIBED!'], charger: ['DECAF!', 'SPILLED!', 'NAP TIME!'] };
 let castStomps = 0;
 function castQuip(e) { const q = CAST_QUIPS[e.type] || ['NICE!']; return q[(castStomps - 1) % q.length]; }
 function castStomped(e) { // called once, at the moment of the stomp
@@ -4680,12 +4695,17 @@ function kglDrumSound(n, combo) { // skin and body: a falling tone with a slap o
   const out = soundOut(); if (!out) return;
   try {
     const t = audioCtx.currentTime, f = { 1: 174.6, 2: 130.8, 3: 87.3 }[n] * [1, 1.122, 1.26, 1.498, 1.682, 2][Math.min(5, combo)];
-    for (const [type, a, b, v, len] of [['sine', f * 1.9, f, 0.34, 0.42], ['triangle', f * 3.1, f * 1.5, 0.1, 0.12]]) {
+    const o3 = f * { 1: 4, 2: 5, 3: 8 }[n]; // an overtone and a slap of the palm, so that phones without bass still hear the drum
+    for (const [type, a, b, v, len] of [['sine', f * 1.9, f, 0.3, 0.42], ['triangle', f * 3.1, f * 1.5, 0.1, 0.12], ['sine', o3 * 1.15, o3, 0.13, 0.3]]) {
       const o = audioCtx.createOscillator(), q = audioCtx.createGain(); o.type = type;
       o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(b, t + 0.05);
       q.gain.setValueAtTime(v, t); q.gain.exponentialRampToValueAtTime(0.001, t + len);
       o.connect(q); q.connect(out); o.start(t); o.stop(t + len + 0.02);
     }
+    if (!kglDrumSound.skin) { kglDrumSound.skin = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * 0.12), audioCtx.sampleRate); const d = kglDrumSound.skin.getChannelData(0); for (let i = 0, s = 7; i < d.length; i++) { s = s * 16807 % 2147483647; d[i] = (s / 1073741824 - 1) * Math.exp(-i / d.length * 7); } }
+    const slap = audioCtx.createBufferSource(), band = audioCtx.createBiquadFilter(), g = audioCtx.createGain();
+    slap.buffer = kglDrumSound.skin; band.type = 'bandpass'; band.frequency.value = { 1: 1900, 2: 1350, 3: 950 }[n]; band.Q.value = 0.8; g.gain.value = { 1: 0.4, 2: 0.55, 3: 0.75 }[n];
+    slap.connect(band); band.connect(g); g.connect(out); slap.start(t);
   } catch (e) { /* silence is fine */ }
 }
 
@@ -5541,7 +5561,7 @@ function glassOffice(g, x, y, w, h, tint, seed, name) {
   for (let i = 1; i * 24 < w; i++) box(g, 'rgba(30,75,100,.28)', x + i * 24, y - h, 2, h);
   g.globalAlpha = 0.28; poly(g, '#fff', x + w * 0.16, y - h, x + w * 0.4, y - h, x + w * 0.14, y, x - w * 0.1, y); g.globalAlpha = 1;
   g.restore();
-  if (name) { g.font = '19px ' + FD; const tw = g.measureText(name).width + 22; box(g, '#17405c', x + w / 2 - tw / 2, y - h - 26, tw, 27, 5); svText(g, name, x + w / 2, y - h - 6, 19, '#eafaff'); }
+  if (name) { g.font = '19px ' + FD; const tw = g.measureText(name).width + 22, cx = x + w / 2 - Math.max(0, tw - w) / 2; box(g, '#17405c', cx - tw / 2, y - h - 26, tw, 27, 5); svText(g, name, cx, y - h - 6, 19, '#eafaff'); } // a long name overhangs to the left
 }
 function svTile(g, x, y, w, h, over = 14) { // clay-tile roof, barrel tiles catching the light
   poly(g, lin(g, 0, y - h, 0, y, '#e8855a', '#c65a36', '#96381f'), x - over, y, x + over * 1.4, y - h, x + w - over * 1.4, y - h, x + w + over, y);
@@ -5596,7 +5616,8 @@ function svBillboard(g, x, y, w, h, legs, bg, ink, big, small, icon) { // start-
   for (const m of [-w * 0.32, w * 0.32]) { box(g, '#5d6f7a', x + m - 5, y, 10, legs, 2); box(g, '#94a7b1', x + m + 1, y, 3, legs); }
   box(g, '#2c4152', x - w / 2 - 6, y - h - 6, w + 12, h + 12, 6); box(g, bg, x - w / 2, y - h, w, h, 3);
   g.save(); g.beginPath(); g.rect(x - w / 2, y - h, w, h); g.clip(); g.globalAlpha = 0.14; poly(g, '#fff', x - w * 0.1, y - h, x + w * 0.3, y - h, x, y, x - w * 0.4, y); g.globalAlpha = 1; if (icon) icon(); g.restore();
-  svText(g, big, x + (icon ? w * 0.13 : 0), y - h * 0.47, h * 0.36, ink, FD, 'center', w * (icon ? 0.66 : 0.92)); svText(g, small, x + (icon ? w * 0.13 : 0), y - h * 0.17, h * 0.2, ink, FB, 'center', w * (icon ? 0.68 : 0.92));
+  const room = w * (icon ? 0.66 : 0.9); g.font = h * 0.36 + 'px ' + FD; const fit = Math.min(1, room / g.measureText(big).width); // a long name is set smaller, not squashed
+  svText(g, big, x + (icon ? w * 0.13 : 0), y - h * (0.42 + 0.05 * fit), h * 0.36 * fit, ink, FD, 'center', room); svText(g, small, x + (icon ? w * 0.13 : 0), y - h * 0.17, h * 0.2, ink, FB, 'center', w * (icon ? 0.68 : 0.92));
   box(g, '#3d5364', x - w / 2 - 6, y + 4, w + 12, 7, 2); for (let i = 0; i < 4; i++) { const lx = x - w * 0.36 + i * w * 0.24; line(g, '#3d5364', 3, lx, y + 6, lx, y + 18); }
 }
 function cypress(g, x, y, h, dark = '#234f3c', mid = '#3b7550') {
@@ -5975,7 +5996,7 @@ function svGround(g, x0, x1, y, r, h) {
     if (raised && act === 2) svCrates(g, a, b, y, seed);
     else if (raised && act === 3) { // steel test blocks
       box(g, lin(g, a, 0, b, 0, '#31475a', '#6d8b9c', '#3b5366'), a, y, b - a, GROUND_Y - y); for (let yy = y + 26; yy < GROUND_Y; yy += 74) { box(g, 'rgba(10,24,38,.45)', a, yy, b - a, 4); box(g, 'rgba(235,248,252,.25)', a, yy + 4, b - a, 2); for (let x = a + 14; x < b; x += 33) disc(g, 'rgba(10,24,38,.45)', x, yy + 13, 2.8); }
-      box(g, '#ffd24d', a + (b - a) / 2 - 27, y + 48, 54, 40, 4); svText(g, b - a > 150 ? 'No 1' : 'No 2', a + (b - a) / 2, y + 76, 21, '#22364a');
+      box(g, '#ffd24d', a + (b - a) / 2 - 27, y + 48, 54, 40, 4); svText(g, b - a > 150 ? 'No. 1' : 'No. 2', a + (b - a) / 2, y + 76, 21, '#22364a');
       box(g, lin(g, 0, y, 0, y + 13, '#f4fdff', '#7fc4d8'), a, y, b - a, 13, 3); for (let x = a + 6; x < b - 10; x += 30) poly(g, '#e0a92f', x, y + 20, x + 9, y + 13, x + 20, y + 13, x + 11, y + 20);
     } else if (act === 1) { box(g, lin(g, 0, y + 14, 0, y + 28, '#e8f0f0', '#93abb8'), a, y + 16, b - a, 10); box(g, 'rgba(5,20,35,.35)', a, y + 26, b - a, 5); }
     else if (act === 2) { // polished concrete with a painted guide line
@@ -6003,7 +6024,7 @@ function svPlatform(g, x0, x1, y, r) {
   if (act === 3) { // riveted test-rig beam
     for (const m of [x0 + 24, x1 - 24]) poly(g, '#3b3658', m - 9, y + 60, m + 9, y + 60, m + 5, y + 78, m - 5, y + 78);
     box(g, '#221f3c', x0 - 1, y, w + 2, 64, 8); box(g, lin(g, 0, y, 0, y + 64, '#8f7fa3', '#4d4670', '#332f52'), x0 + 2, y + 2, w - 4, 59, 7); for (let x = x0 + 20; x < x1 - 12; x += 22) disc(g, 'rgba(255,222,184,.5)', x, y + 53, 2.6);
-    box(g, '#221f3c', cx - 48, y + 21, 96, 25, 5); svText(g, y < 400 ? 'STAFF ONLY' : 'RIG No 4', cx, y + 39, 15, '#ffc98f'); box(g, lin(g, 0, y, 0, y + 13, '#fff3dc', '#ffb56b'), x0, y, w, 12, 6); box(g, 'rgba(12,8,30,.35)', x0 + 3, y + 12, w - 6, 3); return;
+    box(g, '#221f3c', cx - 48, y + 21, 96, 25, 5); svText(g, y < 400 ? 'STAFF ONLY' : 'RIG No. 4', cx, y + 39, 15, '#ffc98f'); box(g, lin(g, 0, y, 0, y + 13, '#fff3dc', '#ffb56b'), x0, y, w, 12, 6); box(g, 'rgba(12,8,30,.35)', x0 + 3, y + 12, w - 6, 3); return;
   }
   for (let x = x0 + 16; x < x1 - 8; x += 21) box(g, lin(g, 0, y + 60, 0, y + 78, '#fff0b0', '#c08a2e'), x, y + 58, 9, 18, 2);
   box(g, lin(g, 0, y, 0, y + 64, '#46708c', '#1c3a52', '#122a3e'), x0, y, w, 64, 11); g.strokeStyle = 'rgba(95,227,230,.8)'; g.lineWidth = 2; roundPath(g, x0 + 9, y + 20, w - 18, 36, 6); g.stroke(); glow(g, cx, y + 38, 60, '#5fe3e6', 0.35);
@@ -6096,7 +6117,7 @@ function svSign(g, lines, w, h) { // freeway green
 //   1 bouncing textbooks   2 required reading (a tower of books that topples)   3 a pop quiz: stand on the right answer
 // After every stomp he shelters under an open book (`guard`) and teaches the next lesson.
 // ------------------------------------------------------------
-const SV_SAY = ['', 'Open your books!', 'Required reading!', 'Pop quiz!', 'Excellent footwork!', 'Now show your working!', 'Finals week, everyone!', 'Splendid. Class dismissed!', 'Correct! Top marks!', 'Not quite. Try again!'];
+const SV_SAY = ['', 'Open your books!', 'Required reading!', 'Pop quiz!', 'Excellent footwork!', 'Now show your work!', 'Finals week, everyone!', 'Splendid. Class dismissed!', 'Correct! Full credit!', 'Not quite. Try again!'];
 const SV_COVERS = ['#c41230', '#2f7fc4', '#2f9e5b', '#8a4fb0', '#d9822b'];
 function svSay(i, n = 90) { svState.line = i; svState.lineT = n; }
 const svWindup = () => { const two = boss && boss.phase === 2; return [0, two ? 38 : 46, two ? 68 : 72, two ? 136 : 150][svState.mode]; };
@@ -6128,7 +6149,7 @@ function svUpdateDudley(b) {
     b.vx = 0; const n = two ? 3 : 2, gap = two ? 17 : 24;
     if (c >= ready && (c - ready) % gap === 0 && (c - ready) / gap < n) {
       const far = Math.abs(me - mid) + ((c - ready) / gap - 0.5) * 70; const close = Math.abs(me - mid) < 150; // never point-blank: with Scotty beside him, the book sails clear
-      bossShoot({ x: mid + side * (close ? 78 : 26) - 18, y: b.y - (close ? 44 : 30), vx: side * Math.max(close ? 5 : 3.2, Math.min(7.4, far / 50)), vy: -7.5, gravity: 0.34, bounces: 2, w: 36, h: 28, life: 190, kind: 1, i: (S.turn + c) % 5 }); playSound('throw');
+      bossShoot({ x: mid + side * (close ? 78 : 26) - 18, y: b.y - (close ? 44 : 30), vx: side * Math.max(close ? 5 : 3.2, Math.min(7.4, far / 50)), vy: -7.5, gravity: 0.34, bounces: 2, w: 36, h: 28, life: 190, kind: 1, i: (S.turn + c) % 5 });
     }
     if (c > ready + n * gap + 6) svEndLesson(b);
   } else if (S.mode === 2) {
@@ -6308,7 +6329,7 @@ registerCity({
       haze(g, w, 600, 820, alphaHex('#fff2cf', 0.05), alphaHex('#fbf1d2', 0.4));
     }),
     svActLayer(1, 0.26, 500, 380, (g, w) => { // the airfield and a few start-ups
-      const y = 780, r = seeded(12), names = ['WOOFWARE', 0, 'NAPBASE', 0, 0, 'PIVOTLY & SONS', 0, 'TREATCOIN', 0, 0]; let n = 0;
+      const y = 780, r = seeded(12), names = [0, 0, 'NAPS AS A SERVICE', 0, 0, 'PIVOT, PIVOT & SONS', 0, 'BISCUIT FUTURES', 0, 'SIT, STAY & DEPLOY']; let n = 0;
       for (let x = -20; x < w; x += 64 + r() * 90) if ((x < 260 || x > 1000) && Math.abs(x - 1560) > 280) { const h = 44 + r() * 76, bw = 90 + r() * 90; const tint = ['#9fcbd9', '#b5d8d2', '#8fc0d3'][Math.floor(r() * 3)], name = names[n++ % names.length]; if (inView(g, x - 60, bw + 120)) glassOffice(g, x, y, bw, h, tint, 0, name); }
       hangarOne(g, 470, y, 1.12); ringCampus(g, 1560, y - 6, 1.05);
       for (let i = 0; i < 64; i++) { const x = r() * w, ty = y + 6 + r() * 14, s = 0.5 + r() * 0.36; if (inView(g, x - 50, 100)) leafTree(g, x, ty, s, '#376f42', '#5a974a', '#9cc665', i); }
@@ -6318,8 +6339,8 @@ registerCity({
     { f: 0.26, live(x0, t) { if (camera.x < SVX.door || gameState === 'title') for (const [px, py, sp] of [[300, 330, 0.9], [1300, 400, -0.6], [2000, 270, 0.7]]) drone(((px + t * sp + x0) % 2400 + 2400) % 2400 - 200, py + Math.sin(t * 0.04 + px) * 14, t); } },
     svActLayer(1, 0.55, 400, 560, (g, w) => { // Building 23 and its gardens
       const y = 838;
-      svBillboard(g, 812, 668, 262, 108, 170, '#ffd24d', '#1c2f45', 'WOOFWARE', 'Tail-driven development', () => paw(g, 712, 612, 1.7, '#1c2f45'));
-      svBillboard(g, 2080, 690, 260, 104, 148, '#f2f7f9', '#a80f29', 'NAPBASE', 'Sleep, now serverless');
+      svBillboard(g, 796, 668, 310, 108, 170, '#ffd24d', '#1c2f45', 'SIT, STAY & DEPLOY', 'Tail-driven development', () => paw(g, 684, 612, 1.7, '#1c2f45'));
+      svBillboard(g, 2080, 690, 310, 104, 148, '#f2f7f9', '#a80f29', 'NAPS AS A SERVICE', 'Sleep, now serverless');
       for (const x of [1720, 1770, 1812, 2360]) if (inView(g, x - 60, 120)) cypress(g, x, y, 210 + x % 50);
       if (inView(g, 940, 790)) missionCampus(g, 960, y);
       for (const x of [420, 540, 1900, 2560, 2740]) solarTree(g, x, y, 1.05);
@@ -6626,7 +6647,7 @@ function miaMainStreet(g, w) {
   [[-70, 330, 330, 'TARTAN'], [300, 292, 400, 'THE PAWS'], [632, 340, 350, 'HOTEL A+'], [1010, 300, 430, 'TERRIER'], [1350, 352, 340, 'BISCUIT'], [1742, 300, 392, 'WOOF INN']].forEach(([x, bw, bh, n], i) => miaHotel(g, x, y, bw, bh, i, n));
   // Act 2: warehouses, seen over the top of the painted walls
   [[2110, 300, 356], [2430, 260, 420], [2716, 320, 372], [3060, 250, 436], [3330, 330, 364], [3680, 210, 400]].forEach(([x, bw, bh], i) => miaWarehouse(g, x, y, bw, bh, i));
-  if (inView(g, 2110, 300)) { miaNeon(g, '#2ff0e0', 3.5, q => roundPath(q, 2136, y - 268, 248, 84, 14)); g.save(); g.shadowColor = '#ff4fa3'; g.shadowBlur = 18 * g.view.scale; miaText(g, 'WYNWOOD', 2260, y - 224, 46, '#fff0f8', { line: 6, ink: '#c22f86' }); miaText(g, 'WALLS THIS WAY', 2244, y - 196, 19, '#ffe27a', { body: true }); g.restore(); poly(g, '#ffe27a', 2336, y - 210, 2350, y - 202, 2336, y - 194); }
+  if (inView(g, 2110, 300)) { miaNeon(g, '#2ff0e0', 3.5, q => roundPath(q, 2136, y - 268, 248, 84, 14)); g.save(); g.shadowColor = '#ff4fa3'; g.shadowBlur = 18 * g.view.scale; miaText(g, 'WYNWOOD', 2260, y - 224, 46, '#fff0f8', { line: 6, ink: '#c22f86' }); miaText(g, 'MURALS THIS WAY', 2244, y - 196, 19, '#ffe27a', { body: true }); g.restore(); poly(g, '#ffe27a', 2336, y - 210, 2350, y - 202, 2336, y - 194); }
   // Act 3: an empty site at night, pegged out and waiting. Nothing has been built.
   miaTowerCrane(g, 4040, y, 520, 1, 330); miaTowerCrane(g, 5060, y, 470, -1, 300); miaTowerCrane(g, 5700, y, 540, -1, 260);
   miaSurvey(g, 3960, y, 430, 5); miaSurvey(g, 4680, y, 380, 6); miaSurvey(g, 5200, y, 820, 8);
@@ -6892,14 +6913,14 @@ function miaParasol(g, x, y, h, a, c1, c2) {
   for (let i = 0; i < 6; i++) { const p = -R + i * R / 3, q = p + R / 3; g.fillStyle = i % 2 ? c1 : c2; g.beginPath(); g.moveTo(0, -h - 34); g.quadraticCurveTo(p * 0.82, -h - 26, p, -h + 12); g.quadraticCurveTo((p + q) / 2, -h + 4, q, -h + 12); g.quadraticCurveTo(q * 0.82, -h - 26, 0, -h - 34); g.fill(); }
   disc(g, '#ffffff', 0, -h - 36, 5); g.restore();
 }
-function miaHoarding(g, x, y, w, h) { // FUTURE HOME OF CMU MIAMI
+function miaHoarding(g, x, y, w, h) { // PROPOSED HOME OF CMU MIAMI
   if (!inView(g, x - 20, w + 40)) return;
   g.save(); g.shadowColor = 'rgba(8,4,40,.6)'; g.shadowBlur = 20; box(g, '#13204f', x, y - h, w, h, 4); g.restore();
   for (let i = 0; i < w / 100; i++) box(g, lin(g, x + i * 100, 0, x + i * 100 + 100, 0, '#1d3f8f', '#234ca8', '#1a3780'), x + i * 100 + 1, y - h + 2, Math.min(98, w - i * 100 - 2), h - 4, 2);
   g.globalAlpha = 0.28; for (let i = 0; i < w / 25; i++) box(g, '#8fe6ff', x + i * 25, y - h + 26, 1, h - 60); for (let i = 1; i < (h - 60) / 25; i++) box(g, '#8fe6ff', x, y - h + 26 + i * 25, w, 1); g.globalAlpha = 1;
   g.save(); g.beginPath(); g.rect(x, y - h, w, 24); g.clip(); g.fillStyle = tartanFill(g); g.fillRect(x, y - h, w, 24); g.restore(); box(g, '#ffffff', x, y - h + 24, w, 3);
   g.save(); g.beginPath(); g.rect(x, y - 26, w, 26); g.clip(); box(g, '#ffc62e', x, y - 26, w, 26); for (let i = -1; i < w / 34; i++) poly(g, '#1a1436', x + i * 34, y, x + i * 34 + 17, y, x + i * 34 + 37, y - 26, x + i * 34 + 20, y - 26); g.restore();
-  miaText(g, 'FUTURE HOME OF', x + w / 2, y - h + 62, 31, '#bfeeff', { max: w - 40 }); miaText(g, 'CMU MIAMI', x + w / 2, y - h + 126, 70, '#ffffff', { line: 10, ink: '#0c1c50', max: w - 60 });
+  miaText(g, 'PROPOSED HOME OF', x + w / 2, y - h + 62, 31, '#bfeeff', { max: w - 40 }); miaText(g, 'CMU MIAMI', x + w / 2, y - h + 126, 70, '#ffffff', { line: 10, ink: '#0c1c50', max: w - 60 });
   g.setLineDash([9, 8]); g.strokeStyle = '#8fe6ff'; g.lineWidth = 2.5; roundPath(g, x + w / 2 - 176, y - h + 140, 352, 34, 8); g.stroke(); g.setLineDash([]); miaText(g, 'PLANNED CAMPUS, WYNWOOD', x + w / 2, y - h + 165, 23, '#ffe27a', { body: true, max: 330 }); miaText(g, 'Still on the drawing board', x + w / 2, y - h + 204, 24, '#d8fbff', { body: true, max: w - 60 });
   for (const m of [0.16, 0.5, 0.84]) { const lx = x + w * m; g.strokeStyle = '#8a7ac8'; g.lineWidth = 4; g.beginPath(); g.moveTo(lx - 20, y - h); g.quadraticCurveTo(lx - 20, y - h - 30, lx, y - h - 26); g.stroke(); poly(g, '#c9bcf0', lx - 12, y - h - 30, lx + 14, y - h - 26, lx + 10, y - h - 14, lx - 14, y - h - 18); glow(g, lx, y - h + 4, 120, '#fff0b8', 0.35); }
 }
@@ -7718,9 +7739,9 @@ function pghTunnel(g) {
     skyGlow(g, x, 560, 300, '#ffb050', 0.6); poly(g, lin(g, 0, 480, 0, 832, 'rgba(255,205,120,.26)', 'rgba(255,190,100,.02)'), x - 14, 480, x + 14, 480, x + 170, 832, x - 170, 832);
     line(g, '#1c1222', 4, x, 300, x, 462); box(g, '#2b1c30', x - 13, 456, 26, 11, 3); disc(g, '#fff6d6', x, 480, 13, 15); g.strokeStyle = '#2b1c30'; g.lineWidth = 2; for (const m of [-7, 0, 7]) line(g, '#2b1c30', 2, x + m, 466, x + m * 1.2, 492); g.beginPath(); g.ellipse(x, 480, 15, 5, 0, 0, TAU); g.stroke();
   }
-  // chalk and stencils left by generations of night owls
+  // stencils for the maintenance crew, and a kind word for the one visitor allowed
   const chalk = (t, x, y, s, c = 'rgba(255,245,230,.72)', rot = -0.05, f = FB) => { if (!inView(g, x - 200, 400)) return; g.save(); g.translate(x, y); g.rotate(rot); g.font = '600 ' + s + 'px ' + f; g.textAlign = 'center'; g.fillStyle = c; g.fillText(t, 0, 0); g.restore(); };
-  chalk('DOHERTY \u2192', 4122, 530, 26, 'rgba(255,214,120,.75)', 0, FD); chalk('\u2190 WEAN', 5480, 500, 26, 'rgba(255,214,120,.75)', 0, FD); chalk('3 a.m. club', 4500, 560, 24); chalk('mind the gap!', 4790, 620, 22, undefined, 0.04);
+  chalk('DOHERTY \u2192', 4122, 530, 26, 'rgba(255,214,120,.75)', 0, FD); chalk('\u2190 WEAN', 5480, 500, 26, 'rgba(255,214,120,.75)', 0, FD); chalk('good dog', 4634, 574, 26); if (inView(g, 4640, 120)) paw(g, 4704, 562, 0.8, 'rgba(255,245,230,.72)'); chalk('mind the gap!', 4790, 620, 22, undefined, 0.04);
   for (let i = 0; i < 4; i++) if (inView(g, 5430, 200)) paw(g, 5500 - i * 38, 606 - i * 24 + (i % 2) * 14, 0.8, 'rgba(255,240,215,.62)'); // paw prints lead up and left, to the secret
   box(g, lin(g, 0, 320, 0, 420, 'rgba(12,4,18,.6)', 'rgba(12,4,18,0)'), a, 320, b - a, 100); box(g, lin(g, 0, 730, 0, 832, 'rgba(12,4,18,0)', 'rgba(12,4,18,.5)'), a, 730, b - a, 110);
   for (const [e, m] of [[x0, 1]]) { g.fillStyle = lin(g, e, 0, e + m * 130, 0, 'rgba(150,170,240,.34)', 'rgba(150,170,240,0)'); g.fillRect(e, 320, 130, 512); } // moonlight at the mouth
@@ -7950,7 +7971,7 @@ function pghMover(g, w, t, m) {
     poly(g, '#17143a', -8, 6, w + 8, 6, w - 8, 78, 8, 78); poly(g, lin(g, 0, 6, 0, 76, '#c65046', '#7d2338', '#3a1838'), -4, 8, w + 4, 8, w - 10, 74, 10, 74); box(g, '#ffe3c4', 0, 28, w, 5); for (let x = 22; x < w; x += 46) { g.strokeStyle = '#17143a'; g.lineWidth = 8; g.beginPath(); g.arc(x, 48, 12, 0, TAU); g.stroke(); } box(g, lin(g, 0, 0, 0, 14, '#dfe6ff', '#7f88ba'), -8, 0, w + 16, 14, 4); pghSnowLine(g, -6, w + 6, 4, 8);
     for (const x of [4, w - 4]) { glow(g, x, 20, 34, x < 9 ? '#ff5a5a' : '#6dff9a', 0.7); disc(g, x < 9 ? '#ff8a8a' : '#a8ffc4', x, 20, 5); } for (let i = 0; i < 6; i++) { g.globalAlpha = 0.5; box(g, '#dfe6ff', ((i * 61 + t * 0.7) % (w + 40)) - 20, 80 + (i % 3) * 6, 32, 2.4, 1); } g.globalAlpha = 1; return;
   }
-  if (m.look === 'cart') { for (const x of [16, w - 16]) { line(g, '#1c1222', 4, x, 4, x, -346); for (let y = -340; y < 0; y += 17) { g.strokeStyle = '#a48fae'; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y, 3, 6, 0, 0, TAU); g.stroke(); } disc(g, '#1c1222', x, -350, 11); disc(g, '#d9b48a', x, -350, 5); } box(g, '#2a1a30', -2, 2, w + 4, 40, 6); box(g, lin(g, 0, 0, 0, 40, '#8fd0b8', '#3f8574', '#23524a'), 0, 4, w, 34, 5); for (let i = 0; i < 9; i++) poly(g, i % 2 ? '#ffd24d' : '#2a1a30', i * 22 - 4, 22, i * 22 + 18, 22, i * 22 + 10, 36, i * 22 - 12, 36); box(g, lin(g, 0, 0, 0, 11, '#fff0d6', '#c99a7a'), -3, 0, w + 6, 11, 4); return; }
+  if (m.look === 'cart') { for (const x of [16, w - 16]) { const top = 443 - m.y; line(g, '#1c1222', 4, x, 4, x, top); for (let y = top + 6; y < 0; y += 17) { g.strokeStyle = '#a48fae'; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y, 3, 6, 0, 0, TAU); g.stroke(); } disc(g, '#1c1222', x, top, 11); disc(g, '#d9b48a', x, top, 5); } box(g, '#2a1a30', -2, 2, w + 4, 40, 6); box(g, lin(g, 0, 0, 0, 40, '#8fd0b8', '#3f8574', '#23524a'), 0, 4, w, 34, 5); for (let i = 0; i < 9; i++) poly(g, i % 2 ? '#ffd24d' : '#2a1a30', i * 22 - 4, 22, i * 22 + 18, 22, i * 22 + 10, 36, i * 22 - 12, 36); box(g, lin(g, 0, 0, 0, 11, '#fff0d6', '#c99a7a'), -3, 0, w + 6, 11, 4); return; }
   if (m.look === 'lift' || m.look === 'glasslift') {
     const glass = m.look === 'glasslift';
     if (glass) { g.globalAlpha = 0.3; box(g, lin(g, 0, -80, w, 0, '#ffffff', '#8fc4ff', '#dff0ff'), 5, -84, w - 10, 84, 8); g.globalAlpha = 0.9; g.strokeStyle = '#dbe9ff'; g.lineWidth = 3; roundPath(g, 5, -84, w - 10, 84, 8); g.stroke(); g.globalAlpha = 1; cable(w / 2, -84, 98 - m.y); }
@@ -8423,7 +8444,7 @@ const PGH_PROPS = [
   { c: 161.4, w: 1700, paint(g, t) { pghFloodlights(g, t); } },
   { c: 163.4, w: 560, paint(g, t) { pghScoreboard(g, t); } },
   { c: 162.7, w: 1160, paint(g, t) { pghCrowd(g, t); } },
-  { c: 156.2, w: 420, paint(g) { if (gameState === 'playing' || gameState === 'levelIntro') pghSign(g, ['THE DEAN IS IN', 'In 2005 his team made', 'the big leagues\u2019 first', 'computer-built schedule'], 344, 162); } }, // tidied away once the game begins
+  { c: 156.2, w: 420, paint(g) { if (gameState === 'playing' || gameState === 'levelIntro') pghSign(g, ['THE DEAN IS IN', 'For 2005 his team made', 'the big leagues\u2019 first', 'computer-built schedule'], 344, 162); } }, // tidied away once the game begins
 ];
 registerCity({
   id: 'pittsburgh', name: 'Pittsburgh, PA', short: 'Pittsburgh', subtitle: 'CMU Main Campus', airport: 'PIT',
@@ -8435,12 +8456,12 @@ registerCity({
     '000000000000000000000000000000000000000000000000000000000000222222222222222222222222222222222220000000000000000000003000000000000000000000000000000000220000000000000000000000',
     '0000000000000000000000000004000022000000000220000000000000000000000000000000200000000000000000000002000000000e00000000001111000000000e0000000000000000220000000000000000000000',
     '000000000000000000000001111110000000000000000000000000000000000000000000000020000000000000000000000200000004000000000000111100000000000300000000000030220300000000000000000000',
-    '000000000000000000000001111110000000000000000000000000000000000000000000000020R03300000000000000000200600111100000000000111100003003000000030000000000220000000000000000000000',
-    '000000000000000000003001111110000000000000e00000000000000000000030000000000022222220000000000000030200009111100c00000000111100000000000000000000000000220000000000000000000000',
+    '000000000000000000000001111110000000000000e00000000000000000000000000000000020R03300000000000000000200600111100000000000111100003003000000030000000000220000000000000000000000',
+    '000000000000000000003001111110000000000000000000000000000000000030000000000022222220000000000000030200009111100c00000000111100000000000000000000000000220000000000000000000000',
     '000000000000000300002201111113000000000000000000000000000000000000000000000000000000000000000000000111111111111110000300111188222222222222222222881111110000000000000000000000',
     '000000000000000000000001111110000000003000000000003000000000000022000300003000000000022000300000000111111111111110000000111100000000000000000000001111110000000300000000000000',
     '000000003000000000000001111110000000000000000000000000000000000022000200000000000000022000000000000111111111111110002200111100000000000000000000001111111000000000000000005000',
-    '0000000040111009004000011111100000000000000c000000000000000000v0220v020v0888000v0c0702200000000000011111111111111000000711110000030000R000030000071111111000040000000000000000',
+    '0000000040111009004000011111100000000000000c000000000000000000v0220v020v0888000v0007c2200000000000011111111111111000000711110000030000R000030000071111111000040000000000000000',
     '111111111111111111111111111110iiiiiii00iiiiiii00000000111111111111111111100011111111111000000111111111111111111111111111111111111111111111111111111111111111111111111111111111',
     '111111111111111111111111111110111111100111111100000000111111111111111111100011111111111000000111111111111111111111111111111111111111111111111111111111111111111111111111111111',
   ],
@@ -8449,12 +8470,12 @@ registerCity({
     { look: 'incline', c: 12, r: 11, w: 3, dc: 8, dr: -5, period: 420, phase: 0 },
     { look: 'gondola', c: 34.5, r: 5, w: 2, dc: 6, dr: 0, period: 320, phase: 0.1 },
     { look: 'barge', c: 46, r: 12.9, w: 4, dc: 4, dr: 0, period: 400, phase: 0 },
-    { look: 'cart', c: 87, r: 12.4, w: 3, dc: 3, dr: 0, period: 300, phase: 0.2 },
+    { look: 'cart', c: 87, r: 12.95, w: 3, dc: 3, dr: 0, period: 300, phase: 0.2 },
     { look: 'lift', c: 95.4, r: 12.9, w: 3, dc: 0, dr: -7.9, period: 540, phase: 0 },
     { look: 'crane', c: 113, r: 9.5, w: 3, dc: 4, dr: -4.5, period: 360, phase: 0.4 },
     { look: 'glasslift', c: 146.6, r: 8.9, w: 3, dc: 0, dr: -5.9, period: 540, phase: 0 },
   ],
-  checkpoints: [27, 58, 76, 101, 120, 146],
+  checkpoints: [31, 58, 76, 101, 120, 146],
   signs: [
     { c: 3.4, lines: ['WELCOME HOME', 'Ride the incline up,', 'then cross the river'], w: 306 },
     { c: 34.2, lines: ['ICY BRIDGE', 'Let go and you slide'], w: 276 },
@@ -8465,7 +8486,10 @@ registerCity({
   ],
   state: { fence: 0 },
   start() { this.state.fence = 0; pghWall = 1; },
-  tick() { const s = this.state; if (s.fence < 1 && (s.fence > 0 || (player.x > 107.5 * T && player.x < 122 * T))) { s.fence = Math.min(1, s.fence + 1 / 150); if (s.fence === 1) popText(111 * T, 9 * T - 110, 'FRESH PAINT!', '#ffd24d'); } },
+  tick() {
+    if (player.invincible === 120) for (const e of enemies) if (e.type === 'charger' && e.alive) Object.assign(e, { x: e.startX + 4, vx: 0, mood: 'idle', moodTimer: 0 }); // Scotty is back at a flag: every cup goes home to its own spot
+    if (gameState === 'bossFight') for (const e of enemies) if (e.alive && !(e.squishTimer > 0) && e.x > (PGH.arena - 1) * T) { e.alive = false; dust(e.x + 28, e.y + 50, 8, 3); } // office hours are one at a time
+    const s = this.state; if (s.fence < 1 && (s.fence > 0 || (player.x > 107.5 * T && player.x < 122 * T))) { s.fence = Math.min(1, s.fence + 1 / 150); if (s.fence === 1) popText(111 * T, 9 * T - 110, 'FRESH PAINT!', '#ffd24d'); } },
   sky(g) {
     g.fillStyle = lin(g, 0, 0, 0, PGH_RIVER, [0, '#141a4a'], [0.35, '#38397f'], [0.62, '#7a5ba0'], [0.84, '#d98a92'], [1, '#ffc996']); g.fillRect(0, 0, W, H);
     const r = seeded(8); for (let i = 0; i < 110; i++) { g.globalAlpha = 0.2 + r() * 0.6; disc(g, '#fff', r() * W, r() * 320, 0.6 + r() * 1.2); } g.globalAlpha = 1;
@@ -8937,7 +8961,7 @@ function keycap(text, x, y, h = 40) { // centred on x, y; returns its width
 // --- What each city brings to every screen: colours, a woven border and some manners -----
 // `poster` [size, x, y] and `face` [size, x, y] frame a boss who is not built like the others
 const FLAVOUR = {
-  doha: { ribbon: ['#ff8f5e', '#a81e4c'], stage: ['#e2596a', '#7d1238'], ink: '#96193f', hello: 'Marhaba!', note: 'Education City', thanks: 'Shukran, Doha!', rest: 'Even camels take a rest.' },
+  doha: { ribbon: ['#ff8f5e', '#a81e4c'], stage: ['#e2596a', '#7d1238'], ink: '#96193f', hello: 'Marhaba!', note: 'Education City', thanks: 'Shukran, Doha!', rest: 'Even falcons come in to land.' },
   kigali: { ribbon: ['#58b95c', '#14653a'], stage: ['#46b25c', '#0f5a32'], ink: '#1c743a', hello: 'Murakaza neza!', note: 'Kigali Innovation City', thanks: 'Murakoze, Kigali!', rest: 'A thousand hills, one more try.' },
   valley: { ribbon: ['#49aef0', '#1b4fa6'], stage: ['#3a9ae8', '#143f8c'], ink: '#1c59b0', hello: 'Hello, world!', note: 'Moffett Field', thanks: 'Shipped!', rest: 'Fail fast, then try again.' },
   miami: { ribbon: ['#ff78b4', '#b5157a'], stage: ['#ff68ae', '#8d1275'], ink: '#bb1a78', hello: '\u00a1Bienvenidos!', thanks: '\u00a1Gracias, Miami!', rest: 'Shake off the sand.', note: 'Planned campus', win: 'SPRING BREAK IS OVER!', poster: [2.55, 46, -52], face: [1.02, 22, -160] },
@@ -9433,7 +9457,7 @@ function drawVictory() {
   ctx.save(); roundPath(ctx, x + 14, y + 14, w - 28, h - 28, 10); ctx.lineWidth = 17; ctx.strokeStyle = tartanFill(ctx); ctx.stroke(); ctx.restore(); ctx.strokeStyle = '#c99a2e'; ctx.lineWidth = 3; roundPath(ctx, x + 31, y + 31, w - 62, h - 62, 6); ctx.stroke(); ctx.lineWidth = 1.2; roundPath(ctx, x + 38, y + 38, w - 76, h - 76, 4); ctx.stroke();
   for (const mx of [0, 1]) for (const my of [0, 1]) { const cx = x + 31 + mx * (w - 62), cy = y + 31 + my * (h - 62); disc(ctx, '#a8741c', cx, cy, 19); disc(ctx, rad(ctx, cx - 5, cy - 6, 24, '#fff3c0', '#ffc93c', '#c68a1c'), cx, cy, 17); paw(ctx, cx, cy - 1, 0.75, '#8a5205'); }
   { const cx = W / 2 - 6, cy = y + 318; for (let i = 0; i < 24; i++) { const a = i / 24 * TAU; poly(ctx, 'rgba(240,180,60,.10)', cx, cy, cx + Math.cos(a) * 270, cy + Math.sin(a) * 210, cx + Math.cos(a + 0.13) * 270, cy + Math.sin(a + 0.13) * 210); } }
-  label('GRADUATED!', W / 2, y + 126, 100, RED, { font: FD }); label('Scotty has visited every campus and earned the grade of', W / 2, y + 174, 31, '#5b4a75', { max: 1100 });
+  label('GRADUATED!', W / 2, y + 126, 100, RED, { font: FD }); label('Scotty has visited every city and earned the grade of', W / 2, y + 174, 31, '#5b4a75', { max: 1100 });
   // Scotty, class of this year
   const lx = x + 236; disc(ctx, 'rgba(90,60,20,.16)', lx - 6, y + 456, 120, 13); gradScotty(lx - 14, y + 456, 2.35, { pant: true });
   { const c = 'CLASS OF ' + diploma.year, ry = y + 474; for (const m of [-1, 1]) poly(ctx, '#7d0a20', lx + m * 108, ry + 10, lx + m * 158, ry + 10, lx + m * 142, ry + 31, lx + m * 158, ry + 52, lx + m * 108, ry + 52); box(ctx, lin(ctx, 0, ry, 0, ry + 46, '#e2203f', '#a50f28'), lx - 130, ry, 260, 46, 5); label(c, lx, ry + 34, 31, '#fff', { font: FD, max: 240 }); }
@@ -9543,11 +9567,13 @@ function draw() {
 // Only when it is sustained, and only if it helps: a phone in low-power mode is simply capped
 // at 30 frames a second, and blurring the picture would gain nothing.
 let autoQuality = true;
-const pace = { total: 0, count: 0, slowRuns: 0, steps: 0, before: 0, goodRuns: 0, restored: false };
+const pace = { total: 0, count: 0, slowRuns: 0, steps: 0, before: 0, goodRuns: 0, restored: false, hitches: 0 };
 function noteFrameTime(dt) {
-  if (!autoQuality || dt > 250) return; // ignore tab switches and one-off loads
+  if (!autoQuality) return;
+  if (dt <= 250) pace.hitches = 0;
+  else if (dt > 2000 || ++pace.hitches < 3) return; // a tab switch or a one-off load; several in a row are a slow device
   pace.total += dt;
-  if (++pace.count < 90) return;
+  if (++pace.count < 90 && pace.total < 3000) return;
   const avg = pace.total / pace.count;
   pace.total = pace.count = 0;
   if (avg <= 23) {
@@ -9810,7 +9836,7 @@ const RELICS = {
   kigali: [
     { title: 'The first 22', year: '2014', art: LORE_ART.grads, sky: ['#fff3c0', '#7cc7a0'],
       short: 'Rwanda\u2019s first CMU graduates also painted the Fence.', hint: 'Twenty-two people wore one before anybody else.',
-      text: 'On 24 July 2014, 22 students in Kigali became Carnegie Mellon\u2019s first graduates in Rwanda. Four of them had finished their studies in Pittsburgh, and while they were there they did what Tartans do: they painted the Fence.' },
+      text: 'On July 24, 2014, 22 students in Kigali became Carnegie Mellon\u2019s first graduates in Rwanda. Four of them had finished their studies in Pittsburgh, and while they were there they did what Tartans do: they painted the Fence.' },
     { title: 'A home in the hills', year: '2019', art: LORE_ART.campus, sky: ['#d9f4ff', '#8fd0a4'],
       short: 'CMU-Africa\u2019s home in Kigali Innovation City.', hint: 'A new front door in the land of a thousand hills.',
       text: 'Rwanda is known as the land of a thousand hills. In November 2019 CMU-Africa opened a new home there, in Kigali Innovation City, with twice as many labs as before and room for up to 300 students.' },
@@ -9832,10 +9858,10 @@ const RELICS = {
   miami: [
     { title: 'Next stop, Wynwood', year: 'Planned', art: LORE_ART.blueprint, sky: ['#fff0dc', '#ffb3c4'],
       short: 'A campus that is still only a plan. Scotty is early.', hint: 'So far, it only exists on blue paper.',
-      text: 'On 30 September 2026 Carnegie Mellon announced plans for a campus in Miami. It would be in Wynwood, where artists covered old warehouses in murals and made the neighborhood famous. Nothing is built yet. Scotty is just early.' },
+      text: 'On September 30, 2026, Carnegie Mellon announced plans for a campus in Miami. It would be in Wynwood, where artists covered old warehouses in murals and made the neighborhood famous. Nothing is built yet. Scotty is just early.' },
     { title: 'A sideways smile', year: '1982', art: LORE_ART.smiley, sky: ['#d9d2f2', '#8d86c9'],
       short: 'Scott Fahlman wanted people to get the joke. :-)', hint: 'Three little marks. Tilt your head.',
-      text: 'On 19 September 1982 Scott Fahlman suggested a way to mark the jokes on a Carnegie Mellon message board, so nobody would misread them. He typed a colon, a dash and a parenthesis. \u201cRead it sideways,\u201d he wrote. :-)' },
+      text: 'On September 19, 1982, Scott Fahlman suggested a way to mark the jokes on a Carnegie Mellon message board, so nobody would misread them. He typed a colon, a dash and a parenthesis. \u201cRead it sideways,\u201d he wrote. :-)' },
     { title: 'Curtain up', year: '1914', art: LORE_ART.drama, sky: ['#8d1530', '#3a0a24'],
       short: 'The first place in the US to offer a drama degree.', hint: 'One of them laughs. One of them cries.',
       text: 'In 1914 Carnegie Tech became the first place in the United States to offer a degree in drama. The first class had nine women and nine men, and that April they opened with Shakespeare: Two Gentlemen of Verona.' },
@@ -10807,7 +10833,7 @@ function buggySound(kind, k = 1) {
     g.gain.setValueAtTime(0.0008, t); g.gain.linearRampToValueAtTime(vol, t + rise); g.gain.exponentialRampToValueAtTime(0.0008, t + len); s.connect(b); b.connect(g); g.connect(out); s.start(t); };
   if (kind === 'beep') tone('triangle', 520, 520, 0, 0.2, 0.16);
   else if (kind === 'go') { tone('triangle', 1040, 1040, 0, 0.45, 0.18); hiss(900, 0.7, 0.9, 0.1, 0.2); }
-  else if (kind === 'shove') { tone('sine', 130, 60, 0, 0.14, 0.2 * k); hiss(420, 1, 0.1, 0.1 * k); }
+  else if (kind === 'shove') { tone('sine', 130, 60, 0, 0.14, 0.18 * k); tone('triangle', 720, 420, 0, 0.12, 0.1 * k); hiss(1100, 0.8, 0.12, 0.17 * k); }
   else if (kind === 'bell') for (const d of [0, 0.13, 0.26]) { tone('square', 812, 800, d, 0.16, 0.022); tone('square', 545, 540, d, 0.2, 0.026); } // cowbell
   else if (kind === 'cheer') { hiss(1150, 0.8, 1.5, 0.12, 0.3); hiss(700, 0.9, 1.3, 0.09, 0.22); }
   else if (kind === 'whoosh') hiss(1500, 0.7, 0.45, 0.12, 0.12);
@@ -11536,9 +11562,9 @@ function drawBuggyOpening(t) {
   ctx.save(); ctx.globalAlpha = reducedMotion ? 1 : Math.max(0, Math.min(1, (B.t - 72) / 18));
   label('A Carnegie Mellon tradition since 1920: no engine, five pushers, one small driver', W / 2, 262, 34, '#fff', { outline: 9 });
   // three things to know
-  const key = buggyKey(), cards = [['1', 'PUSH', [key], 'when the rings meet'], ['2', 'ROLL', ['\u25C0', '\u25B6', key], 'steer and hop'], ['3', 'THE CHUTE', ['\u25B6'], 'hold right round the bend']];
+  const key = buggyKey(), cards = [['1', 'PUSH', [key], 'when the rings meet'], ['2', 'ROLL', ['\u25C0', '\u25B6', key], 'steer and hop'], ['3', 'THE CHUTE', ['\u25B6'], 'hold right in the turn']];
   cards.forEach(([n, h, ks, text], i) => { const x = W / 2 - 600 + i * 408, y = 300, w = 384; panel(x, y, w, 190, 24, 'rgba(26,16,48,.86)', 'rgba(255,255,255,.35)'); disc(ctx, RED, x + 42, y + 42, 24); label(n, x + 42, y + 54, 33, '#fff', { font: FD }); label(h, x + 80, y + 55, 38, GOLD, { font: FD, align: 'left' }); let tw = ks.reduce((s, q) => s + Math.max(60, 34 + q.length * 19) + 12, -12), kx = x + w / 2 - tw / 2; for (const q of ks) { const z = Math.max(60, 34 + q.length * 19); buggyKeycap(kx + z / 2, y + 103, q, 60); kx += z + 12; } label(text, x + w / 2, y + 170, 31, '#fff', { max: w - 24 }); });
-  panel(W / 2 - 390, 742, 780, 52, 26); label('Extra credit! Mistakes only cost time. Up to 2000 points.', W / 2, 778, 30, '#fff', { max: 750 });
+  panel(W / 2 - 390, 742, 780, 52, 26); label('Extra credit! Mistakes only cost time. Up to 2,000 points.', W / 2, 778, 30, '#fff', { max: 750 });
   const p = 1 + breathe(0.09) * 0.02; ctx.save(); ctx.translate(BUGGY_BTN.go.x + 210, 852); ctx.scale(p, p); ctx.translate(-BUGGY_BTN.go.x - 210, -852); buggyButton(BUGGY_BTN.go, touch ? 'TAP TO RACE' : 'SPACE: RACE!', true, 44); ctx.restore(); buggyButton(BUGGY_BTN.skip, touch ? 'SKIP' : 'S: SKIP', false, 32);
   const best = store.get('buggyBest'); if (typeof best === 'number') label('Your best: ' + buggyClockText(best), W / 2, 936, 28, '#fff', { outline: 8 }); else if (B.t > 480) label('Starting by itself in ' + Math.ceil((780 - B.t) / 60), W / 2, 936, 28, '#fff', { outline: 8 });
   ctx.restore();
@@ -11922,7 +11948,7 @@ function calculateGrade() {
   if (pct >= 0.85 && lives >= 4 && !retried) grade = { letter: 'A+', label: 'Summa Cum Laude', color: '#FFD700' };
   else if (pct >= 0.75) grade = { letter: 'A', label: 'Magna Cum Laude', color: '#FFD700' };
   else if (pct >= 0.65) grade = { letter: 'B+', label: 'Cum Laude', color: '#aaa' };
-  else if (pct >= 0.55) grade = { letter: 'B', label: 'Dean\'s List', color: '#aaa' };
+  else if (pct >= 0.55) grade = { letter: 'B', label: 'Dean\u2019s List', color: '#aaa' };
   else if (pct >= 0.45) grade = { letter: 'C+', label: 'Good Standing', color: '#ccc' };
   else grade = { letter: 'C', label: 'Satisfactory', color: '#ccc' };
 

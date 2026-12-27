@@ -604,6 +604,7 @@ function updatePlayer() {
       assistBossHits = 0;
       spawnBoss();
       bossIntroTimer = 60;
+      playSound('thunder');
     } else {
       gameState = 'levelComplete';
       levelIntroTimer = 130;
@@ -626,6 +627,7 @@ function continueJourney() {
 }
 
 function startLevel(idx) {
+  if (idx !== currentLevel) clearSprites(); // small pictures of the last city are no longer needed
   loadLevel(idx);
   levelClock = 0;
   initEntities();
@@ -838,6 +840,7 @@ function updateBoss() {
 
 // Throw something. Options: vx, vy, gravity, bounces (off the ground), w, h, life, kind (for the painter), x, y
 function bossShoot(o) {
+  playSound('throw');
   bossProjectiles.push({
     x: boss.x + boss.w / 2 - 12, y: boss.y + boss.h / 2 - 12, vx: 0, vy: 0, gravity: 0, bounces: 0,
     w: 24, h: 24, life: 220, kind: 0, age: 0, ...o,

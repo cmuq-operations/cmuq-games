@@ -314,9 +314,9 @@ function pghTunnel(g) {
     skyGlow(g, x, 560, 300, '#ffb050', 0.6); poly(g, lin(g, 0, 480, 0, 832, 'rgba(255,205,120,.26)', 'rgba(255,190,100,.02)'), x - 14, 480, x + 14, 480, x + 170, 832, x - 170, 832);
     line(g, '#1c1222', 4, x, 300, x, 462); box(g, '#2b1c30', x - 13, 456, 26, 11, 3); disc(g, '#fff6d6', x, 480, 13, 15); g.strokeStyle = '#2b1c30'; g.lineWidth = 2; for (const m of [-7, 0, 7]) line(g, '#2b1c30', 2, x + m, 466, x + m * 1.2, 492); g.beginPath(); g.ellipse(x, 480, 15, 5, 0, 0, TAU); g.stroke();
   }
-  // chalk and stencils left by generations of night owls
+  // stencils for the maintenance crew, and a kind word for the one visitor allowed
   const chalk = (t, x, y, s, c = 'rgba(255,245,230,.72)', rot = -0.05, f = FB) => { if (!inView(g, x - 200, 400)) return; g.save(); g.translate(x, y); g.rotate(rot); g.font = '600 ' + s + 'px ' + f; g.textAlign = 'center'; g.fillStyle = c; g.fillText(t, 0, 0); g.restore(); };
-  chalk('DOHERTY \u2192', 4122, 530, 26, 'rgba(255,214,120,.75)', 0, FD); chalk('\u2190 WEAN', 5480, 500, 26, 'rgba(255,214,120,.75)', 0, FD); chalk('3 a.m. club', 4500, 560, 24); chalk('mind the gap!', 4790, 620, 22, undefined, 0.04);
+  chalk('DOHERTY \u2192', 4122, 530, 26, 'rgba(255,214,120,.75)', 0, FD); chalk('\u2190 WEAN', 5480, 500, 26, 'rgba(255,214,120,.75)', 0, FD); chalk('good dog', 4634, 574, 26); if (inView(g, 4640, 120)) paw(g, 4704, 562, 0.8, 'rgba(255,245,230,.72)'); chalk('mind the gap!', 4790, 620, 22, undefined, 0.04);
   for (let i = 0; i < 4; i++) if (inView(g, 5430, 200)) paw(g, 5500 - i * 38, 606 - i * 24 + (i % 2) * 14, 0.8, 'rgba(255,240,215,.62)'); // paw prints lead up and left, to the secret
   box(g, lin(g, 0, 320, 0, 420, 'rgba(12,4,18,.6)', 'rgba(12,4,18,0)'), a, 320, b - a, 100); box(g, lin(g, 0, 730, 0, 832, 'rgba(12,4,18,0)', 'rgba(12,4,18,.5)'), a, 730, b - a, 110);
   for (const [e, m] of [[x0, 1]]) { g.fillStyle = lin(g, e, 0, e + m * 130, 0, 'rgba(150,170,240,.34)', 'rgba(150,170,240,0)'); g.fillRect(e, 320, 130, 512); } // moonlight at the mouth
@@ -546,7 +546,7 @@ function pghMover(g, w, t, m) {
     poly(g, '#17143a', -8, 6, w + 8, 6, w - 8, 78, 8, 78); poly(g, lin(g, 0, 6, 0, 76, '#c65046', '#7d2338', '#3a1838'), -4, 8, w + 4, 8, w - 10, 74, 10, 74); box(g, '#ffe3c4', 0, 28, w, 5); for (let x = 22; x < w; x += 46) { g.strokeStyle = '#17143a'; g.lineWidth = 8; g.beginPath(); g.arc(x, 48, 12, 0, TAU); g.stroke(); } box(g, lin(g, 0, 0, 0, 14, '#dfe6ff', '#7f88ba'), -8, 0, w + 16, 14, 4); pghSnowLine(g, -6, w + 6, 4, 8);
     for (const x of [4, w - 4]) { glow(g, x, 20, 34, x < 9 ? '#ff5a5a' : '#6dff9a', 0.7); disc(g, x < 9 ? '#ff8a8a' : '#a8ffc4', x, 20, 5); } for (let i = 0; i < 6; i++) { g.globalAlpha = 0.5; box(g, '#dfe6ff', ((i * 61 + t * 0.7) % (w + 40)) - 20, 80 + (i % 3) * 6, 32, 2.4, 1); } g.globalAlpha = 1; return;
   }
-  if (m.look === 'cart') { for (const x of [16, w - 16]) { line(g, '#1c1222', 4, x, 4, x, -346); for (let y = -340; y < 0; y += 17) { g.strokeStyle = '#a48fae'; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y, 3, 6, 0, 0, TAU); g.stroke(); } disc(g, '#1c1222', x, -350, 11); disc(g, '#d9b48a', x, -350, 5); } box(g, '#2a1a30', -2, 2, w + 4, 40, 6); box(g, lin(g, 0, 0, 0, 40, '#8fd0b8', '#3f8574', '#23524a'), 0, 4, w, 34, 5); for (let i = 0; i < 9; i++) poly(g, i % 2 ? '#ffd24d' : '#2a1a30', i * 22 - 4, 22, i * 22 + 18, 22, i * 22 + 10, 36, i * 22 - 12, 36); box(g, lin(g, 0, 0, 0, 11, '#fff0d6', '#c99a7a'), -3, 0, w + 6, 11, 4); return; }
+  if (m.look === 'cart') { for (const x of [16, w - 16]) { const top = 443 - m.y; line(g, '#1c1222', 4, x, 4, x, top); for (let y = top + 6; y < 0; y += 17) { g.strokeStyle = '#a48fae'; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y, 3, 6, 0, 0, TAU); g.stroke(); } disc(g, '#1c1222', x, top, 11); disc(g, '#d9b48a', x, top, 5); } box(g, '#2a1a30', -2, 2, w + 4, 40, 6); box(g, lin(g, 0, 0, 0, 40, '#8fd0b8', '#3f8574', '#23524a'), 0, 4, w, 34, 5); for (let i = 0; i < 9; i++) poly(g, i % 2 ? '#ffd24d' : '#2a1a30', i * 22 - 4, 22, i * 22 + 18, 22, i * 22 + 10, 36, i * 22 - 12, 36); box(g, lin(g, 0, 0, 0, 11, '#fff0d6', '#c99a7a'), -3, 0, w + 6, 11, 4); return; }
   if (m.look === 'lift' || m.look === 'glasslift') {
     const glass = m.look === 'glasslift';
     if (glass) { g.globalAlpha = 0.3; box(g, lin(g, 0, -80, w, 0, '#ffffff', '#8fc4ff', '#dff0ff'), 5, -84, w - 10, 84, 8); g.globalAlpha = 0.9; g.strokeStyle = '#dbe9ff'; g.lineWidth = 3; roundPath(g, 5, -84, w - 10, 84, 8); g.stroke(); g.globalAlpha = 1; cable(w / 2, -84, 98 - m.y); }
@@ -1019,7 +1019,7 @@ const PGH_PROPS = [
   { c: 161.4, w: 1700, paint(g, t) { pghFloodlights(g, t); } },
   { c: 163.4, w: 560, paint(g, t) { pghScoreboard(g, t); } },
   { c: 162.7, w: 1160, paint(g, t) { pghCrowd(g, t); } },
-  { c: 156.2, w: 420, paint(g) { if (gameState === 'playing' || gameState === 'levelIntro') pghSign(g, ['THE DEAN IS IN', 'In 2005 his team made', 'the big leagues\u2019 first', 'computer-built schedule'], 344, 162); } }, // tidied away once the game begins
+  { c: 156.2, w: 420, paint(g) { if (gameState === 'playing' || gameState === 'levelIntro') pghSign(g, ['THE DEAN IS IN', 'For 2005 his team made', 'the big leagues\u2019 first', 'computer-built schedule'], 344, 162); } }, // tidied away once the game begins
 ];
 registerCity({
   id: 'pittsburgh', name: 'Pittsburgh, PA', short: 'Pittsburgh', subtitle: 'CMU Main Campus', airport: 'PIT',
@@ -1031,12 +1031,12 @@ registerCity({
     '000000000000000000000000000000000000000000000000000000000000222222222222222222222222222222222220000000000000000000003000000000000000000000000000000000220000000000000000000000',
     '0000000000000000000000000004000022000000000220000000000000000000000000000000200000000000000000000002000000000e00000000001111000000000e0000000000000000220000000000000000000000',
     '000000000000000000000001111110000000000000000000000000000000000000000000000020000000000000000000000200000004000000000000111100000000000300000000000030220300000000000000000000',
-    '000000000000000000000001111110000000000000000000000000000000000000000000000020R03300000000000000000200600111100000000000111100003003000000030000000000220000000000000000000000',
-    '000000000000000000003001111110000000000000e00000000000000000000030000000000022222220000000000000030200009111100c00000000111100000000000000000000000000220000000000000000000000',
+    '000000000000000000000001111110000000000000e00000000000000000000000000000000020R03300000000000000000200600111100000000000111100003003000000030000000000220000000000000000000000',
+    '000000000000000000003001111110000000000000000000000000000000000030000000000022222220000000000000030200009111100c00000000111100000000000000000000000000220000000000000000000000',
     '000000000000000300002201111113000000000000000000000000000000000000000000000000000000000000000000000111111111111110000300111188222222222222222222881111110000000000000000000000',
     '000000000000000000000001111110000000003000000000003000000000000022000300003000000000022000300000000111111111111110000000111100000000000000000000001111110000000300000000000000',
     '000000003000000000000001111110000000000000000000000000000000000022000200000000000000022000000000000111111111111110002200111100000000000000000000001111111000000000000000005000',
-    '0000000040111009004000011111100000000000000c000000000000000000v0220v020v0888000v0c0702200000000000011111111111111000000711110000030000R000030000071111111000040000000000000000',
+    '0000000040111009004000011111100000000000000c000000000000000000v0220v020v0888000v0007c2200000000000011111111111111000000711110000030000R000030000071111111000040000000000000000',
     '111111111111111111111111111110iiiiiii00iiiiiii00000000111111111111111111100011111111111000000111111111111111111111111111111111111111111111111111111111111111111111111111111111',
     '111111111111111111111111111110111111100111111100000000111111111111111111100011111111111000000111111111111111111111111111111111111111111111111111111111111111111111111111111111',
   ],
@@ -1045,12 +1045,12 @@ registerCity({
     { look: 'incline', c: 12, r: 11, w: 3, dc: 8, dr: -5, period: 420, phase: 0 },
     { look: 'gondola', c: 34.5, r: 5, w: 2, dc: 6, dr: 0, period: 320, phase: 0.1 },
     { look: 'barge', c: 46, r: 12.9, w: 4, dc: 4, dr: 0, period: 400, phase: 0 },
-    { look: 'cart', c: 87, r: 12.4, w: 3, dc: 3, dr: 0, period: 300, phase: 0.2 },
+    { look: 'cart', c: 87, r: 12.95, w: 3, dc: 3, dr: 0, period: 300, phase: 0.2 },
     { look: 'lift', c: 95.4, r: 12.9, w: 3, dc: 0, dr: -7.9, period: 540, phase: 0 },
     { look: 'crane', c: 113, r: 9.5, w: 3, dc: 4, dr: -4.5, period: 360, phase: 0.4 },
     { look: 'glasslift', c: 146.6, r: 8.9, w: 3, dc: 0, dr: -5.9, period: 540, phase: 0 },
   ],
-  checkpoints: [27, 58, 76, 101, 120, 146],
+  checkpoints: [31, 58, 76, 101, 120, 146],
   signs: [
     { c: 3.4, lines: ['WELCOME HOME', 'Ride the incline up,', 'then cross the river'], w: 306 },
     { c: 34.2, lines: ['ICY BRIDGE', 'Let go and you slide'], w: 276 },
@@ -1061,7 +1061,10 @@ registerCity({
   ],
   state: { fence: 0 },
   start() { this.state.fence = 0; pghWall = 1; },
-  tick() { const s = this.state; if (s.fence < 1 && (s.fence > 0 || (player.x > 107.5 * T && player.x < 122 * T))) { s.fence = Math.min(1, s.fence + 1 / 150); if (s.fence === 1) popText(111 * T, 9 * T - 110, 'FRESH PAINT!', '#ffd24d'); } },
+  tick() {
+    if (player.invincible === 120) for (const e of enemies) if (e.type === 'charger' && e.alive) Object.assign(e, { x: e.startX + 4, vx: 0, mood: 'idle', moodTimer: 0 }); // Scotty is back at a flag: every cup goes home to its own spot
+    if (gameState === 'bossFight') for (const e of enemies) if (e.alive && !(e.squishTimer > 0) && e.x > (PGH.arena - 1) * T) { e.alive = false; dust(e.x + 28, e.y + 50, 8, 3); } // office hours are one at a time
+    const s = this.state; if (s.fence < 1 && (s.fence > 0 || (player.x > 107.5 * T && player.x < 122 * T))) { s.fence = Math.min(1, s.fence + 1 / 150); if (s.fence === 1) popText(111 * T, 9 * T - 110, 'FRESH PAINT!', '#ffd24d'); } },
   sky(g) {
     g.fillStyle = lin(g, 0, 0, 0, PGH_RIVER, [0, '#141a4a'], [0.35, '#38397f'], [0.62, '#7a5ba0'], [0.84, '#d98a92'], [1, '#ffc996']); g.fillRect(0, 0, W, H);
     const r = seeded(8); for (let i = 0; i < 110; i++) { g.globalAlpha = 0.2 + r() * 0.6; disc(g, '#fff', r() * W, r() * 320, 0.6 + r() * 1.2); } g.globalAlpha = 1;

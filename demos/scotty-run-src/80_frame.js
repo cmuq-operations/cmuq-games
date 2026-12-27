@@ -74,11 +74,13 @@ function draw() {
 // Only when it is sustained, and only if it helps: a phone in low-power mode is simply capped
 // at 30 frames a second, and blurring the picture would gain nothing.
 let autoQuality = true;
-const pace = { total: 0, count: 0, slowRuns: 0, steps: 0, before: 0, goodRuns: 0, restored: false };
+const pace = { total: 0, count: 0, slowRuns: 0, steps: 0, before: 0, goodRuns: 0, restored: false, hitches: 0 };
 function noteFrameTime(dt) {
-  if (!autoQuality || dt > 250) return; // ignore tab switches and one-off loads
+  if (!autoQuality) return;
+  if (dt <= 250) pace.hitches = 0;
+  else if (dt > 2000 || ++pace.hitches < 3) return; // a tab switch or a one-off load; several in a row are a slow device
   pace.total += dt;
-  if (++pace.count < 90) return;
+  if (++pace.count < 90 && pace.total < 3000) return;
   const avg = pace.total / pace.count;
   pace.total = pace.count = 0;
   if (avg <= 23) {

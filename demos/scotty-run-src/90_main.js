@@ -16,7 +16,7 @@ function calculateGrade() {
   if (pct >= 0.85 && lives >= 4 && !retried) grade = { letter: 'A+', label: 'Summa Cum Laude', color: '#FFD700' };
   else if (pct >= 0.75) grade = { letter: 'A', label: 'Magna Cum Laude', color: '#FFD700' };
   else if (pct >= 0.65) grade = { letter: 'B+', label: 'Cum Laude', color: '#aaa' };
-  else if (pct >= 0.55) grade = { letter: 'B', label: 'Dean\'s List', color: '#aaa' };
+  else if (pct >= 0.55) grade = { letter: 'B', label: 'Dean\u2019s List', color: '#aaa' };
   else if (pct >= 0.45) grade = { letter: 'C+', label: 'Good Standing', color: '#ccc' };
   else grade = { letter: 'C', label: 'Satisfactory', color: '#ccc' };
 

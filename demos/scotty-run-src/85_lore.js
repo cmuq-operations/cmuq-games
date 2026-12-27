@@ -230,7 +230,7 @@ const RELICS = {
   kigali: [
     { title: 'The first 22', year: '2014', art: LORE_ART.grads, sky: ['#fff3c0', '#7cc7a0'],
       short: 'Rwanda\u2019s first CMU graduates also painted the Fence.', hint: 'Twenty-two people wore one before anybody else.',
-      text: 'On 24 July 2014, 22 students in Kigali became Carnegie Mellon\u2019s first graduates in Rwanda. Four of them had finished their studies in Pittsburgh, and while they were there they did what Tartans do: they painted the Fence.' },
+      text: 'On July 24, 2014, 22 students in Kigali became Carnegie Mellon\u2019s first graduates in Rwanda. Four of them had finished their studies in Pittsburgh, and while they were there they did what Tartans do: they painted the Fence.' },
     { title: 'A home in the hills', year: '2019', art: LORE_ART.campus, sky: ['#d9f4ff', '#8fd0a4'],
       short: 'CMU-Africa\u2019s home in Kigali Innovation City.', hint: 'A new front door in the land of a thousand hills.',
       text: 'Rwanda is known as the land of a thousand hills. In November 2019 CMU-Africa opened a new home there, in Kigali Innovation City, with twice as many labs as before and room for up to 300 students.' },
@@ -252,10 +252,10 @@ const RELICS = {
   miami: [
     { title: 'Next stop, Wynwood', year: 'Planned', art: LORE_ART.blueprint, sky: ['#fff0dc', '#ffb3c4'],
       short: 'A campus that is still only a plan. Scotty is early.', hint: 'So far, it only exists on blue paper.',
-      text: 'On 30 September 2026 Carnegie Mellon announced plans for a campus in Miami. It would be in Wynwood, where artists covered old warehouses in murals and made the neighborhood famous. Nothing is built yet. Scotty is just early.' },
+      text: 'On September 30, 2026, Carnegie Mellon announced plans for a campus in Miami. It would be in Wynwood, where artists covered old warehouses in murals and made the neighborhood famous. Nothing is built yet. Scotty is just early.' },
     { title: 'A sideways smile', year: '1982', art: LORE_ART.smiley, sky: ['#d9d2f2', '#8d86c9'],
       short: 'Scott Fahlman wanted people to get the joke. :-)', hint: 'Three little marks. Tilt your head.',
-      text: 'On 19 September 1982 Scott Fahlman suggested a way to mark the jokes on a Carnegie Mellon message board, so nobody would misread them. He typed a colon, a dash and a parenthesis. \u201cRead it sideways,\u201d he wrote. :-)' },
+      text: 'On September 19, 1982, Scott Fahlman suggested a way to mark the jokes on a Carnegie Mellon message board, so nobody would misread them. He typed a colon, a dash and a parenthesis. \u201cRead it sideways,\u201d he wrote. :-)' },
     { title: 'Curtain up', year: '1914', art: LORE_ART.drama, sky: ['#8d1530', '#3a0a24'],
       short: 'The first place in the US to offer a drama degree.', hint: 'One of them laughs. One of them cries.',
       text: 'In 1914 Carnegie Tech became the first place in the United States to offer a degree in drama. The first class had nine women and nine men, and that April they opened with Shakespeare: Two Gentlemen of Verona.' },
