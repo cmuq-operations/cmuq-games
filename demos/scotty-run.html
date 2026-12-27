@@ -46,9 +46,11 @@
   .touch:not(.ingame) .pad { display: none; }
   .floatOnly { display: none; }
   .float .floatOnly { display: inline-block; }
-  .hint { display: none; }
+  .hint, .menu { display: none; }
   @media (orientation: landscape) and (max-height: 500px) {
     .touch .pad.sys { flex-direction: column; }
+    .touch .pad.move { gap: 6px; }
+    .touch .pad.move button { width: 62px; height: 62px; }
     .touch.float .pad.act { flex-direction: column-reverse; }
     /* Leave side gutters on phones, so the buttons don't sit on top of Scotty */
     .touch canvas { width: min(calc(100vw - 200px), calc(100dvh * 1600 / 960)); }
@@ -57,7 +59,17 @@
     .touch { align-items: flex-start; }
     .touch canvas { margin-top: 64px; }
     .touch .pad.move, .touch .pad.act { bottom: 16vh; }
-    .touch .hint {
+    .touch:not(.ingame) .menu {
+      display: flex; flex-direction: column; gap: 12px; position: fixed; left: 16px; right: 16px;
+      top: calc(64px + 60vw + 18px); max-width: 520px; margin: 0 auto;
+    }
+    .menu button, .menu p { font: 600 18px Fredoka, sans-serif; margin: 0; touch-action: none; }
+    .menu p { color: #fff8e8; text-align: center; line-height: 1.35; }
+    .menu button { min-height: 58px; border-radius: 18px; border: 2px solid rgba(255,255,255,.3); background: rgba(255,255,255,.08); color: #fff; padding: 8px 14px; }
+    .menu button b { font: 23px "Lilita One", sans-serif; display: block; }
+    .menu button.on { border-color: #ffd24d; background: rgba(255,210,77,.18); }
+    .menu button.go { background: #c41230; border-color: #ff8a9a; font: 27px "Lilita One", sans-serif; }
+    .touch.ingame .hint {
       display: block; position: fixed; left: 0; right: 0; bottom: 5vh; text-align: center;
       color: #e3dbf5; font: 600 17px Fredoka, sans-serif; pointer-events: none;
     }
@@ -68,6 +80,7 @@
 <canvas id="game" role="img" aria-label="Scotty Run, a platform game. Arrow keys move, Space jumps, Escape pauses, M mutes. On the title screen, Left and Right choose Normal, Assist or Invincible mode.">Scotty Run needs a browser with canvas support.</canvas>
 <div class="pad sys"><button data-key="Escape" aria-label="Pause">II</button><button data-key="KeyM" id="muteBtn" aria-label="Mute sound">SND</button></div>
 <div class="pad move"><button data-key="ArrowLeft" aria-label="Move left">&#9664;&#xFE0E;</button><button data-key="ArrowRight" aria-label="Move right">&#9654;&#xFE0E;</button></div>
+<div class="menu" aria-live="polite"></div>
 <div class="hint">Turn your phone sideways for a bigger picture</div>
 <div class="pad act"><button data-key="ArrowDown" class="floatOnly" aria-label="Float down">DOWN</button><button data-key="Space" aria-label="Jump">JUMP</button></div>
 <script>
@@ -382,6 +395,31 @@ function buttonAt(touch) {
   return btn ? btn.dataset.key : null;
 }
 
+// Phones held upright leave room under the picture, so menus get full-size buttons there
+let menuShown = '';
+function syncMenu() {
+  const key = [gameState, gameMode, paused, assistBossHits > 0].join();
+  if (key === menuShown) return;
+  menuShown = key;
+  const go = text => `<button class="go" data-tap="Space">${text}</button>`;
+  const contest = '<p>Take a screenshot and send it to falconweekly@andrew.cmu.edu for a chance to win a prize!</p>';
+  const modes = [['Normal', '5 lives. Play for an A+'], ['Assist', 'You can\u2019t die. Best grade: C'], ['Invincible', 'Fly with a shield. Grade: Pass']];
+  document.querySelector('.menu').innerHTML =
+    paused ? go('Continue')
+    : gameState === 'title' ? modes.map(([n, d], i) => `<button data-tap="mode${i}" class="${gameMode === i ? 'on' : ''}"><b>${n}</b>${d}</button>`).join('') + go('Start')
+    : gameState === 'levelIntro' ? go('Go!')
+    : gameState === 'passNoPass' ? `<button data-tap="Space"><b>Fight on</b>${gameMode === 1 ? 'Try the boss again' : 'Keep your letter grade. At least 3 lives'}</button><button data-tap="KeyP"><b>Pass/No-Pass</b>Skip this boss. Final grade becomes P</button>`
+    : gameState === 'gameover' ? go('Try again') + contest
+    : gameState === 'victory' ? go('Play again') + contest : '';
+}
+function tapMenu(target) {
+  const btn = target && target.closest && target.closest('[data-tap]');
+  if (!btn) return false;
+  const tap = btn.dataset.tap;
+  if (tap.startsWith('mode')) gameMode = +tap[4]; else pressed[tap] = true;
+  return true;
+}
+
 function tapScreen(clientX, clientY) {
   const rect = canvas.getBoundingClientRect();
   const x = (clientX - rect.left) * (W / rect.width);
@@ -408,7 +446,7 @@ window.addEventListener('touchstart', e => {
     if (code) setTouchKey(t.identifier, code);
     else {
       activeTouches[t.identifier] = null;
-      tapScreen(t.clientX, t.clientY);
+      if (!tapMenu(t.target) && t.target === canvas) tapScreen(t.clientX, t.clientY);
     }
   }
   syncTouchButtons();
@@ -442,7 +480,7 @@ window.addEventListener('mousedown', e => {
   if (e.button !== 0) return;
   const code = buttonAt(e);
   if (code) { setTouchKey('mouse', code); syncTouchButtons(); }
-  else if (e.target === canvas) tapScreen(e.clientX, e.clientY);
+  else if (!tapMenu(e.target) && e.target === canvas) tapScreen(e.clientX, e.clientY);
   initAudio();
 });
 window.addEventListener('mouseup', () => {
@@ -1460,7 +1498,7 @@ function cmuqCampus(g, x, y, k) { // CMU-Q: bold cubic walls, square openings, a
   for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) box(g, (i * 3 + j * 5) % 4 ? k.glow : k.wallDark, x + 76 + i * 24, y - 172 + j * 26, 14, 14);
   for (let i = 0; i < 3; i++) box(g, k.glow, x + 14, y - 98 + i * 30, 30, 12);
   for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) box(g, k.glow, x + 304 + i * 32, y - 132 + j * 30, 18, 18);
-  g.fillStyle = '#fff'; g.font = '27px ' + FD; g.textAlign = 'center'; g.fillText('CMU-Q', x + 233, y - 118);
+  g.fillStyle = '#fff'; g.font = '21px ' + FD; g.textAlign = 'center'; g.fillText('CMU-Q', x + 233, y - 120, 64);
   g.fillStyle = k.wallDark; g.beginPath(); g.arc(x + 233, y - 46, 22, Math.PI, 0); g.lineTo(x + 255, y); g.lineTo(x + 211, y); g.fill();
   g.fillStyle = k.glow; g.beginPath(); g.arc(x + 233, y - 44, 15, Math.PI, 0); g.lineTo(x + 248, y); g.lineTo(x + 218, y); g.fill();
   g.textAlign = 'left';
@@ -1581,7 +1619,7 @@ const DOHA = {
   ],
   wash: ['rgba(255,190,130,0)', 'rgba(255,170,120,.10)'],
   rim: '#ffc48f', shadow: '#2a1545', spark: '#ffe2a0', vignette: '#1a0b33',
-  pit: ['#b0506f', '#2a1545'],
+  pit: ['#d8648a', '#14081f'],
   ambient: { color: '#ffe0a8', n: 34, kind: 'mote' },
 };
 
@@ -1755,7 +1793,7 @@ const KIGALI = {
   ],
   wash: ['rgba(255,250,220,.05)', 'rgba(255,248,215,.20)'],
   rim: '#fff3c0', shadow: '#1d4a3a', spark: '#fff6c8', vignette: '#123a33',
-  pit: ['#a9cfa4', '#1f5a44'],
+  pit: ['#4fc3b0', '#08160f'],
   ambient: { color: '#fffbe0', n: 30, kind: 'mote' },
 };
 function mistBand(y, h, shift, a) {
@@ -1779,18 +1817,25 @@ function cranes(t, x0) { // grey crowned cranes, Rwanda's best-known bird
 // ============================================================
 // SILICON VALLEY — bright afternoon at Moffett Field, fog spilling over the hills
 // ============================================================
-function hangarOne(g, x, y, s) { // the giant airship hangar beside the CMU-SV campus
+function hangarOne(g, x, y, s) { // Hangar One, the giant airship hangar beside the CMU-SV campus, in three-quarter view
   g.save(); g.translate(x, y); g.scale(s, s);
-  g.beginPath(); g.moveTo(-210, 0); g.bezierCurveTo(-206, -150, -120, -206, 0, -208); g.bezierCurveTo(120, -206, 206, -150, 210, 0); g.closePath();
-  g.fillStyle = lin(g, -210, 0, 210, 0, '#7d93a6', '#c4d2db', '#f6f8f4', '#dfe5e2'); g.fill();
-  g.save(); g.clip();
-  for (let i = 0; i < 17; i++) { g.strokeStyle = i % 2 ? 'rgba(70,95,115,.35)' : 'rgba(255,255,255,.5)'; g.lineWidth = 2; g.beginPath(); g.moveTo(-220, -i * 13); g.lineTo(220, -i * 13); g.stroke(); }
-  for (let i = -7; i <= 7; i++) { g.strokeStyle = 'rgba(70,95,115,.4)'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(i * 30, 0); g.quadraticCurveTo(i * 27, -130, i * 11, -210); g.stroke(); }
+  // the long barrel, running away to the right
+  const barrel = () => { g.beginPath(); g.moveTo(-40, 0); g.lineTo(-40, -206); g.bezierCurveTo(90, -204, 270, -176, 396, -148); g.bezierCurveTo(424, -120, 434, -58, 436, 0); g.closePath(); };
+  barrel(); g.fillStyle = lin(g, 0, -206, 0, 0, '#fbfdfc', '#dfe8ea', '#a9bcc8', '#7f97a8'); g.fill();
+  g.save(); barrel(); g.clip();
+  for (let i = 1; i < 14; i++) { const k = i / 14; g.strokeStyle = i % 2 ? 'rgba(80,105,125,.38)' : 'rgba(255,255,255,.55)'; g.lineWidth = 2; g.beginPath(); g.moveTo(-40, -206 * (1 - k * k)); g.quadraticCurveTo(220, -190 * (1 - k * k), 440, -146 * (1 - k * k)); g.stroke(); }
+  for (let i = 0; i < 15; i++) { const px = 66 + i * 26 - i * i * 0.28; g.strokeStyle = 'rgba(80,105,125,.42)'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(px - 60, -214 + i * 4.4); g.quadraticCurveTo(px + 6, -120 + i * 2, px + 14, 0); g.stroke(); }
+  g.fillStyle = 'rgba(40,75,100,.55)'; for (const yy of [-58, -112]) for (let i = 0; i < 15; i++) g.fillRect(106 + i * 21, yy + i * (yy < -80 ? 2.4 : 1.2), 11, 9);
   g.restore();
-  g.beginPath(); g.moveTo(-98, 0); g.bezierCurveTo(-96, -112, -50, -166, 0, -168); g.bezierCurveTo(50, -166, 96, -112, 98, 0); g.closePath();
-  g.fillStyle = lin(g, 0, -168, 0, 0, '#52697d', '#2f4255'); g.fill();
-  line(g, 'rgba(255,255,255,.35)', 2.5, 0, -166, 0, 0);
-  for (const m of [-1, 1]) line(g, 'rgba(255,255,255,.18)', 2, m * 48, -138, m * 48, 0);
+  // front: parabolic arch closed by two curved clamshell doors
+  const arch = (w, h, dx = 0) => { g.beginPath(); g.moveTo(dx - w, 0); g.bezierCurveTo(dx - w * 0.98, -h * 0.62, dx - w * 0.62, -h, dx, -h); g.bezierCurveTo(dx + w * 0.62, -h, dx + w * 0.98, -h * 0.62, dx + w, 0); g.closePath(); };
+  arch(126, 212, -30); g.fillStyle = lin(g, -156, 0, 96, 0, '#7e95a7', '#c8d6de', '#eef3f3'); g.fill();
+  arch(108, 192, -30); g.fillStyle = lin(g, -138, 0, 78, 0, '#5d768a', '#a9bfcc', '#dfe9ec', '#8ea6b5'); g.fill();
+  g.save(); arch(108, 192, -30); g.clip();
+  for (let i = -5; i <= 5; i++) { g.strokeStyle = 'rgba(55,80,100,.45)'; g.lineWidth = i ? 2 : 5; g.beginPath(); g.moveTo(-30 + i * 24, 0); g.quadraticCurveTo(-30 + i * 22, -120, -30 + i * 7, -194); g.stroke(); }
+  for (let i = 1; i < 9; i++) { g.strokeStyle = 'rgba(255,255,255,.4)'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(-140, -i * 21); g.quadraticCurveTo(-30, -i * 21 - 9, 80, -i * 21); g.stroke(); }
+  g.restore();
+  box(g, 'rgba(50,75,95,.5)', -158, -5, 596, 5);
   g.restore();
 }
 function radioDish(g, x, y, s) { // the Stanford Dish on its hill
@@ -1843,7 +1888,7 @@ function missionCampus(g, x, y) { // CMU Silicon Valley: white stucco, red tile 
 }
 function solarTree(g, x, y, s) {
   line(g, '#c7d1d6', 6 * s, x, y, x, y - 74 * s);
-  poly(g, '#20456b', x - 52 * s, y - 64 * s, x + 40 * s, y - 100 * s, x + 54 * s, y - 88 * s, x - 38 * s, y - 52 * s);
+  poly(g, '#6d97b4', x - 52 * s, y - 64 * s, x + 40 * s, y - 100 * s, x + 54 * s, y - 88 * s, x - 38 * s, y - 52 * s);
   for (let i = 1; i < 5; i++) line(g, 'rgba(150,200,240,.6)', 1.4, x - 52 * s + i * 18.4 * s, y - 64 * s - i * 7.2 * s, x - 38 * s + i * 18.4 * s, y - 52 * s - i * 7.2 * s);
   line(g, '#ffffff', 2, x - 52 * s, y - 64 * s, x + 40 * s, y - 100 * s);
 }
@@ -1859,7 +1904,8 @@ const VALLEY = {
   },
   layers: [
     { f: 0.03, y0: 160, h: 420, paint(g, w) { // cloud banks
-      cumulus(g, 250, 420, 1.35, '#ffffff', '#b9d9ec', 1); cumulus(g, 700, 330, 0.8, '#ffffff', '#c4e0ef', 2); cumulus(g, 1080, 440, 1.2, '#ffffff', '#c2dcea', 3); cumulus(g, 1560, 380, 0.95, '#ffffff', '#cfe6f0', 4);
+      cumulus(g, 250, 420, 1.35, '#e6f4fc', '#9ccbe8', 1); cumulus(g, 700, 330, 0.8, '#e2f2fb', '#a6d2ec', 2); cumulus(g, 1080, 440, 1.2, '#e6f4fc', '#a4cfe8', 3); cumulus(g, 1560, 380, 0.95, '#e8f5fc', '#b2d7ec', 4);
+      haze(g, w, 160, 580, alphaHex('#8fd0f2', 0.16), alphaHex('#b9e0f2', 0.3));
     } },
     { f: 0.06, live(x0, t) { airship(((t * 0.35 + 200 + x0) % 2300 + 2300) % 2300 - 300, 236 + Math.sin(t * 0.012) * 8, 1.05, t); } },
     { f: 0.07, y0: 440, h: 330, paint(g, w) { // Santa Cruz Mountains
@@ -1881,8 +1927,8 @@ const VALLEY = {
     { f: 0.26, y0: 500, h: 380, paint(g, w) {
       const y = 780;
       const r = seeded(12);
-      for (let x = -20; x < w; x += 60 + r() * 90) if (Math.abs(x - 620) > 300 && Math.abs(x - 1500) > 280) { const h = 44 + r() * 76, bw = 80 + r() * 90; glassOffice(g, x, y, bw, h, ['#b5dbe6', '#c9e4e0', '#a3cfdf'][Math.floor(r() * 3)], i32(x)); }
-      hangarOne(g, 620, y, 1.12);
+      for (let x = -20; x < w; x += 60 + r() * 90) if ((x < 300 || x > 960) && Math.abs(x - 1500) > 280) { const h = 44 + r() * 76, bw = 80 + r() * 90; glassOffice(g, x, y, bw, h, ['#b5dbe6', '#c9e4e0', '#a3cfdf'][Math.floor(r() * 3)], i32(x)); }
+      hangarOne(g, 520, y, 0.98);
       ringCampus(g, 1500, y - 6, 1.05);
       for (let i = 0; i < 64; i++) { const x = r() * w; leafTree(g, x, y + 6 + r() * 14, 0.55 + r() * 0.4, '#3f7a48', '#62a04f', '#a7cf6d', i); }
       g.fillStyle = lin(g, 0, 776, 0, 880, '#93c26a', '#5f9c55'); g.fillRect(0, 784, w, 100);
@@ -1903,7 +1949,7 @@ const VALLEY = {
   ],
   wash: ['rgba(255,255,255,.04)', 'rgba(255,250,225,.16)'],
   rim: '#ffffff', shadow: '#27506b', spark: '#ffffff', vignette: '#0d3a5c',
-  pit: ['#5bb0c4', '#1d5570'],
+  pit: ['#3fd4ec', '#040d18'],
   ambient: { color: '#ffffff', n: 22, kind: 'mote' },
 };
 function i32(x) { return Math.floor(Math.abs(x)) + 1; }
@@ -1921,10 +1967,9 @@ function airship(x, y, s, t) {
   ctx.restore();
 }
 function drone(x, y, t) {
-  ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(t * 0.05) * 0.08);
-  line(ctx, '#33485a', 3, -20, -6, 20, -6); box(ctx, '#eef4f6', -9, -9, 18, 10, 4); box(ctx, '#c49a5f', -8, 3, 16, 12, 2); box(ctx, '#c41230', -2, 3, 4, 12);
+  ctx.save(); ctx.translate(x, y); ctx.scale(0.8, 0.8); ctx.globalAlpha = 0.75; ctx.rotate(Math.sin(t * 0.05) * 0.08);
+  line(ctx, '#33485a', 3, -20, -6, 20, -6); box(ctx, '#eef4f6', -9, -9, 18, 10, 4); box(ctx, '#c9d8e2', -8, 3, 16, 12, 2);
   ctx.globalAlpha = 0.55; for (const m of [-20, 20]) disc(ctx, '#ffffff', m, -10, 13 * Math.abs(Math.cos(t * 0.9)) + 3, 2); ctx.globalAlpha = 1;
-  if (Math.floor(t / 24) % 2) glow(ctx, 0, -6, 12, '#ff3b3b', 0.9);
   ctx.restore();
 }
 
@@ -2109,7 +2154,7 @@ const PITTSBURGH = {
   ],
   wash: ['rgba(190,170,230,.05)', 'rgba(255,205,190,.13)'],
   rim: '#dbe4ff', shadow: '#231f52', spark: '#ffffff', vignette: '#0d0b30',
-  pit: ['#6c5597', '#1b1846'],
+  pit: ['#8b7bd6', '#0b0820'],
   ambient: { color: '#ffffff', n: 130, kind: 'snow' },
 };
 const CITIES = [DOHA, KIGALI, VALLEY, PITTSBURGH];
@@ -2234,7 +2279,8 @@ const TERRAIN = [
       const cx = (x0 + x1) / 2; glow(g, cx, y + 38, 60, '#5fe3e6', 0.35);
       box(g, '#0d2132', cx - 40, y + 26, 80, 24, 5); g.fillStyle = '#8ff3f0'; g.font = '15px ' + FD; g.textAlign = 'center'; g.fillText('CMU·SV', cx, y + 43); g.textAlign = 'left';
       for (let i = 0; i < 3; i++) { if (w > 150) { line(g, 'rgba(95,227,230,.7)', 2, x0 + 18, y + 29 + i * 9, cx - 52 - i * 5, y + 29 + i * 9); line(g, 'rgba(255,211,107,.8)', 2, cx + 52 + i * 5, y + 29 + i * 9, x1 - 18, y + 29 + i * 9); } disc(g, i ? '#5fe3e6' : '#7dff9a', x0 + 17, y + 29 + i * 9, 2.6); disc(g, '#ffd36b', x1 - 17, y + 29 + i * 9, 2.6); }
-      box(g, lin(g, 0, y, 0, y + 12, '#ffffff', '#cfe6ee'), x0, y, w, 12, 6); box(g, 'rgba(5,20,35,.3)', x0 + 3, y + 11, w - 6, 3);
+      box(g, lin(g, 0, y, 0, y + 12, '#d8fbff', '#5fd6e6'), x0, y, w, 12, 6); box(g, 'rgba(5,20,35,.3)', x0 + 3, y + 11, w - 6, 3);
+      g.strokeStyle = '#0c2234'; g.lineWidth = 3; roundPath(g, x0 - 0.5, y - 0.5, w + 1, 65, 11); g.stroke();
     },
   },
   { // Pittsburgh: brick and steel under snow; platforms are bridge girders
@@ -2285,7 +2331,13 @@ function loadTerrain(idx) {
       g.save(); g.shadowColor = alphaHex(city.shadow, 0.55); g.shadowBlur = 22 * scale; g.shadowOffsetY = 12 * scale; box(g, city.shadow, x0 + 4, y + 6, x1 - x0 - 8, 54, 10); g.restore();
       look.platform(g, x0, x1, y, seeded(a * 31 + r * 7 + 1));
     }
-    for (const [a, b] of runsInRow(rows, 13, '1')) look.ground(g, a ? a * T : -40, b === LEVEL_W ? b * T + 40 : b * T, GROUND_Y, seeded(a * 17 + 5));
+    for (const [a, b] of runsInRow(rows, 13, '1')) {
+      const x0 = a ? a * T : -40, x1 = b === LEVEL_W ? b * T + 40 : b * T;
+      look.ground(g, x0, x1, GROUND_Y, seeded(a * 17 + 5));
+      for (const [x, m] of [[x0, 1], [x1, -1]]) { // broken, brightly lit lip beside every drop
+        g.globalAlpha = 0.95; poly(g, lin(g, 0, GROUND_Y, 0, GROUND_Y + 100, city.rim, alphaHex(city.rim, 0)), x, GROUND_Y + 14, x + m * 7, GROUND_Y + 14, x + m * 4, GROUND_Y + 38, x + m * 8, GROUND_Y + 52, x + m * 3, GROUND_Y + 70, x + m * 5, GROUND_Y + 100, x, GROUND_Y + 100); g.globalAlpha = 1;
+      }
+    }
   };
   for (let i = 0; i < 5; i++) strips.push(makeLayer(STRIP, 0, H, g => { g.translate(-i * STRIP, 0); paint(g); }, scale));
   terrain = { idx, scale, strips, pits: runsInRow(rows, 13, '0') };
@@ -2295,7 +2347,10 @@ function drawPits() { // cut-away shafts with water at the bottom
   for (const [a, b] of terrain.pits) {
     const x = a * T - camera.x, w = (b - a) * T;
     if (x > W || x + w < 0) continue;
-    box(ctx, lin(ctx, 0, GROUND_Y - 12, 0, H, alphaHex(city.pit[1], 0), [0.12, city.pit[1]], city.pit[1]), x - 6, GROUND_Y - 12, w + 12, H - GROUND_Y + 12);
+    // hard-edged, near-black mouth with the far rim catching the light
+    box(ctx, city.pit[1], x - 6, GROUND_Y - 24, w + 12, H - GROUND_Y + 24);
+    box(ctx, alphaHex(city.rim, 0.8), x - 6, GROUND_Y - 27, w + 12, 4);
+    box(ctx, lin(ctx, 0, GROUND_Y - 23, 0, GROUND_Y + 26, alphaHex(city.rim, 0.22), alphaHex(city.rim, 0)), x - 6, GROUND_Y - 23, w + 12, 50);
     for (let k = 0; k < 2; k++) {
       ctx.fillStyle = k ? lin(ctx, 0, 900, 0, H, city.pit[0], city.pit[1]) : alphaHex(city.pit[0], 0.5);
       ctx.beginPath(); ctx.moveTo(x - 6, H);
@@ -2387,24 +2442,30 @@ function scottyLeg(g, hx, hy, a, lift, col, rim) { // short, feathered legs
 // Whole dog. `p`: phase (stride), move 0..1, air -1..1 (rising..falling), t, squash, tail, plus the head options
 function paintScotty(g, p) {
   const m = p.move || 0, ph = p.phase || 0, air = p.air, t = p.t || 0;
-  const bob = m ? Math.abs(Math.sin(ph)) * -3 * m : Math.sin(t * 0.06) * 0.8;
+  const inAir = air !== undefined, rise = inAir ? Math.max(0, -air) : 0, drop = inAir ? Math.max(0, air) : 0, top = inAir ? 1 - Math.max(rise, drop) : 0;
+  const bob = inAir ? -5 : m ? (Math.sin(ph * 2 + 0.6) - 1) * 2.4 * m : Math.sin(t * 0.06) * 0.8;
   const sq = p.squash || 0;
   g.save();
   g.lineJoin = 'round'; g.lineCap = 'round';
   g.scale(1 + sq * 0.5, 1 - sq * 0.55);
-  if (air !== undefined) g.rotate(air * 0.16);
-  // legs: diagonal pairs swing together; in the air they reach out
-  const swing = o => air !== undefined ? 0 : Math.sin(ph + o) * 0.85 * m;
-  const lift = o => air !== undefined ? 0 : Math.max(0, Math.cos(ph + o)) * 6 * m;
-  const flyF = air !== undefined ? 0.95 : 0, flyB = air !== undefined ? -0.95 : 0, tuck = air !== undefined ? 7 : 0;
-  const far = [[14, Math.PI, flyF * 0.7], [-20, 0, flyB * 0.7]], near = [[9, 0, flyF], [-25, Math.PI, flyB]];
-  const legs = (set, y, col, rim) => { for (const [x, o, fly] of set) scottyLeg(g, x, y, swing(o) + fly, lift(o) + tuck, col, rim); };
+  if (p.hurt) { g.translate(-4, -2); g.rotate(-0.2); } // recoil
+  else if (inAir) g.rotate(air * 0.2);
+  else if (m) g.rotate(Math.sin(ph) * 0.06 * m); // pitch of the gallop
+  // Legs. Running is a gallop: the front pair and the back pair work half a stride apart.
+  // In the air there are three poses blended by speed: stretched on the way up, tucked at
+  // the top, front feet reaching down to land.
+  const swing = o => inAir ? 0 : Math.sin(ph + o) * 1.05 * m;
+  const lift = o => inAir ? 0 : Math.max(0, Math.cos(ph + o)) * 8 * m;
+  const front = inAir ? rise * 1.15 + top * 0.5 + drop * 0.42 : p.hurt ? 0.7 : 0, back = inAir ? -rise * 1.15 - top * 0.25 + drop * 0.5 : p.hurt ? 0.6 : 0;
+  const frontUp = inAir ? rise * 1 + top * 3 - drop * 6 : 0, backUp = inAir ? -rise * 4 + top * 3 + drop * 1 : 0;
+  const far = [[14, 0.55, front * 0.75, frontUp], [-20, Math.PI + 0.55, back * 0.75, backUp]], near = [[9, 0, front, frontUp], [-25, Math.PI, back, backUp]];
+  const legs = (set, y, col, rim) => { for (const [x, o, a, up] of set) scottyLeg(g, x, y - (inAir ? 4 : 0), swing(o) + a, lift(o) + up, col, rim); };
   if (p.rim) { legs(far, -20, null, p.rim); legs(near, -19, null, p.rim); }
   legs(far, -20, FUR.far);
   g.translate(0, bob);
   const body = () => {
     g.beginPath(); g.moveTo(-28, -39); g.bezierCurveTo(-14, -47, 4, -46, 15, -45); g.lineTo(23, -32); g.quadraticCurveTo(24, -18, 15, -12);
-    const n = 8; for (let i = 0; i <= n; i++) { const x = 14 - i * 5.4; g.lineTo(x, -7 + (i % 2) * 1.5 + Math.sin(t * 0.12 + i) * 0.7 * (m + 0.3)); g.lineTo(x - 2.7, -13); }
+    const n = 8; for (let i = 0; i <= n; i++) { const x = 14 - i * 5.4; g.lineTo(x, -7 + (i % 2) * 1.5 + Math.sin(t * 0.12 + i) * 0.7 * (m + 0.3) - (inAir ? 3 : 0)); g.lineTo(x - 2.7, -13 - (inAir ? 2 : 0)); }
     g.bezierCurveTo(-39, -14, -39, -32, -28, -39); g.closePath();
   };
   // tail: upright carrot, wagging
@@ -2438,7 +2499,7 @@ const anim = { phase: 0, squash: 0, vsq: 0, air: false, scarf: [[], []], landV: 
 for (const s of anim.scarf) for (let i = 0; i < 6; i++) s.push([-i * 6, -40]);
 function animateScotty() {
   const vx = player.vx, grounded = player.onGround;
-  anim.phase += Math.abs(vx) * 0.062;
+  anim.phase += Math.abs(vx) * 0.105; // matches foot travel to ground speed
   if (grounded && anim.air) { // landing: squash and dust
     anim.vsq = Math.min(0.16, 0.05 + Math.abs(anim.landV) * 0.009);
     if (anim.landV > 5) dust(player.x + player.w / 2, player.y + player.h, 7, 2.6);
@@ -2465,7 +2526,7 @@ function dust(x, y, n, v) {
   for (let i = 0; i < n; i++) particles.push({ x: x + (Math.random() - 0.5) * 26, y: y - 3, vx: (Math.random() - 0.5) * v * 2, vy: -Math.random() * v * 0.6, life: 18 + Math.random() * 12, color: c, size: 5 + Math.random() * 6, kind: 'dust' });
 }
 function drawScotty(x, y, facing, animFrame, invincible) {
-  if (!player.dead && invincible > 0 && Math.floor(invincible / 4) % 2 === 0) return;
+  if (!player.dead && invincible > 0 && screenShakeAge() > 12 && Math.floor(invincible / 4) % 2 === 0) return;
   const rim = CITIES[currentLevel].rim, flying = !player.onGround;
   ctx.save();
   if (player.dead) { // tumbling out of the scene
@@ -2476,7 +2537,7 @@ function drawScotty(x, y, facing, animFrame, invincible) {
     t: frameCount, phase: anim.phase, move: flying ? 0 : Math.min(1, Math.abs(player.vx) / 4), rim,
     air: flying ? Math.max(-1, Math.min(1, player.vy / 13)) : undefined,
     squash: anim.squash, scarf: anim.scarf, ear: flying ? player.vy * 0.018 : Math.sin(anim.phase * 2) * 0.05 * Math.min(1, Math.abs(player.vx)),
-    blink: frameCount % 190 < 7, hurt: invincible > 55 && gameMode !== 2 && screenShakeAge() < 40, dead: player.dead,
+    blink: frameCount % 190 < 7, hurt: gameMode !== 2 && screenShakeAge() < 26, dead: player.dead,
     pant: !flying && Math.abs(player.vx) < 0.5 && frameCount % 520 > 300,
   });
   ctx.restore();
@@ -2536,20 +2597,30 @@ function paintProfessor(g, e, rim) { // red pen at the ready
 // BOSSES — each is recognisable by silhouette, face and prop
 // ============================================================
 function drawBoss() {
-  if (!boss || !boss.alive) return;
+  if (!boss || bossIntroTimer > 0) return;
+  const beaten = gameState === 'bossDefeated' && !usedPassNoPass[currentLevel] ? 180 - levelIntroTimer : -1;
+  if (!boss.alive && (beaten < 0 || beaten > 58)) return;
   const x = boss.x + boss.w / 2 - camera.x, y = boss.y + boss.h, t = boss.animTimer, rage = boss.phase === 2;
-  const charge = Math.max(0, (boss.attackTimer / boss.attackCooldown - 0.72) / 0.28), flash = boss.hitFlash > 0;
+  const charge = beaten >= 0 ? 0 : Math.max(0, (boss.attackTimer / boss.attackCooldown - 0.72) / 0.28), flash = boss.hitFlash > 0;
   footShadow(ctx, x, y + 2, 54, 0.34);
   if (rage) { glow(ctx, x, y - 60, 120 + Math.sin(t * 0.15) * 10, '#ff3b3b', 0.42); }
   if (charge) glow(ctx, x, y - 70, 60 + charge * 60, '#fff0a8', 0.4 * charge);
   ctx.save(); ctx.translate(x, y); ctx.lineJoin = ctx.lineCap = 'round';
   ctx.scale(player.x > boss.x ? 1 : -1, 1);
+  if (beaten >= 0) { // staggers, then keels over backwards
+    const k = Math.max(0, beaten - 16) / 26, fall = Math.min(1, k * k);
+    ctx.globalAlpha = Math.min(1, (58 - beaten) / 12);
+    ctx.translate(beaten < 16 ? Math.sin(beaten * 1.4) * 5 : -fall * 26, -Math.sin(Math.min(1, k) * Math.PI) * 26);
+    ctx.rotate(-fall * 1.45);
+  }
   const hop = Math.abs(Math.sin(t * 0.12)) * 3; ctx.rotate(Math.sin(t * 0.12) * 0.025);
   if (flash) { const k = boss.hitFlash / 30; ctx.scale(1 + k * 0.16, 1 - k * 0.2); if (Math.floor(boss.hitFlash / 3) % 2) ctx.globalAlpha = 0.55; }
-  const p = { t, hop, step: Math.sin(t * 0.12) * 7, charge, rage, hurt: flash, rim: CITIES[currentLevel].rim };
+  const p = { t, hop, step: Math.sin(t * 0.12) * 7, charge, rage, hurt: flash || beaten >= 0, rim: CITIES[currentLevel].rim };
   [null, paintFuad, paintDudley, paintDean][currentLevel](ctx, p);
   ctx.restore();
+  if (beaten >= 0) for (let i = 0; i < 5; i++) { const a = beaten * 0.16 + (i / 5) * TAU; star(ctx, x - (player.x > boss.x ? 1 : -1) * Math.min(1, beaten / 40) * 60 + Math.cos(a) * 48, y - 128 + Math.min(1, beaten / 40) * 70 + Math.sin(a) * 13, 9, '#ffd24d'); }
 }
+function star(g, x, y, r, color) { g.fillStyle = color; g.beginPath(); for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU - Math.PI / 2, d = i % 2 ? r * 0.45 : r; g.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d); } g.fill(); }
 function bossLegs(g, p, col, shoe, w = 11, gap = 13) { for (const m of [-1, 1]) { line(g, col, w, m * gap, -30, m * gap + p.step * m * 0.5, -8); box(g, shoe, m * gap + p.step * m * 0.5 - 8, -10, 25, 10, 5); } }
 function bossFace(g, p, x, y, skin, shade, w, h) {
   disc(g, p.rim, x, y, w + 2.4, h + 2.4); disc(g, rad(g, x + w * 0.25, y - h * 0.35, w * 1.7, skin, skin, shade), x, y, w, h);
@@ -2596,7 +2667,7 @@ function paintDean(g, p) { // the Dean: robes, mortarboard, white goatee and cer
   g.fillStyle = lin(g, 0, -92, 0, -62, '#ffffff', '#cfd4e4'); g.beginPath(); g.moveTo(-6, -90); g.quadraticCurveTo(6, -98, 19, -90); g.quadraticCurveTo(17, -78, 12, -68); g.lineTo(7, -60); g.lineTo(1, -68); g.quadraticCurveTo(-4, -78, -6, -90); g.fill(); line(g, '#8a4a34', 2.6, 1, -84, 7, -82, 13, -85);
   poly(g, p.rim, -36, -127, 4, -143, 44, -127, 4, -111); box(g, '#1c1a2a', -17, -128, 40, 13, 4); poly(g, lin(g, -30, 0, 40, 0, '#2a2740', '#4c4868'), -32, -127, 4, -140, 40, -127, 4, -114);
   g.strokeStyle = '#ffd24d'; g.lineWidth = 2.6; g.beginPath(); g.moveTo(4, -127); g.quadraticCurveTo(-20, -126, -27, -116); g.lineTo(-28 + Math.sin(p.t * 0.12) * 4, -100); g.stroke(); box(g, '#ffd24d', -31 + Math.sin(p.t * 0.12) * 4, -102, 7, 13, 2);
-  g.save(); g.translate(-28, -64); g.rotate(0.12 + p.charge * 0.9); line(g, '#3a374f', 14, 0, 0, -8, 24); line(g, '#a8741c', 6.5, -10, 54, -10, -48); line(g, '#ffe28a', 2, -11.5, 52, -11.5, -46); disc(g, p.rim, -10, -54, 14); disc(g, rad(g, -14, -58, 17, '#fff3c0', '#ffc93c', '#a8741c'), -10, -54, 12); for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; disc(g, '#ffe28a', -10 + Math.cos(a) * 13, -54 + Math.sin(a) * 13, 3.2); } disc(g, '#c41230', -10, -54, 4.6); disc(g, '#e8bd94', -9, 28, 6.4); if (p.charge) glow(g, -10, -54, 44, '#fff0a8', p.charge * 0.8); g.restore();
+  g.save(); g.translate(-28, -64); g.rotate(0.12 - p.charge * 0.85); line(g, '#3a374f', 14, 0, 0, -8, 24); line(g, '#a8741c', 6.5, -10, 54, -10, -48); line(g, '#ffe28a', 2, -11.5, 52, -11.5, -46); disc(g, p.rim, -10, -54, 14); disc(g, rad(g, -14, -58, 17, '#fff3c0', '#ffc93c', '#a8741c'), -10, -54, 12); for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; disc(g, '#ffe28a', -10 + Math.cos(a) * 13, -54 + Math.sin(a) * 13, 3.2); } disc(g, '#c41230', -10, -54, 4.6); disc(g, '#e8bd94', -9, 28, 6.4); if (p.charge) glow(g, -10, -54, 44, '#fff0a8', p.charge * 0.8); g.restore();
   g.save(); g.translate(28, -66); g.rotate(-0.5 - Math.sin(p.t * 0.12) * 0.12); line(g, '#3a374f', 15, 0, 0, 3, 26); disc(g, '#e8bd94', 3, 32, 6.4); g.restore();
 }
 function drawBossProjectile(p) {
@@ -2805,7 +2876,7 @@ function drawVignette(a = 1) {
 function isTouchUI() { return document.body.classList.contains('touch'); }
 const INK = '#1a1030', CREAM = '#fff8e8', RED = '#c41230', GOLD = '#ffd24d';
 const MODE_BOX = { x: W / 2 - 500, y: 338, w: 320, h: 176, step: 340 }; // also the tap areas
-const CHOICE_BOX = { y: 440, w: 460, h: 250, x: [W / 2 - 480, W / 2 + 20] };
+const CHOICE_BOX = { y: 430, w: 460, h: 284, x: [W / 2 - 480, W / 2 + 20] };
 const AIRPORT = ['DOH', 'KGL', 'SJC', 'PIT'];
 
 function label(text, x, y, size, color, o = {}) {
@@ -2878,17 +2949,17 @@ function modeIcon(i, x, y) {
   ctx.restore();
 }
 function drawTitle() {
-  const S = titleShow, span = 1300, t = frameCount;
-  if (!reducedMotion) S.x += 3.2;
+  const S = titleShow, span = 2200, t = frameCount;
+  if (!reducedMotion) S.x += 5;
   if (S.x > span) { S.x = 0; S.city = (S.city + 1) % 4; }
   currentLevel = S.city;
   if (!S.ground || S.ground.city !== S.city || Math.abs(S.ground.scale - Math.min(renderScale, 1.25)) > 0.05) { S.ground = makeLayer(W + span + 20, 760, 200, (g, w) => TERRAIN[S.city].ground(g, -40, w + 40, GROUND_Y, seeded(S.city + 3))); S.ground.city = S.city; }
-  const cam = 200 + S.x * 1.4; drawBackground(cam); const keep = camera.x; camera.x = cam; drawAir(false); drawLayer(S.ground, -S.x);
+  const cam = 200 + S.x * 1.2; drawBackground(cam); const keep = camera.x; camera.x = cam; drawAir(false); drawLayer(S.ground, -S.x);
   footShadow(ctx, W / 2 - 6, GROUND_Y + 4, 88);
   // Scotty, forever running
   ctx.save(); ctx.translate(W / 2 - 12, GROUND_Y + 2); ctx.scale(1.9, 1.9);
   if (!reducedMotion) { for (const [k, s] of anim.scarf.entries()) { s[0] = [0, -41]; for (let i = 1; i < s.length; i++) s[i] = [-i * 5.6, -41 - i * 0.6 + Math.sin(t * 0.3 - i * 0.9 + k * 1.2) * i * 0.95 + k * 3]; } }
-  paintScotty(ctx, { t, move: reducedMotion ? 0 : 1, phase: t * 0.3, rim: CITIES[S.city].rim, scarf: anim.scarf, ear: Math.sin(t * 0.6) * 0.06, blink: t % 170 < 7 }); ctx.restore();
+  paintScotty(ctx, { t, move: reducedMotion ? 0 : 1, phase: t * 0.32, rim: CITIES[S.city].rim, scarf: anim.scarf, ear: Math.sin(t * 0.6) * 0.06, blink: t % 170 < 7 }); ctx.restore();
   if (!reducedMotion && t % 5 === 0) dust(cam + W / 2 - 60, GROUND_Y + 2, 1, 1.6);
   drawParticles(); drawAir(true); drawVignette(); camera.x = keep;
 
@@ -2946,31 +3017,37 @@ function drawBossIntro() {
   box(ctx, lin(ctx, 0, -170, 0, 170, '#e2203f', '#8d0a22'), -W, -160, W * 2, 320); ctx.save(); ctx.beginPath(); ctx.rect(-W, -160, W * 2, 320); ctx.clip(); ctx.globalAlpha *= 0.13; for (let i = -14; i < 16; i++) poly(ctx, '#fff', i * 130 + age * 3, -160, i * 130 + 60 + age * 3, -160, i * 130 - 60 + age * 3, 160, i * 130 - 120 + age * 3, 160); ctx.restore();
   for (const yy of [-178, 160]) { box(ctx, '#ffd24d', -W, yy, W * 2, 18); for (let i = -30; i < 30; i++) poly(ctx, INK, i * 48 + age, yy, i * 48 + 22 + age, yy, i * 48 + 8 + age, yy + 18, i * 48 - 14 + age, yy + 18); }
   ctx.restore();
-  const bx = W + 260 - e * 620 - age * 0.7; ctx.save(); ctx.translate(bx, H / 2 + 262); ctx.scale(-3.5, 3.5); ctx.lineJoin = ctx.lineCap = 'round';
+  const bx = W + 260 - e * 620 - age * 0.7; ctx.save(); // cropped by the band, like a poster portrait
+  ctx.beginPath(); ctx.moveTo(W / 2 - 200, -50); ctx.lineTo(W + 50, -50); ctx.lineTo(W + 50, H / 2 + 142); ctx.lineTo(W / 2 - 200, H / 2 + 202); ctx.clip();
+  ctx.translate(bx, H / 2 + 300); ctx.scale(-3.5, 3.5); ctx.lineJoin = ctx.lineCap = 'round';
   [null, paintFuad, paintDudley, paintDean][currentLevel](ctx, { t: age * 1.4, hop: 0, step: 0, charge: 0.35 + Math.sin(age * 0.2) * 0.2, rage: true, rim: '#ffffff' }); ctx.restore();
   const tx = -700 + e * 830 + age * 0.7; label('BOSS FIGHT', tx, H / 2 - 62, 42, GOLD, { font: FD, align: 'left', outline: 10 }); label((boss ? boss.name : '').toUpperCase(), tx - 6, H / 2 + 62, 132, '#fff', { font: FD, align: 'left', outline: 22, max: 860 }); label(levelInfo[currentLevel].bossTitle || '', tx, H / 2 + 118, 34, '#ffe3e3', { align: 'left', outline: 8, max: 800 });
   ctx.restore();
 }
 
 // --- Banners ----------------------------------------------------------------
-function drawBanner(title, subtitle, dim, color = RED) {
-  box(ctx, `rgba(20,8,40,${dim})`, 0, 0, W, H);
+function drawBanner(title, subtitle, dim, color = RED, age = 99) { // `age`: frames since it should appear
+  if (age < 0) return;
+  const k = Math.min(1, age / 12), pop = reducedMotion ? 1 : 1 + Math.pow(1 - k, 2) * 0.7 - Math.sin(k * Math.PI) * 0.08;
+  box(ctx, `rgba(20,8,40,${dim * k})`, 0, 0, W, H);
+  ctx.save(); ctx.globalAlpha = k; ctx.translate(W / 2, H / 2 - 30); ctx.scale(pop, pop); ctx.translate(-W / 2, -H / 2 + 30);
   ctx.font = '96px ' + FD; const w = Math.min(1300, Math.max(640, ctx.measureText(title).width + 170)), y = H / 2 - 96;
   for (const m of [-1, 1]) { const x = W / 2 + m * w / 2; poly(ctx, '#5a0818', x - m * 26, y + 34, x + m * 86, y + 34, x + m * 52, y + 92, x + m * 86, y + 150, x - m * 26, y + 150); }
   box(ctx, 'rgba(20,8,40,.4)', W / 2 - w / 2, y + 14, w, 132, 14); box(ctx, lin(ctx, 0, y, 0, y + 132, '#ff5266', color), W / 2 - w / 2, y, w, 132, 14); ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 3; ctx.setLineDash([12, 9]); roundPath(ctx, W / 2 - w / 2 + 10, y + 10, w - 20, 112, 9); ctx.stroke(); ctx.setLineDash([]);
   label(title, W / 2, y + 100, 92, '#fff', { font: FD, outline: 14, ink: 'rgba(80,0,20,.75)', max: w - 90 });
   label(subtitle, W / 2, y + 208, 38, '#fff', { outline: 10 });
+  ctx.restore();
 }
 function drawBossDefeated() {
   drawWorld();
   const passed = usedPassNoPass[currentLevel], name = boss ? boss.name : 'Boss';
-  drawBanner(passed ? name.toUpperCase() + ': PASSED' : name.toUpperCase() + ' DEFEATED!', currentLevel < 3 ? 'Next stop: ' + levelInfo[currentLevel + 1].name : 'You conquered every campus!', 0.3, passed ? '#1f7f66' : RED);
+  drawBanner(passed ? name.toUpperCase() + ': PASSED' : name.toUpperCase() + ' DEFEATED!', currentLevel < 3 ? 'Next stop: ' + levelInfo[currentLevel + 1].name : 'You conquered every campus!', 0.3, passed ? '#1f7f66' : RED, passed ? 99 : 180 - levelIntroTimer - 50);
   drawParticles();
 }
 
 // --- Pass/No-Pass -------------------------------------------------------------
 function drawPassNoPass() {
-  drawWorld(); box(ctx, 'rgba(20,8,40,.72)', 0, 0, W, H);
+  drawWorld(); box(ctx, 'rgba(20,8,40,.86)', 0, 0, W, H);
   label('ACADEMIC OPTIONS', W / 2, 280, 92, GOLD, { font: FD, outline: 16 });
   const name = boss ? boss.name : 'The boss';
   label(name + ' is tough! ' + (gameMode === 1 ? 'You\u2019ve taken ' + assistBossHits + ' hits.' : 'You\u2019ve lost ' + bossDeathCount + (bossDeathCount === 1 ? ' round.' : ' rounds.')), W / 2, 352, 36, '#fff');
@@ -2982,9 +3059,8 @@ function drawPassNoPass() {
     const x = CHOICE_BOX.x[i], y = CHOICE_BOX.y;
     card(x, y, CHOICE_BOX.w, CHOICE_BOX.h, 28, CREAM); ctx.save(); roundPath(ctx, x, y, CHOICE_BOX.w, CHOICE_BOX.h, 28); ctx.clip(); box(ctx, lin(ctx, 0, y, 0, y + 96, o.color, o.deep), x, y, CHOICE_BOX.w, 96); ctx.restore();
     label(o.title, x + CHOICE_BOX.w / 2, y + 66, 52, INK, { font: FD, max: 420 }); label(o.lines[0], x + CHOICE_BOX.w / 2, y + 148, 34, INK); label(o.lines[1], x + CHOICE_BOX.w / 2, y + 190, 34, '#5b4a75');
-    if (!touch) { box(ctx, INK, x + CHOICE_BOX.w / 2 - (o.key.length > 1 ? 58 : 26), y + 206, o.key.length > 1 ? 116 : 52, 34, 9); label(o.key, x + CHOICE_BOX.w / 2, y + 231, 23, '#fff'); }
+    if (!touch) { box(ctx, INK, x + CHOICE_BOX.w / 2 - (o.key.length > 1 ? 58 : 26), y + 218, o.key.length > 1 ? 116 : 52, 38, 9); label(o.key, x + CHOICE_BOX.w / 2, y + 245, 24, '#fff'); }
   });
-  label('Choosing Pass/No-Pass once makes your final grade a Pass', W / 2, 752, 30, '#e3dbf5');
 }
 
 // --- End screens ----------------------------------------------------------------
@@ -3011,7 +3087,7 @@ function drawVictory() {
   // Scotty in cap and scarf
   ctx.save(); ctx.translate(x + 210, y + 478); ctx.scale(2.35, 2.35); paintScotty(ctx, { t: frameCount, scarf: anim.scarf, pant: true, blink: frameCount % 170 < 7 }); ctx.translate(20, -73); ctx.rotate(-0.08); poly(ctx, '#221f36', -26, -3, 2, -13, 30, -3, 2, 7); box(ctx, '#16141f', -12, -1, 27, 11, 3); poly(ctx, '#3f3b5e', -24, -3.5, 2, -12, 28, -3.5, 2, 5); ctx.strokeStyle = GOLD; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(2, -4); ctx.quadraticCurveTo(-14, -4, -20, 1); ctx.lineTo(-20 + breathe(0.1), 11); ctx.stroke(); box(ctx, GOLD, -22.5 + breathe(0.1), 10, 5, 8, 1); ctx.restore();
   // grade seal
-  const sx = W / 2 + 60, sy = y + 316; ctx.save(); ctx.translate(sx, sy); for (const m of [-1, 1]) poly(ctx, '#a50f28', m * 14, 60, m * 62, 60, m * 74, 172, m * 44, 150, m * 20, 172); ctx.fillStyle = lin(ctx, -100, -100, 100, 100, '#fff0a8', '#f2b632', '#b9790f'); ctx.beginPath(); for (let i = 0; i < 48; i++) { const a = (i / 48) * TAU + (reducedMotion ? 0 : frameCount * 0.003), d = i % 2 ? 108 : 118; ctx.lineTo(Math.cos(a) * d, Math.sin(a) * d); } ctx.fill(); disc(ctx, '#fffaf0', 0, 0, 92); ctx.strokeStyle = '#c99a2e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, 84, 0, TAU); ctx.stroke(); label(grade.letter, 0, 42, 122, RED, { font: FD }); ctx.restore();
+  const sx = W / 2 + 60, sy = y + 316; ctx.save(); ctx.translate(sx, sy); for (const m of [-1, 1]) poly(ctx, '#a50f28', m * 14, 60, m * 62, 60, m * 74, 172, m * 44, 150, m * 20, 172); ctx.fillStyle = lin(ctx, -100, -100, 100, 100, '#fff0a8', '#f2b632', '#b9790f'); ctx.beginPath(); for (let i = 0; i < 48; i++) { const a = (i / 48) * TAU + (reducedMotion ? 0 : frameCount * 0.003), d = i % 2 ? 108 : 118; ctx.lineTo(Math.cos(a) * d, Math.sin(a) * d); } ctx.fill(); disc(ctx, '#fffaf0', 0, 0, 92); ctx.strokeStyle = '#c99a2e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, 84, 0, TAU); ctx.stroke(); label(grade.letter, grade.letter.length > 1 ? -2 : 0, grade.letter.length > 1 ? 35 : 42, grade.letter.length > 1 ? 98 : 122, RED, { font: FD }); ctx.restore();
   label(grade.label, sx, y + 522, 34, INK, { max: 460 });
   label('FINAL SCORE', x + w - 206, y + 262, 24, '#7a6993'); label(String(score), x + w - 206, y + 326, 70, INK, { font: FD });
   label('MODE', x + w - 206, y + 384, 24, '#7a6993'); label(['Normal', 'Assist', 'Invincible'][gameMode], x + w - 206, y + 422, 38, INK, { font: FD });
@@ -3034,9 +3110,9 @@ function drawWorld() { // scenery, terrain, characters and effects; no interface
   for (const c of collectibles) drawCollectible(c);
   for (const h of healthPickups) drawHealthPickup(h);
   for (const e of enemies) drawEnemy(e);
-  if (gameState === 'bossFight' || gameState === 'passNoPass') { drawBoss(); for (const p of bossProjectiles) drawBossProjectile(p); }
+  if (gameState === 'bossFight' || gameState === 'passNoPass' || gameState === 'bossDefeated') { drawBoss(); for (const p of bossProjectiles) drawBossProjectile(p); }
   if (gameState !== 'gameover' && gameState !== 'victory') {
-    if (player.onGround) footShadow(ctx, player.x + 24 - camera.x, player.y + player.h + 3, 36);
+    if (player.onGround && !player.dead) footShadow(ctx, player.x + 24 - camera.x, player.y + player.h + 3, 36);
     if (gameMode === 2) drawShield();
     drawScotty(player.x - camera.x, player.y, player.facing, player.animFrame, player.invincible);
   }
@@ -3073,7 +3149,7 @@ function draw() {
     drawWorld();
     drawParticles();
     drawHUD();
-    if (gameState === 'levelComplete') { drawBanner('LEVEL COMPLETE!', 'Next stop: ' + levelInfo[currentLevel + 1].name, 0.25); drawParticles(); }
+    if (gameState === 'levelComplete') { drawBanner('LEVEL COMPLETE!', 'Next stop: ' + levelInfo[currentLevel + 1].name, 0.25, RED, 130 - levelIntroTimer - 14); drawParticles(); }
     else if (bossIntroTimer > 0) drawBossIntro();
   } else if (gameState === 'passNoPass') drawPassNoPass();
   else if (gameState === 'bossDefeated') drawBossDefeated();
@@ -3152,6 +3228,21 @@ function update() {
   pressed = {}; // a press belongs to one update, so it can't also trigger the next screen
 }
 
+// After a win: come down to earth, then hop for joy
+function settleAndCheer() {
+  if (boss && boss.hitFlash > 0) boss.hitFlash--;
+  player.invincible = 0;
+  player.vx *= 0.85;
+  player.vy = Math.min(player.vy + GRAVITY, MAX_FALL);
+  player.y += player.vy;
+  player.onGround = false;
+  if (player.vy > 0 && (isSolid(player.x + 2, player.y + player.h) || isSolid(player.x + player.w - 2, player.y + player.h))) {
+    player.y = Math.floor((player.y + player.h) / T) * T - player.h;
+    player.vy = levelIntroTimer % 46 === 0 && !reducedMotion ? -8 : 0;
+    player.onGround = player.vy === 0;
+  }
+}
+
 function updateState() {
   if (gameState === 'title') {
     updateParticles();
@@ -3202,6 +3293,8 @@ function updateState() {
     }
   } else if (gameState === 'bossDefeated' || gameState === 'levelComplete') {
     if (gameState === 'levelComplete' || !usedPassNoPass[currentLevel]) updateFireworks();
+    settleAndCheer();
+    animateScotty();
     updateParticles();
     levelIntroTimer--;
     if (levelIntroTimer <= 0) {
@@ -3236,6 +3329,7 @@ function gameLoop(now) {
   document.body.classList.toggle('float', gameMode === 2);
   jumpBtn.textContent = gameMode === 2 ? 'UP' : 'JUMP';
   draw();
+  syncMenu();
   requestAnimationFrame(gameLoop);
 }
 
