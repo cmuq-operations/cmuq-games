@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Scotty Run — CMU Global Platformer</title>
+<style>
+/*FONTS*/
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: radial-gradient(circle at 50% 30%, #2c1c4a, #120a20 75%);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    overflow: hidden;
+  }
+  html, body { height: 100%; overscroll-behavior: none; }
+  body { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  /* Sized so the element box always matches the picture: pointer coordinates need no letterbox maths */
+  canvas {
+    display: block;
+    width: 100vw;
+    width: min(100vw, calc(100vh * 1600 / 960));
+    width: min(100vw, calc(100dvh * 1600 / 960));
+    aspect-ratio: 1600 / 960;
+  }
+  .pad { display: none; }
+  .touch .pad {
+    position: fixed; bottom: max(18px, env(safe-area-inset-bottom)); z-index: 1;
+    display: flex; gap: 10px;
+  }
+  .pad.move { left: max(12px, env(safe-area-inset-left)); }
+  .pad.act { right: max(12px, env(safe-area-inset-right)); }
+  .pad.sys { top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); bottom: auto !important; }
+  .pad button {
+    width: 68px; height: 68px; border-radius: 50%; border: 2px solid rgba(255,255,255,.7);
+    background: rgba(26,16,48,.62); color: #fff8e8; font: 26px "Lilita One", sans-serif; touch-action: none;
+    box-shadow: 0 4px 0 rgba(10,4,24,.5);
+  }
+  .pad.act button { width: 84px; height: 84px; font-size: 21px; background: rgba(196,18,48,.82); }
+  .pad.sys button { width: 48px; height: 48px; font-size: 15px; border-radius: 14px; }
+  .pad button.down { background: rgba(255,215,0,.75); color: #111; }
+  /* The sound button is on every screen, Pause only in play; `hud` marks the screens with the bar across the top */
+  .touch:not(.ingame) .pad:not(.sys) { display: none; }
+  .touch:not(.ingame) .pad.sys [data-key=Escape] { visibility: hidden; }
+  #muteBtn { order: -1; } /* in the corner, so it never moves when Pause comes and goes */
+  .floatOnly { display: none; }
+  .float .floatOnly { display: inline-block; }
+  .hint, .menu { display: none; }
+  @media (orientation: landscape) and (max-height: 500px) {
+    .touch .pad.sys { flex-direction: column; }
+    .touch .pad.move { gap: 6px; }
+    .touch .pad.move button { width: 62px; height: 62px; }
+    .touch.float .pad.act { flex-direction: column-reverse; }
+    /* Leave side gutters on phones, so the buttons don't sit on top of Scotty */
+    .touch canvas { width: min(calc(100vw - 200px), calc(100dvh * 1600 / 960)); }
+  }
+  @media (orientation: landscape) and (min-height: 501px) {
+    /* Tablets held sideways: the picture reaches the top, so in play both buttons sit in the gap of the bar, before the lives */
+    .touch { --cw: min(100vw, 166.667dvh); }
+    .touch.hud .pad.sys { left: calc(50vw + var(--cw) * .1969 - 53px); top: max(6px, calc(50dvh - var(--cw) * .3 - 54px)); }
+  }
+  @media (orientation: portrait) {
+    .touch { align-items: flex-start; }
+    .touch canvas { margin-top: 64px; }
+    .touch .pad.move, .touch .pad.act { bottom: 16vh; }
+    .touch:not(.ingame) .menu {
+      display: flex; flex-direction: column; gap: 12px; position: fixed; left: 16px; right: 16px;
+      top: calc(64px + 60vw + 18px); max-width: 520px; margin: 0 auto;
+    }
+    .menu button, .menu p { font: 600 18px Fredoka, sans-serif; margin: 0; touch-action: none; }
+    .menu p { color: #fff8e8; text-align: center; line-height: 1.35; }
+    .menu button { min-height: 58px; border-radius: 18px; border: 2px solid rgba(255,255,255,.3); background: rgba(255,255,255,.08); color: #fff; padding: 8px 14px; }
+    .menu button b { font: 23px "Lilita One", sans-serif; display: block; }
+    .menu button.on { border-color: #ffd24d; background: rgba(255,210,77,.18); }
+    .menu button.go { background: #c41230; border-color: #ff8a9a; font: 27px "Lilita One", sans-serif; }
+    .menu .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .menu .two button { font-size: 15px; line-height: 1.25; padding: 8px 6px; text-wrap: balance; }
+    .menu .two button b { font-size: 19px; }
+    .menu .two button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+    .touch.ingame .hint {
+      display: block; position: fixed; left: 0; right: 0; bottom: 5vh; text-align: center;
+      color: #e3dbf5; font: 600 17px Fredoka, sans-serif; pointer-events: none;
+    }
+  }
+  @media (orientation: portrait) and (max-width: 350px) {
+    .touch .pad.move button { width: 62px; height: 62px; }
+    .touch .pad.act button { width: 70px; height: 70px; font-size: 18px; }
+  }
+  @media (orientation: portrait) and (max-height: 620px) {
+    /* Short phones: everything a little closer together, so that no button falls off the bottom */
+    .touch .pad.sys { top: 4px; }
+    .touch .pad.sys button { height: 44px; }
+    .touch canvas { margin-top: 52px; }
+    .touch .pad.move, .touch .pad.act { bottom: 12px; }
+    .touch.ingame .hint { display: none; }
+    .touch:not(.ingame) .menu { top: calc(52px + 60vw + 8px); gap: 7px; }
+    .menu button, .menu p { font-size: 15px; }
+    .touch .menu button { min-height: 44px; padding: 3px 8px; border-radius: 14px; }
+    .menu button.go { font-size: 23px; }
+    .menu .two { gap: 7px; }
+    .menu .two button { font-size: 13px; line-height: 1.15; padding: 3px; }
+    .menu .two button b { font-size: 17px; }
+    .touch .menu .lore-page { padding: 11px 12px 7px; font-size: 14.5px; line-height: 1.25; }
+    .touch .menu .lore-page b { font-size: 19px; }
+    .touch .menu .lore-row { gap: 7px; }
+    .touch .menu .lore-page ~ [data-tap=Space] { position: fixed; top: 4px; right: 8px; padding: 3px 14px; } /* beside the sound button */
+    body.touch.ingame .lore-note { top: calc(52px + 60vw + 6px); }
+  }
+</style>
+</head>
+<body>
+<canvas id="game" role="img" aria-label="Scotty Run, a platform game. Arrow keys move, Space jumps, Escape pauses, M mutes. On the title screen, Left and Right choose Normal, Assist or Invincible mode, Space starts or continues, and N starts a new game when a journey is saved. While paused, L opens the scrapbook, A switches to Assist mode, N turns the music on or off and T returns to the title.">Scotty Run needs a browser with canvas support.</canvas>
+<div class="pad sys"><button data-key="Escape" aria-label="Pause">II</button><button data-key="KeyM" id="muteBtn" aria-label="Mute sound">SND</button></div>
+<div class="pad move"><button data-key="ArrowLeft" aria-label="Move left">&#9664;&#xFE0E;</button><button data-key="ArrowRight" aria-label="Move right">&#9654;&#xFE0E;</button></div>
+<div class="menu" aria-live="polite"></div>
+<div class="hint">Turn your phone sideways for a bigger picture</div>
+<div class="pad act"><button data-key="ArrowDown" class="floatOnly" aria-label="Float down">DOWN</button><button data-key="Space" aria-label="Jump">JUMP</button></div>
+<script>
+/*SCRIPT*/
+</script>
+</body>
+</html>
