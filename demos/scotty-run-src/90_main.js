@@ -51,6 +51,7 @@ function resumeRun(from, freshLives) {
   bossDeathCount = 0; screenShake = 0; bossIntroTimer = 0;
   startLevel(from.level);
 }
+function clearSavedRun() { store.set('run', null); } // graduated: the next journey starts fresh
 function savedRun() { const r = store.get('run'); return r && CITIES[r.level] && Array.isArray(r.pnp) ? r : null; }
 
 function update() {

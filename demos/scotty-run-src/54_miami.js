@@ -40,7 +40,7 @@ function miaPicture(key, w, h, scale, paint) {
 // Two paintings of the same layer, one by day and one by night, faded into each other as Scotty travels
 function miaDayNight(f, y0, h, paint) {
   return { f, live(x0) {
-    const n = miaNight(-x0 / f), bag = miaBag().streams, w = Math.ceil(W + (160 * T - W) * f) + 4;
+    const n = miaNight(-x0 / f), bag = miaBag().streams, w = Math.ceil(W + (165 * T - W) * f) + 4;
     const get = k => bag[f + k] || (bag[f + k] = makeStream(w, y0, h, (g, q) => paint(g, q, k), scene.scale));
     if (n < 1) drawStream(get('day'), x0);
     if (n > 0) { ctx.globalAlpha = n; drawStream(get('night'), x0); ctx.globalAlpha = 1; }
@@ -165,7 +165,7 @@ function miaHotel(g, x, y, w, h, i, name) { // three of everything: storeys, str
   poly(g, trim, cx - 16, y - h - 54, cx, y - h - 82, cx + 16, y - h - 54); line(g, trim, 4, cx, y - h - 80, cx, y - h - 104); disc(g, '#ffffff', cx, y - h - 106, 5);
   glow(g, cx, y - h * 0.62, 130, neon, 0.5);
   g.save(); g.translate(cx, 0); const step = Math.min(30, (h - 84) / name.length); [...name].forEach((c, q) => { const ly = y - h - 18 + q * step + step * 0.5; g.shadowColor = neon; g.shadowBlur = 14 * g.view.scale; miaText(g, c, 0, ly + 4, Math.min(31, step * 1.06), '#fff7fb', { line: 5, ink: miaMix(neon, '#5a1060', 0.25) }); }); g.restore();
-  for (let q = 0; q < 3; q++) { const py = y - h + 58 + q * 0; if (q) continue; for (const m of [-1, 1]) { disc(g, '#ffffff', x + (m < 0 ? 24 : w - 24), py + (h - 176), 15); disc(g, lin(g, 0, py + h - 190, 0, py + h - 160, '#7fc8e8', '#d8f5f2'), x + (m < 0 ? 24 : w - 24), py + (h - 176), 10.5); } } // portholes
+  for (const px of [x + 24, x + w - 24]) { disc(g, '#ffffff', px, y - 118, 15); disc(g, lin(g, 0, y - 132, 0, y - 102, '#7fc8e8', '#d8f5f2'), px, y - 118, 10.5); } // portholes
   miaNeon(g, neon, 3.4, q => { q.moveTo(x + 4, y - 96); q.lineTo(x + 4, y - h + 26); q.quadraticCurveTo(x + 4, y - h + 4, x + 26, y - h + 4); q.lineTo(cx - pw / 2 - 4, y - h + 4); q.moveTo(cx + pw / 2 + 4, y - h + 4); q.lineTo(x + w - 26, y - h + 4); q.quadraticCurveTo(x + w - 4, y - h + 4, x + w - 4, y - h + 26); q.lineTo(x + w - 4, y - 96); });
   // porch with a rounded canopy and warm lobby
   box(g, lin(g, 0, y - 92, 0, y, '#ffe9b0', '#ffb25e'), x + 12, y - 88, w - 24, 88); for (let q = 0; q < Math.floor(w / 44); q++) box(g, q % 3 === 1 ? '#c86a6a' : '#7a3f78', x + 26 + q * 44, y - 72, 26, 72, 3);
@@ -206,14 +206,15 @@ function miaTowerCrane(g, x, y, h, dir, reach) {
 function miaMainStreet(g, w) {
   const y = 838;
   // Act 1: Ocean Drive, more or less
-  [[-70, 330, 330, 'TARTAN'], [300, 292, 400, 'THE PAWS'], [632, 340, 350, 'HOTEL A+'], [1010, 300, 430, 'TERRIER'], [1350, 352, 340, 'SHORE'], [1742, 300, 392, 'WOOF INN']].forEach(([x, bw, bh, n], i) => miaHotel(g, x, y, bw, bh, i, n));
+  [[-70, 330, 330, 'TARTAN'], [300, 292, 400, 'THE PAWS'], [632, 340, 350, 'HOTEL A+'], [1010, 300, 430, 'TERRIER'], [1350, 352, 340, 'BISCUIT'], [1742, 300, 392, 'WOOF INN']].forEach(([x, bw, bh, n], i) => miaHotel(g, x, y, bw, bh, i, n));
   // Act 2: warehouses, seen over the top of the painted walls
   [[2110, 300, 356], [2430, 260, 420], [2716, 320, 372], [3060, 250, 436], [3330, 330, 364], [3680, 210, 400]].forEach(([x, bw, bh], i) => miaWarehouse(g, x, y, bw, bh, i));
+  if (inView(g, 2110, 300)) { miaNeon(g, '#2ff0e0', 3.5, q => roundPath(q, 2136, y - 268, 248, 84, 14)); g.save(); g.shadowColor = '#ff4fa3'; g.shadowBlur = 18 * g.view.scale; miaText(g, 'WYNWOOD', 2260, y - 224, 46, '#fff0f8', { line: 6, ink: '#c22f86' }); miaText(g, 'WALLS THIS WAY', 2244, y - 196, 19, '#ffe27a', { body: true }); g.restore(); poly(g, '#ffe27a', 2336, y - 210, 2350, y - 202, 2336, y - 194); }
   // Act 3: a building site at night. Open frames only.
   miaTowerCrane(g, 4040, y, 520, 1, 330); miaTowerCrane(g, 5060, y, 470, -1, 300); miaTowerCrane(g, 5700, y, 540, -1, 260);
   miaScaffoldTower(g, 3950, y, 300, 3, 5); miaScaffoldTower(g, 4820, y, 230, 4, 6); miaScaffoldTower(g, 5560, y, 300, 3, 8);
   for (const [x, c, c2] of [[4300, '#c44a7e', '#7c2a68'], [4420, '#2a9aa8', '#1c5a86'], [4366, '#e08a3f', '#94466a'], [5120, '#7a5bd0', '#43328c'], [5240, '#c44a7e', '#7c2a68']]) { const up = x === 4366 ? 58 : 0; if (inView(g, x, 116)) { box(g, lin(g, x, 0, x + 114, 0, c, c2), x, y - 58 - up, 114, 57, 3); for (let i = 1; i < 9; i++) box(g, 'rgba(20,8,60,.28)', x + i * 12.4, y - 54 - up, 4, 49); } }
-  for (const [x, h, l] of [[-10, 250, 16], [285, 290, -18], [606, 268, 20], [985, 300, -16], [1330, 262, 18], [1722, 300, -20], [2066, 330, 16], [2400, 470, -14], [3040, 480, 16], [3660, 450, -18], [3900, 300, 18], [4600, 320, -16], [4700, 270, 14], [5420, 330, 18], [5900, 300, -16]]) { const night = miaStep(2300, 4000, x); if (inView(g, x - 120, 240)) palmTree(g, x, y, h, { lean: l, seed: x + 90, trunk: miaMix('#6a4a72', '#1c1244', night), leaf: miaMix('#2f7d72', '#1c1550', night), light: miaMix('#d6f08a', '#ff5fae', night) }); }
+  for (const [x, h, l] of [[-10, 250, 16], [285, 290, -18], [606, 268, 20], [985, 300, -16], [1330, 262, 18], [1722, 300, -20], [2066, 330, 16], [2400, 470, -14], [3040, 480, 16], [3660, 450, -18], [3900, 300, 18], [4600, 320, -16], [4700, 270, 14], [5420, 330, 18], [6060, 320, -16]]) { const night = miaStep(2300, 4000, x); if (inView(g, x - 120, 240)) palmTree(g, x, y, h, { lean: l, seed: x + 90, trunk: miaMix('#6a4a72', '#1c1244', night), leaf: miaMix('#2f7d72', '#1c1550', night), light: miaMix('#d6f08a', '#ff5fae', night) }); }
   miaOldCar(g, 500, y, '#2fc4c0', '#16788c'); miaOldCar(g, 1560, y, '#ff7f9c', '#b03a72');
   haze(g, w, 380, 960, alphaHex('#ffc6a0', 0.05), alphaHex('#ffb08f', 0.12));
   g.save(); g.globalCompositeOperation = 'source-atop'; g.fillStyle = lin(g, 2000, 0, 4000, 0, 'rgba(60,20,110,0)', 'rgba(38,14,96,.34)'); g.fillRect(2000, 200, w, 760); g.restore();
@@ -393,6 +394,15 @@ function miaHolePicture() { // what is left when a small dog leaves in a hurry
     g.fillStyle = '#fff0dc'; g.save(); g.translate(0, -44); g.beginPath(); for (let i = 0; i < 26; i++) { const a = i / 26 * TAU, d = i % 2 ? 1 : 0.84; g.lineTo(Math.cos(a) * 58 * d + 4, Math.sin(a) * 56 * d); } g.closePath(); g.globalAlpha = 0.9; g.fill(); g.restore();
   });
 }
+function miaTidy() { // paint the next wall just before it is needed, and let go of the ones left behind
+  const art = miaBag().art, drop = key => { const c = art.get(key); if (c) { freeCanvas(c); art.delete(key); } };
+  for (let i = 0; i < MIA_WALLS.length; i++) {
+    const x = MIA_WALLS[i].x - camera.x, done = city().state['w' + i] >= 70, keys = [`wall${i}p`, `wall${i}c`];
+    if (x > W + 1500 || x + MIA_WALLS[i].w < -700) keys.forEach(drop);
+    else if (done) drop(keys[0]);
+    else if (x < W + 900) { const k = keys.findIndex(q => !art.has(q)); if (k >= 0) { miaWallPicture(i, k === 1); return; } }
+  }
+}
 function miaStudio(g) { // the secret studio behind the wall
   const st = city().state; if (st.hide < 0.02) return;
   const pic = miaPicture('studio', 768, 200, Math.min(1.25, scene.scale), q => {
@@ -438,7 +448,7 @@ function miaPlanDraw(g, kind, k) {
   const { L, lens } = miaPlanLines(kind), n = L.length; g.lineCap = 'round'; g.lineJoin = 'round';
   for (const [c, w] of [['rgba(40,170,255,.30)', 7], ['#aef6ff', 2]]) { g.strokeStyle = c; g.lineWidth = w; for (let i = 0; i < n; i++) { const p = Math.min(1, Math.max(0, k * 1.5 - i / n * 0.5)); if (!p) continue; if (p < 1) g.setLineDash([lens[i] * p, lens[i] * 2]); else g.setLineDash([]); g.beginPath(); const q = L[i]; g.moveTo(q[0], q[1]); for (let j = 2; j < q.length; j += 2) g.lineTo(q[j], q[j + 1]); g.stroke(); } } g.setLineDash([]);
 }
-const MIA_PLANS = [{ x: 3960, kind: 0, w: 430, h: 310, from: 5650 }, { x: 4590, kind: 1, w: 380, h: 420, from: 6700 }, { x: 5010, kind: 2, w: 850, h: 360, from: 7500 }];
+const MIA_PLANS = [{ x: 3960, kind: 0, w: 430, h: 310, from: 5650 }, { x: 4680, kind: 1, w: 380, h: 420, from: 6850 }, { x: 5180, kind: 2, w: 850, h: 360, from: 7800 }];
 function miaHolograms(x0, t) { // buildings that draw themselves as he arrives
   const cam = -x0 / 0.5;
   for (const p of MIA_PLANS) {
@@ -452,8 +462,8 @@ function miaHolograms(x0, t) { // buildings that draw themselves as he arrives
     if (k < 1) { miaPlanDraw(ctx, p.kind, k); const sy = -p.h * k; glow(ctx, p.w / 2, sy, 60, '#bff6ff', 0.6); ctx.fillStyle = 'rgba(190,246,255,.8)'; ctx.fillRect(-46, sy, p.w + 92, 2.5); }
     else { ctx.drawImage(miaPicture('plan' + p.kind, p.w + 160, p.h + 120, Math.min(1.25, scene.scale), g => { g.translate(80, p.h + 90); g.fillStyle = lin(g, 0, -p.h, 0, 0, 'rgba(70,170,255,.05)', 'rgba(70,190,255,.20)'); g.fillRect(-30, -p.h - 10, p.w + 60, p.h + 10); miaPlanDraw(g, p.kind, 1); }), -80, -p.h - 90, p.w + 160, p.h + 120); const sy = -((t * 1.6 + p.x) % (p.h + 60)); ctx.fillStyle = 'rgba(190,246,255,.35)'; ctx.fillRect(-30, sy, p.w + 60, 3); }
     if (k > 0.55) { // a label, so nobody mistakes it for the real thing
-      ctx.globalAlpha = Math.min(1, (k - 0.55) * 4) * flick; const ly = -p.h - (p.kind === 1 ? 72 : 44), lx = p.w / 2; ctx.fillStyle = 'rgba(8,40,96,.86)'; roundPath(ctx, lx - 92, ly - 30, 184, 42, 8); ctx.fill(); ctx.strokeStyle = '#aef6ff'; ctx.lineWidth = 2.5; ctx.stroke(); label('PLANNED', lx, ly + 1, 30, '#d8fbff', { font: FD });
-      line(ctx, '#aef6ff', 2, 0, 14 - 832 + 832, p.w, 14); }
+      ctx.globalAlpha = Math.min(1, (k - 0.55) * 4) * flick; const ly = p.kind === 2 ? -112 : -p.h - (p.kind === 1 ? 72 : 44), lx = p.kind === 2 ? 725 : p.w / 2; ctx.fillStyle = 'rgba(8,40,96,.86)'; roundPath(ctx, lx - 92, ly - 30, 184, 42, 8); ctx.fill(); ctx.strokeStyle = '#aef6ff'; ctx.lineWidth = 2.5; ctx.stroke(); label('PLANNED', lx, ly + 1, 30, '#d8fbff', { font: FD });
+      }
     ctx.restore(); ctx.globalAlpha = 1;
   }
 }
@@ -478,17 +488,20 @@ function miaHoarding(g, x, y, w, h) { // FUTURE HOME OF CMU MIAMI
 }
 function miaDecor(g) { // painted once, behind the terrain
   const y = GROUND_Y, day = { trunk: '#8a5a6a', leaf: '#2a8a78', light: '#d8f28c' };
-  for (const [c, h, l, s] of [[1.3, 420, 40, 1.25], [17.4, 350, -34, 1.1], [29.6, 300, 30, 1], [40.4, 440, -40, 1.25], [50.6, 380, 26, 1.15]]) if (inView(g, c * T - 180, 360)) palmTree(g, c * T, y + 6, h, { lean: l, seed: Math.round(c * 9), size: s, ...day });
+  for (const [c, h, l, s] of [[1.3, 420, 40, 1.25], [17.4, 350, -34, 1.1], [29.6, 300, 30, 1], [38.6, 440, -40, 1.25], [51.2, 380, 26, 1.15]]) if (inView(g, c * T - 180, 360)) palmTree(g, c * T, y + 6, h, { lean: l, seed: Math.round(c * 9), size: s, ...day });
   miaParasol(g, 5.1 * T, y, 120, -0.12, '#ff6f91', '#fff6e2'); miaParasol(g, 22.4 * T, y, 116, 0.1, '#2fc4c0', '#fff6e2'); miaParasol(g, 49.3 * T, y, 122, -0.08, '#ffb03f', '#fff6e2');
   if (inView(g, 6 * T, 60)) for (const [x, c, d] of [[6.0, '#38b6d8', '#ffffff'], [6.4, '#ffd23f', '#ff6f91']]) { g.save(); g.translate(x * T, y); g.rotate(0.07); g.fillStyle = lin(g, -14, 0, 14, 0, c, miaMix(c, '#ffffff', 0.4), c); g.beginPath(); g.moveTo(-7, 0); g.quadraticCurveTo(-19, -70, 0, -128); g.quadraticCurveTo(19, -70, 7, 0); g.fill(); box(g, d, -2, -120, 4, 118); g.restore(); }
-  miaTowerCrane(g, 111.6 * T, y, 716, -1, 470); // the crane that lifts the first girder
-  miaTowerCrane(g, 128.6 * T, y, 716, -1, 400);
-  miaHoarding(g, 112.6 * T, y, 566, 268);
+  if (inView(g, 65 * T, 8 * T)) { // the painters' gantry over the big tin
+    const pipe = (a, b, c, d) => { line(g, '#8a4a2f', 10, a, b, c, d); line(g, '#ffb43f', 6, a, b, c, d); line(g, '#ffe6a0', 2, a - 1, b - 1, c - 1, d - 1); }; for (const c of [69.4, 71.6]) pipe(c * T, 400, c * T, 208); pipe(65.6 * T, 230, 72.2 * T, 230); pipe(65.6 * T, 206, 72.2 * T, 206); for (let i = 0; i < 7; i++) pipe((65.6 + i * 0.94) * T, i % 2 ? 230 : 206, (66.54 + i * 0.94) * T, i % 2 ? 206 : 230); pipe(69.4 * T, 300, 68 * T, 232); pipe(69.4 * T, 392, 71.6 * T, 300);
+  }
+  miaTowerCrane(g, 109.9 * T, y, 716, -1, 420); // the crane that lifts the first girder
+  miaTowerCrane(g, 124.6 * T, y, 716, -1, 400);
+  miaHoarding(g, 110.4 * T, y, 566, 268);
   // site fence, then the party somebody has started beside it
-  for (const [a, b] of [[129.4, 140.6]]) if (inView(g, a * T, (b - a) * T)) for (let c = a; c < b - 1; c += 2) { const x = c * T; g.save(); g.beginPath(); g.rect(x + 4, y - 96, 120, 92); g.clip(); g.globalAlpha = 0.5; for (let i = -8; i < 12; i++) { line(g, '#8f86d0', 1.3, x + i * 12, y, x + i * 12 + 96, y - 96); line(g, '#8f86d0', 1.3, x + i * 12, y - 96, x + i * 12 + 96, y); } g.restore(); g.strokeStyle = '#a59ae0'; g.lineWidth = 4; roundPath(g, x + 3, y - 98, 122, 96, 6); g.stroke(); box(g, '#5a4f90', x - 8, y - 9, 22, 9, 3); }
-  for (const [c, a, c1] of [[142.4, -0.1, '#ff4fa3'], [153.6, 0.08, '#2ff0e0']]) miaParasol(g, c * T, y, 118, a, miaMix(c1, '#2a1458', 0.25), '#b9a8e0');
-  for (const [c, h, l] of [[139.8, 400, 34], [158.6, 430, -36]]) if (inView(g, c * T - 180, 360)) palmTree(g, c * T, y + 6, h, { lean: l, seed: c, size: 1.2, trunk: '#3a2468', leaf: '#241a5e', light: '#ff6fb8' });
-  if (inView(g, 147 * T, 130)) { const x = 147.2 * T; for (const [d, s] of [[0, 1], [74, 0.86]]) { box(g, '#2b1f5c', x + d, y - 118 * s, 66 * s, 118 * s, 7); g.strokeStyle = '#7f6ad0'; g.lineWidth = 2.5; roundPath(g, x + d + 2, y - 118 * s + 2, 66 * s - 4, 118 * s - 4, 6); g.stroke(); disc(g, '#130d38', x + d + 33 * s, y - 40 * s, 25 * s); disc(g, '#6a58c0', x + d + 33 * s, y - 40 * s, 10 * s); disc(g, '#130d38', x + d + 33 * s, y - 90 * s, 14 * s); disc(g, '#ff4fa3', x + d + 33 * s, y - 90 * s, 5 * s); } }
+  for (const [a, b] of [[130.2, 140.6]]) if (inView(g, a * T, (b - a) * T)) for (let c = a; c < b - 1; c += 2) { const x = c * T; g.save(); g.beginPath(); g.rect(x + 4, y - 96, 120, 92); g.clip(); g.globalAlpha = 0.5; for (let i = -8; i < 12; i++) { line(g, '#8f86d0', 1.3, x + i * 12, y, x + i * 12 + 96, y - 96); line(g, '#8f86d0', 1.3, x + i * 12, y - 96, x + i * 12 + 96, y); } g.restore(); g.strokeStyle = '#a59ae0'; g.lineWidth = 4; roundPath(g, x + 3, y - 98, 122, 96, 6); g.stroke(); box(g, '#5a4f90', x - 8, y - 9, 22, 9, 3); }
+  for (const [c, a, c1] of [[147.4, -0.1, '#ff4fa3'], [158.6, 0.08, '#2ff0e0']]) miaParasol(g, c * T, y, 118, a, miaMix(c1, '#2a1458', 0.25), '#b9a8e0');
+  for (const [c, h, l] of [[145.0, 400, 34], [163.8, 430, -36]]) if (inView(g, c * T - 180, 360)) palmTree(g, c * T, y + 6, h, { lean: l, seed: c, size: 1.2, trunk: '#3a2468', leaf: '#241a5e', light: '#ff6fb8' });
+  if (inView(g, 152 * T, 130)) { const x = 152.2 * T; for (const [d, s] of [[0, 1], [74, 0.86]]) { box(g, '#2b1f5c', x + d, y - 118 * s, 66 * s, 118 * s, 7); g.strokeStyle = '#7f6ad0'; g.lineWidth = 2.5; roundPath(g, x + d + 2, y - 118 * s + 2, 66 * s - 4, 118 * s - 4, 6); g.stroke(); disc(g, '#130d38', x + d + 33 * s, y - 40 * s, 25 * s); disc(g, '#6a58c0', x + d + 33 * s, y - 40 * s, 10 * s); disc(g, '#130d38', x + d + 33 * s, y - 90 * s, 14 * s); disc(g, '#ff4fa3', x + d + 33 * s, y - 90 * s, 5 * s); } }
 }
 function miaStringLights(g, t) { // origin at the left-hand pole, on the ground
   const span = 17 * T / 4, r = i => (i * 37 % 11) / 11;
@@ -520,7 +533,15 @@ function miaPlane(x0, t) { // the banner plane, a Miami Beach tradition
 }
 // --- Ground, ledges and machinery ---------------------------------------------------------
 function miaSides(g, x0, x1, y, h, c) { for (const [a, b] of [[x0, x0 + 30], [x1, x1 - 30]]) { g.fillStyle = lin(g, a, 0, b, 0, alphaHex(c, 0.55), alphaHex(c, 0)); g.fillRect(Math.min(a, b), y, 30, h); } }
+function miaTerrace(g, x0, x1, y) { // the hotel's raised pool deck
+  const w = x1 - x0, h = GROUND_Y - y; box(g, lin(g, x0, 0, x1, 0, '#ff9db8', '#ffd9e0', '#ffb6c6', '#e0789a'), x0, y, w, h + 4, 8); for (let i = 0; i < 3; i++) box(g, '#ffffff', x0, y + 60 + i * 13, w, 5);
+  for (let x = x0 + 32; x < x1; x += 64) { disc(g, '#ffffff', x, y + 142, 25); disc(g, lin(g, 0, y + 120, 0, y + 164, '#4fb8d8', '#c9f4f0'), x, y + 142, 18.5); line(g, '#ffffff', 4, x - 18, y + 142, x + 18, y + 142); line(g, '#ffffff', 4, x, y + 124, x, y + 160); }
+  for (let x = x0 + 8; x < x1; x += 22) box(g, lin(g, x, 0, x + 13, 0, '#ffffff', '#f3a9ba'), x, y + 196, 11, h - 196, 5); box(g, '#ffffff', x0 - 3, y + 186, w + 6, 12, 5); g.fillStyle = lin(g, 0, y + h - 70, 0, y + h, 'rgba(160,40,110,0)', 'rgba(160,40,110,.4)'); g.fillRect(x0, y + h - 70, w, 70);
+  box(g, '#1f9fa8', x0, y + 14, w, 28); for (let x = x0; x < x1; x += 32) for (const [q, c] of [[16, '#fff6e2'], [11.5, '#ff7f9c'], [6.5, '#ffd98a']]) { g.save(); g.beginPath(); g.rect(x0, y + 14, w, 28); g.clip(); g.fillStyle = c; g.beginPath(); g.arc(x + 16, y + 42, q * 1.32, Math.PI, 0); g.fill(); g.restore(); }
+  box(g, lin(g, 0, y, 0, y + 16, '#ffffff', '#ffe3bd'), x0 - 5, y, w + 10, 15, 6);
+}
 function miaPromenade(g, x0, x1, y, r, h) { // sand, a shell-patterned kerb, coral rock beneath
+  if (y < GROUND_Y) { miaPromenade(g, x0 - 14, x1 + 14, GROUND_Y, r, H - GROUND_Y + 40); miaTerrace(g, x0, x1, y); return; }
   g.save(); roundPath(g, x0, y, x1 - x0, h, 12); g.clip();
   box(g, lin(g, 0, y, 0, y + h - 40, '#ffd9a8', '#f59a86', '#a84a80'), x0, y, x1 - x0, h);
   for (let j = 0; j < 5; j++) { g.globalAlpha = 0.16; g.fillStyle = j % 2 ? '#fff2cf' : '#8a2f70'; g.beginPath(); g.moveTo(x0, y + h); for (let x = x0; x <= x1; x += 16) g.lineTo(x, y + 52 + j * 18 + Math.sin(x * 0.018 + j * 1.7) * 7); g.lineTo(x1, y + h); g.fill(); } g.globalAlpha = 1;
@@ -533,10 +554,10 @@ function miaPromenade(g, x0, x1, y, r, h) { // sand, a shell-patterned kerb, cor
   for (let x = x0 + 24; x < x1 - 90; x += 130 + r() * 210) { g.fillStyle = lin(g, 0, y - 9, 0, y + 6, '#fff0cc', '#ffd79f'); g.beginPath(); g.moveTo(x - 6, y + 3); g.quadraticCurveTo(x + 34, y - 11, x + 92, y + 3); g.fill(); for (let i = 0; i < 7; i++) { g.strokeStyle = i % 2 ? '#3a9a78' : '#7fc06a'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(x + 40 + i, y - 3); g.quadraticCurveTo(x + 34 + i * 3, y - 15, x + 20 + i * 8, y - 17 - (i % 3) * 6); g.stroke(); } }
 }
 function miaPaintCan(g, x0, x1, y, r) { // a paint tin the size of a bus stop; its lid is a step
-  const w = x1 - x0, h = GROUND_Y - y, cx = (x0 + x1) / 2, c = x0 < 62 * T ? ['#ff6fae', '#ff3f8f', '#b01f70'] : ['#5ff5e6', '#17c9c9', '#0e7f9c'], tin = lin(g, x0, 0, x1, 0, '#6f74a8', '#eef1ff', '#aab0d8', '#5a5f96');
+  const w = x1 - x0, h = GROUND_Y - y, cx = (x0 + x1) / 2, c = x0 < 66 * T ? ['#ff6fae', '#ff3f8f', '#b01f70'] : ['#5ff5e6', '#17c9c9', '#0e7f9c'], tin = lin(g, x0, 0, x1, 0, '#6f74a8', '#eef1ff', '#aab0d8', '#5a5f96');
   disc(g, 'rgba(20,8,60,.4)', cx, GROUND_Y + 3, w * 0.56, 6); box(g, tin, x0 + 3, y + 10, w - 6, h - 6, 6);
   box(g, lin(g, x0, 0, x1, 0, '#4a2f96', '#7a55d8', '#3a2378'), x0 + 3, y + 40, w - 6, h - 58); box(g, 'rgba(255,255,255,.28)', x0 + 14, y + 40, 9, h - 58);
-  disc(g, c[1], cx, y + 40 + (h - 58) / 2, 34, 27); disc(g, '#fff6e2', cx, y + 40 + (h - 58) / 2, 27, 21); paw(g, cx, y + 40 + (h - 58) / 2, 0.92, '#4a2f96');
+  const k = w > 150 ? 1.7 : 1, my = y + 44 + (h - 58) / 2; disc(g, c[1], cx, my, 34 * k, 27 * k); disc(g, '#fff6e2', cx, my, 27 * k, 21 * k); paw(g, cx, my, 0.92 * k, '#4a2f96'); if (k > 1) { miaText(g, 'WET PAINT', cx, my + 76, 30, '#ffffff', { line: 7 }); miaText(g, '50 GALLONS OF FUN', cx, my + 100, 15, '#ffe27a', { body: true }); }
   box(g, 'rgba(20,8,60,.35)', x0 + 3, GROUND_Y - 20, w - 6, 5); g.strokeStyle = '#d3d8f2'; g.lineWidth = 4; g.beginPath(); g.moveTo(x0 + 8, y + 26); g.quadraticCurveTo(cx, y + 74, x1 - 8, y + 26); g.globalAlpha = 0.6; g.stroke(); g.globalAlpha = 1;
   // paint brimming over
   g.fillStyle = lin(g, x0, 0, x1, 0, c[2], c[1], c[0], c[1]); g.beginPath(); g.moveTo(x0, y + 12); g.lineTo(x0, y + 26);
@@ -555,7 +576,21 @@ function miaStreet(g, x0, x1, y, r, h) {
   for (let x = x0 + 20; x < x1 - 20; x += 46 + r() * 90) { const c = MIA_NEON[Math.floor(r() * 6)], n = 1 + Math.floor(r() * 3); disc(g, c, x + 8, y + 5, 15 + r() * 16, 4.5); for (let k = 0; k < n; k++) { const l = 22 + r() * 58; box(g, c, x + k * 11, y + 4, 6, l, 3); disc(g, c, x + 3 + k * 11, y + l + 2, 4.2); } }
   miaSides(g, x0, x1, y + 12, h, '#160a3c'); g.restore();
 }
+function miaContainers(g, x0, x1, y) { // two shipping containers, stacked: the site's answer to a staircase
+  const w = x1 - x0, n = Math.round((GROUND_Y - y) / 192), h = (GROUND_Y - y) / n;
+  for (let j = n - 1; j >= 0; j--) {
+    const yy = y + j * h, [c, d, name, sub] = j % 2 ? ['#e08a3f', '#a34a4a', '9,000 MARKERS', 'ALL OF THEM ORANGE'] : ['#2fb5b8', '#23689a', 'HANDLE WITH PAWS', 'THIS WAY UP'];
+    box(g, d, x0, yy, w, h, 4); box(g, lin(g, x0, 0, x1, 0, d, c, c, d), x0 + 4, yy + 4, w - 8, h - 8, 3);
+    for (let x = x0 + 14; x < x1 - 14; x += 16) { box(g, 'rgba(255,255,255,.16)', x, yy + 16, 5, h - 32); box(g, 'rgba(20,8,70,.22)', x + 7, yy + 16, 6, h - 32); }
+    for (const [x, q] of [[x0, 1], [x1 - 18, 1]]) for (const z of [yy + 2, yy + h - 16]) { box(g, '#3a2f78', x + 1, z, 16, 14, 2); box(g, '#8f86d0', x + 5, z + 4, 8, 6, 2); }
+    box(g, 'rgba(255,255,255,.35)', x0 + 6, yy + 4, w - 12, 3); box(g, 'rgba(20,8,70,.35)', x0 + 2, yy + h - 7, w - 4, 7);
+    const my = yy + h * 0.5; miaText(g, name, x0 + w / 2, my + 6, 27, '#ffffff', { line: 7, ink: miaMix(d, '#140830', 0.45), max: w - 44 }); miaText(g, sub, x0 + w / 2, my + 32, 17, '#fff0c0', { body: true, max: w - 60 });
+    if (!(j % 2)) for (const m of [-1, 1]) { const ax = x0 + w / 2 + m * 78, ay = my + 26; poly(g, '#fff0c0', ax - 9, ay - 2, ax, ay - 14, ax + 9, ay - 2, ax + 3.5, ay - 2, ax + 3.5, ay + 9, ax - 3.5, ay + 9, ax - 3.5, ay - 2); }
+  }
+  box(g, lin(g, 0, y, 0, y + 16, '#ffffff', '#b9d2ee'), x0 - 3, y, w + 6, 13, 4);
+}
 function miaSite(g, x0, x1, y, r, h) { // steel road plates over a very tidy excavation
+  if (y < GROUND_Y) { miaSite(g, x0 - 14, x1 + 14, GROUND_Y, r, H - GROUND_Y + 40); miaContainers(g, x0, x1, y); return; }
   g.save(); roundPath(g, x0, y, x1 - x0, h, 6); g.clip();
   box(g, lin(g, 0, y, 0, y + h - 40, '#3d3480', '#2a2264', '#140f3c'), x0, y, x1 - x0, h);
   g.globalAlpha = 0.24; for (let x = Math.ceil(x0 / 32) * 32; x < x1; x += 32) box(g, '#5fd8ff', x, y + 46, 1.4, h); for (let yy = y + 64; yy < y + h; yy += 32) box(g, '#5fd8ff', x0, yy, x1 - x0, 1.4); g.globalAlpha = 1; // blueprint grid
@@ -581,7 +616,7 @@ function miaPlatform(g, x0, x1, y, r) {
     box(g, lin(g, 0, y, 0, y + 16, '#fffaf0', '#ffdca8'), x0 - 6, y, w + 12, 16, 6); return;
   }
   if (act === 0) { // Deco balcony: three stripes, rounded ends, neon underneath
-    const neon = x0 < 20 * T ? '#2ff0e0' : '#ff4fa3'; glow(g, x0 + w / 2, y + 66, w * 0.7, neon, 0.4);
+    const neon = x0 < 20 * T ? '#2ff0e0' : '#ff4fa3'; glow(g, x0 + w / 2, y + 66, w * 0.7, neon, 0.2);
     box(g, lin(g, 0, y, 0, y + 64, '#fff6e8', '#ffc2c8', '#e0789a'), x0, y, w, 60, 26); for (let i = 0; i < 3; i++) box(g, ['#2fc4c0', '#ffffff', '#ff8a5c'][i], x0 + 14, y + 21 + i * 9, w - 28, 4.5, 2);
     miaNeon(g, neon, 4, q => { q.moveTo(x0 + 20, y + 57); q.lineTo(x1 - 20, y + 57); }); box(g, lin(g, 0, y, 0, y + 15, '#ffffff', '#ffe6c9'), x0 - 3, y, w + 6, 14, 7); return;
   }
@@ -607,8 +642,17 @@ function miaMover(g, w, t, m) {
     box(g, '#ffb43f', w / 2 - 17, up - 6, 34, 14, 4); box(g, lin(g, 0, -66, 0, -40, '#ffd97a', '#e08a1f'), w / 2 - 12, -66, 24, 20, 5); disc(g, '#5a2f2a', w / 2, -56, 4); g.strokeStyle = '#ffcf6a'; g.lineWidth = 4; g.beginPath(); g.arc(w / 2, -42, 6, -0.4, Math.PI * 1.1); g.stroke();
     miaGirder(g, 0, 0, w, 36); glow(g, w / 2, 40, w * 0.42, '#ff6a7a', 0.3); return;
   }
-  const b = Math.sin(t * 0.05 + m.c) * 1.5; // afloat: wake first
-  g.globalAlpha = 0.7; for (const q of [-1, 1]) disc(g, '#ffffff', w / 2 + q * w * 0.4, 33 + b, 26, 4.5); disc(g, '#dffaf4', w / 2, 35 - b, w * 0.46, 5); g.globalAlpha = 1;
+  if (m.look === 'cradle') { // the painters' cradle, let down on ropes from a gantry
+    for (const x of [16, w - 16]) { line(g, '#fff0d8', 3, x, -m.y + 236, x, 4); disc(g, '#ffb43f', x, -m.y + 238, 7); disc(g, '#7a3f2a', x, -m.y + 238, 3); } const d = GROUND_Y - m.y;
+    box(g, '#ffffff', -4, 0, w + 8, 27, 5); box(g, lin(g, 0, 0, 0, 24, '#ffe2b0', '#ffb43f', '#c4702f'), -1, 0, w + 2, 24, 4); for (let i = 0; i < 6; i++) box(g, 'rgba(110,50,40,.4)', i * w / 6 + 14, 3, 2, 19);
+    for (const [x, c] of [[26, '#ff4fa3'], [w / 2 + 6, '#2ff0e0'], [w - 46, '#ffd23f']]) { const l = Math.min(14 + (x % 23), Math.max(0, d - 26)); box(g, c, x, 2, 24, 7, 3); box(g, c, x + 5, 5, 7, 18 + l, 3); disc(g, c, x + 8.5, 23 + l, 5); }
+    box(g, '#fff6e2', 2, 1.5, w - 4, 3, 1.5); return;
+  }
+  if (m.look === 'jet') { // a lilo on a fountain: the hotel is very proud of it
+    const d = GROUND_Y - m.y - 10; if (d > 8) { g.fillStyle = lin(g, w / 2 - 34, 0, w / 2 + 34, 0, 'rgba(120,226,238,.75)', 'rgba(255,255,255,.95)', 'rgba(90,205,228,.8)'); g.beginPath(); g.moveTo(w / 2 - 17, d); g.quadraticCurveTo(w / 2 - 14, 60, w / 2 - 44, 22); g.lineTo(w / 2 + 44, 22); g.quadraticCurveTo(w / 2 + 14, 60, w / 2 + 17, d); g.fill(); for (let i = 0; i < 7; i++) { const q = (t * 0.045 + i / 7) % 1; g.globalAlpha = 0.9 * (1 - q); disc(g, '#ffffff', w / 2 + (i % 2 ? 1 : -1) * (20 + q * 62), 30 + q * q * Math.min(150, d - 20), 6 - q * 3); } g.globalAlpha = 0.6; for (let i = 0; i < 4; i++) { const yy = d - ((t * 6 + i * 70) % Math.max(30, d - 20)); line(g, '#ffffff', 3, w / 2 - 6 + i * 4, yy, w / 2 - 6 + i * 4, yy - 18); } g.globalAlpha = 1; }
+  }
+  const b = m.look === 'jet' ? 0 : Math.sin(t * 0.05 + m.c) * 1.5; // afloat: wake first
+  g.globalAlpha = 0.7; for (const q of [-1, 1]) disc(g, '#ffffff', w / 2 + q * w * 0.4, (m.look === 'jet' ? 27 : 33) + b, 26, 4.5); disc(g, '#dffaf4', w / 2, 35 - b, w * 0.46, 5); g.globalAlpha = 1;
   if (m.look === 'surf') { // longboard
     g.fillStyle = '#b8436a'; g.beginPath(); g.ellipse(w / 2, 17, w / 2 + 6, 13, 0, 0, TAU); g.fill();
     g.fillStyle = lin(g, 0, 0, 0, 24, '#fffaf0', '#ffe0b8', '#ffb07a'); g.beginPath(); g.moveTo(-8, 12); g.quadraticCurveTo(0, 0, 26, 0); g.lineTo(w - 30, 0); g.quadraticCurveTo(w + 4, -2, w + 14, -8); g.quadraticCurveTo(w + 10, 14, w - 26, 23); g.lineTo(24, 23); g.quadraticCurveTo(0, 22, -8, 12); g.fill();
@@ -701,14 +745,15 @@ function miaBossUpdate(b) {
   const wild = b.phase === 2, mid = b.x + b.w / 2, dir = player.x + 24 > mid ? 1 : -1, pace = wild ? 3.6 : 2.6, tell = MIA_TELL[b.mode];
   b.clock++;
   if (b.mode) b.attackTimer = 0;
-  if (b.mode === 0) { if (Math.abs(b.vx) !== pace) b.vx = (b.vx > 0 ? 1 : b.vx < 0 ? -1 : dir) * pace; b.patrol = 230; if (b.clock === 200) { b.clock = 0; b.line++; } }
-  else if (b.mode === 1) { b.vx = 0; const again = wild && b.clock === tell + 34; if (b.clock === tell || again) miaBall(b, dir, again); if (b.clock > tell + (wild ? 50 : 16)) miaBossMode(b, 0); }
+  if (b.mode === 0) { if (Math.abs(b.vx) !== pace) b.vx = (b.vx > 0 ? 1 : b.vx < 0 ? -1 : mid < b.startX - 120 ? 1 : mid > b.startX + 160 ? -1 : -dir) * pace; b.patrol = 230; if (b.clock === 200) { b.clock = 0; b.line++; }
+    if (b.attackTimer >= b.attackCooldown - 1 && Math.abs(player.x + 24 - mid) < 250) { b.shots++; b.done = 0; miaBossMode(b, 4); playSound('charge'); } } // too close to throw things: jump instead
+  else if (b.mode === 1) { b.vx = 0; const again = wild && b.clock === tell + 38; if (b.clock === tell || again) miaBall(b, dir, again); if (b.clock > tell + (wild ? 54 : 16)) miaBossMode(b, 0); }
   else if (b.mode === 2) { b.vx = 0; if (b.clock === tell) miaBoard(mid + dir * 70, dir, wild ? 8 : 7); if (wild && b.clock === tell + 52) miaBoard(dir > 0 ? LEVEL_W * T - 40 : LEVEL_W * T - W + 40, dir > 0 ? -1 : 1, 7); if (b.clock > tell + (wild ? 62 : 24)) miaBossMode(b, 0); }
   else if (b.mode === 3) { b.vx = 0; const n = wild ? 5 : 3, q = b.clock - tell; if (q >= 0 && q % 9 === 0 && q / 9 < n) miaSquirt(b, dir, q / 9, n); if (q > n * 9 + 14) miaBossMode(b, 0); }
   else if (b.mode === 4) { b.vx = 0; if (b.clock === tell) { b.patrol = 3000; const to = Math.max(goalX - 860, Math.min(goalX + 60, player.x + 24)); b.vy = -19.5; b.vx = Math.max(-9, Math.min(9, (to - mid) / 65)); miaBossMode(b, 5); playSound('jump'); } }
   else if (b.mode === 5) { b.patrol = 3000; }
   else if (b.mode === 6) { b.vx = 0; if (b.clock > (wild ? 64 : 84)) { if (wild && !b.done && b.hp > 0) { b.done = 1; miaBossMode(b, 4); } else miaBossMode(b, 0); } }
-  else if (b.mode === 7) { b.vx = -dir * 4.6; b.patrol = 330; if (b.clock > 46) miaBossMode(b, 0); }
+  else if (b.mode === 7) { b.vx = -dir * 4.6; b.patrol = 330; if (b.clock > 46) { miaBossMode(b, 0); b.attackTimer = b.attackCooldown - 24; } }
   miaBounceOff(b);
 }
 function miaBossMode(b, m) { b.mode = m; b.clock = 0; b.line++; if (m === 0) b.vx = 0; }
@@ -721,7 +766,7 @@ function miaBossLand(b) {
 }
 function miaBall(b, dir, high) { bossShoot({ x: b.x + b.w / 2 + dir * 84 - 21, y: b.y - 40, vx: dir * (high ? 5.6 : 4.4), vy: high ? -9 : -5, gravity: 0.3, bounces: 5, w: 42, h: 42, life: 330, kind: 1 }); playSound('bounce'); }
 function miaBoard(x, dir, speed) { bossShoot({ x: x - 60, y: GROUND_Y - 32, vx: dir * speed, w: 120, h: 30, life: 210, kind: 2 }); playSound('whoosh'); }
-function miaSquirt(b, dir, i, n) { const fall = 0.26, up = -8.5 - (i % 2), time = -2 * up / fall + 8, to = player.x + 24 + (i - (n - 1) / 2) * 120, x = b.x + b.w / 2 + dir * 66; bossShoot({ x: x - 11, y: b.y + 6, vx: Math.max(-7.5, Math.min(7.5, (to - x) / time)), vy: up, gravity: fall, w: 22, h: 22, life: 200, kind: 3 }); playSound('spray'); }
+function miaSquirt(b, dir, i, n) { const fall = 0.26, up = -8.5 - (i % 2), time = -2 * up / fall + 8, to = player.x + 24 + (i - (n - 1) / 2) * 120, x = b.x + b.w / 2 + dir * 104; bossShoot({ x: x - 11, y: b.y - 16, vx: Math.max(-7.5, Math.min(7.5, (to - x) / time)), vy: up, gravity: fall, w: 22, h: 22, life: 200, kind: 3 }); playSound('spray'); }
 function miaBounceOff() { // land on top of a beach ball or a surfboard and it is a trampoline
   if (player.dead || player.vy <= 0 || gameMode === 2) return;
   for (let i = bossProjectiles.length - 1; i >= 0; i--) {
@@ -857,33 +902,33 @@ function miaBossTalk(t) { // speech bubbles, warnings and, once he is really enj
 registerCity({
   id: 'miami', name: 'Miami, FL', short: 'Miami', subtitle: 'Planned Campus, Wynwood', airport: 'MIA',
   rows: [
-    '0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000',
-    '0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000',
-    '0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000',
-    '000000000000000R0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000R0000000000000000000000000000000000000000',
-    '0000000000000002200000000000000000000000000000000000000000000000000000000000030000000000000000000000000000000000000000222000300000000000000000000000000000000000',
-    '00000000000000000000000000000000000e0000000000000000000000000000000000000000222003000e00000000000000000000000000000000000000000000000000000000000000000000000000',
-    '0000000000000000000000330000000000000000000000060000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000',
-    '000000000000000000000222200000000000000000000022200000000000000000000000000000000000000000000000000000000000000000000000000000e003000000000000000000000000000000',
-    '00000000000000000000000000000000000000000000000000000000000000003000300000030000000000000003000c0300000000030000000000000000000022200000600000000000000000000000',
-    '0000000030000030000000000000000000303000000300000000000000000300000000000000000000000000222222222222030000000000003000000000000000000002220000000000000000000000',
-    '0000000222000000000000000030000000000000002220000000000000000000110000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000',
-    '000000000000000000000000000000300000000000000000000000000000110011000000000088000000000000300R003000000000000000000000000000000000000300000003000000000000000500',
-    '00000000000400000007000000000000000000000000000c00000000040011901100v000088000000000000000000000000000400000000000900040000000000000000000c000000000000000000000',
-    '1111111111111000111111110000111100000001111111111111000111111111111111110000000111110000111111111111111110000001111111111100000011111111111111111111111111111111',
-    '1111111111111000111111110000111100000001111111111111000111111111111111110000000111110000111111111111111110000001111111111100000011111111111111111111111111111111',
+    '000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000',
+    '000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000',
+    '000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000',
+    '000000000000000R0000000000000000000000000000000006000000000000000000000000000000000000000000000000000000000000000000R000300000000000000000000000000000000000000000000',
+    '000000000000000220000000000000000000000000000000222000000000000000000000000003000000000000000000000000000000000000022200000000000000000000000000000000000000000000000',
+    '00000000000000000000000000000000000e0000000000000000000000000000000000300000222000300e0000000000000000000000000000000000000000000000000000000000000000000000000000000',
+    '000000000000000000000033000000000000000000301110000000000000000000000111000000000000000000000000000000000000000000000000001111030000000000000000000000000000000000000',
+    '000000000000000000000222200000000000000000001110000000000000000000000111003000000000000000000000000000000000000000000000001111000000e00000000000000000000000000000000',
+    '00000000000000000000000000000000000000000000111000000000000000003000011100000000000000000003000c03000000000300000030000000111100000000000060c000000000000000000000000',
+    '000000003000003000000000000000000300300000001110000000000000030000000111000000000000000022222222222203000000000000000000001111000000002222222200000000000000000000000',
+    '000000022200000000000000003000000000000000001110000000000000000000000111088800000000000000000000000000000000000000000000001111000000000000000000000000000000000000000',
+    '000000000000000000000000000000300000000000001110000000000000110000000111000088000000000000300R00300000000000000000000000001111000000030003000000000300000000000000500',
+    '0000000000040000000704000000000000000000000011100c00000004001190v0000111000000000000000000000000000000400000000000900400001111000000000v000v0000400000000000000000000',
+    '111111111111100011111111000011110000001111111111111110011111111111111111000000011111100111111111111111111000001111111111111111000111111111111111111111111111111111111',
+    '111111111111100011111111000011110000001111111111111110011111111111111111000000011111100111111111111111111000001111111111111111000111111111111111111111111111111111111',
   ],
-  checkpoints: [40, 56, 79, 100, 130],
+  checkpoints: [39, 56, 79, 100, 111, 130],
   movers: [
-    { c: 24, r: 13, w: 2, dc: 2, period: 240, look: 'surf' }, { c: 32, r: 13, w: 3, dc: 4, period: 330, look: 'lilo' },
-    { c: 105, r: 13, w: 3, dc: 3, dr: -3, period: 340, look: 'girder' }, { c: 123, r: 13, w: 3, dr: -7, period: 330, look: 'girder' },
+    { c: 24, r: 13, w: 2, dc: 2, period: 240, look: 'surf' }, { c: 32, r: 13, w: 3, dc: 3, period: 340, look: 'lilo' },
+    { c: 41, r: 13, w: 3, dr: -8, period: 480, look: 'jet' }, { c: 66, r: 13, w: 3, dr: -8, period: 480, look: 'cradle' },
+    { c: 105, r: 13, w: 3, dc: 2, dr: -3, period: 360, look: 'girder' }, { c: 119, r: 13, w: 3, dr: -8, period: 500, look: 'girder' },
   ],
-  drafts: [{ c: 80, r: 4, w: 2, h: 9 }],
+  drafts: [{ c: 81, r: 4, w: 2, h: 9 }],
   signs: [
     { c: 3.4, lines: ['WELCOME TO MIAMI', 'Sun, sea and murals'], w: 330 },
     { c: 17.6, lines: ['FLAMINGO FLOAT', 'Hop on. Hold on.'], w: 290 },
-    { c: 71.2, lines: ['WET PAINT', 'Keep moving!'], w: 230 },
-    { c: 82.9, lines: ['NOT A TUNNEL', 'It is only paint.'], w: 270 },
+    { c: 83.7, lines: ['NOT A TUNNEL', 'It is only paint.'], w: 250 },
     { c: 104.0, lines: ['GOING UP', 'Hop on a girder'], w: 250 },
   ],
   state: { w0: 0, w1: 0, w2: 0, w3: 0, w4: 0, w5: 0, y0: 700, y1: 700, y2: 700, y3: 700, y4: 700, y5: 700, hide: 0, hole: 0 },
@@ -923,12 +968,12 @@ registerCity({
   props: [
     ...MIA_WALLS.map((m, i) => miaWall(i)),
     { c: 94, w: 780, y: GROUND_Y, paint: miaStudio },
-    { c: 151.5, w: 1160, y: GROUND_Y, paint: miaStringLights },
+    { c: 156.5, w: 1160, y: GROUND_Y, paint: miaStringLights },
   ],
   decor: miaDecor,
   ground(g, x0, x1, y, r, h) { [miaPromenade, miaStreet, miaSite][miaAct(x0)](g, x0, x1, y, r, h); },
   platform: miaPlatform, mover: miaMover, crumble: miaCrumble, bouncer: miaBouncer, hazard: miaHazard, vent: miaVent, draft: miaDraft, sign: miaSign,
-  over(t) { miaTunnelFront(); miaBossTalk(t); },
+  over(t) { miaTidy(); miaTunnelFront(); miaBossTalk(t); },
   portrait(g) { // off-duty Scotty: dark glasses and a cap that has seen some painting
     g.translate(-13, 8); paintScottyHead(g, { hideEars: true });
     g.fillStyle = lin(g, -14, -42, 26, -18, '#ffffff', '#fff0dc', '#e8c9d8'); g.beginPath(); g.moveTo(-14, -17); g.bezierCurveTo(-16, -45, 20, -47, 25, -21); g.closePath(); g.fill();
@@ -937,5 +982,5 @@ registerCity({
     g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(6.4, -17.6); g.lineTo(29, -16.6); g.quadraticCurveTo(29.6, -4.4, 19, -4); g.quadraticCurveTo(7, -4.4, 6.4, -17.6); g.fill();
     g.fillStyle = lin(g, 8, -17, 24, -5, '#1c1036', '#7a2fb8', '#ff7a5c'); g.beginPath(); g.moveTo(8.4, -15.8); g.lineTo(27, -15); g.quadraticCurveTo(27, -6.2, 18.8, -6); g.quadraticCurveTo(9, -6.6, 8.4, -15.8); g.fill(); line(g, '#ffffff', 1.8, 12, -13.4, 15.4, -8.4); line(g, '#ffffff', 2.6, 7, -15.6, -8, -17);
   },
-  boss: { name: 'Spring Break', title: 'Professional Distraction', hp: 4, speed: 2.6, cooldown: 100, shotSpeed: 4.2, glow: '#aef6ff', guard: 130, paint: paintSpringBreak, projectile: miaShot, attack: miaBossAttack, update: miaBossUpdate, land: miaBossLand, stomped(b) { miaBossMode(b, 7); } },
+  boss: { name: 'Spring Break', title: 'Professional Distraction', hp: 4, speed: 2.6, cooldown: 100, shotSpeed: 4.2, glow: '#aef6ff', guard: 290, paint: paintSpringBreak, projectile: miaShot, attack: miaBossAttack, update: miaBossUpdate, land: miaBossLand, stomped(b) { miaBossMode(b, 7); } },
 });

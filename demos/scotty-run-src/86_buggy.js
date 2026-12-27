@@ -1247,5 +1247,3 @@ STATES.buggy = {
   menu: go => !buggy ? '' : buggy.phase === 'opening' ? go('Race!') + '<button data-tap="KeyS"><b>Skip</b>Go straight to Pittsburgh</button>' : buggy.phase === 'results' ? go('On to Pittsburgh') : '',
 };
 // Pause and leaving the window work here just as they do in a level
-const buggyCorePause = setPaused;
-setPaused = on => { buggyCorePause(on); if (on && buggy && STATES.buggy.pads) paused = true; };

@@ -87,7 +87,7 @@ function isGameplay() {
 }
 
 function setPaused(on) {
-  paused = on && (isGameplay() || gameState === 'levelIntro');
+  paused = on && (isGameplay() || gameState === 'levelIntro' || !!(STATES[gameState] && STATES[gameState].pads));
   pressed = {};
 }
 
@@ -153,10 +153,9 @@ function syncMenu() {
   menuShown = key;
   const go = text => `<button class="go" data-tap="Space">${text}</button>`;
   const contest = '<p>Take a screenshot and send it to falconweekly@andrew.cmu.edu for a chance to win a prize!</p>';
-  const modes = [['Normal', '5 lives. Play for an A+'], ['Assist', 'You can\u2019t die. Best grade: C'], ['Invincible', 'Fly with a shield. Grade: Pass']];
   document.querySelector('.menu').innerHTML =
     paused ? go('Continue')
-    : gameState === 'title' ? modes.map(([n, d], i) => `<button data-tap="mode${i}" class="${gameMode === i ? 'on' : ''}"><b>${n}</b>${d}</button>`).join('') + go('Start')
+    : gameState === 'title' ? titleMenu(go)
     : gameState === 'levelIntro' ? go('Go!')
     : gameState === 'passNoPass' ? `<button data-tap="Space"><b>Fight on</b>${gameMode === 1 ? 'Try the boss again' : 'Keep your letter grade. At least 3 lives'}</button><button data-tap="KeyP"><b>Pass/No-Pass</b>Skip this boss. Final grade becomes P</button>`
     : gameState === 'gameover' ? go('Try again') + contest
@@ -179,6 +178,8 @@ function tapScreen(clientX, clientY) {
     pressed.Space = true;
   } else if (gameState === 'title' && y > MODE_BOX.y - 14 && y < MODE_BOX.y + MODE_BOX.h + 12 && Math.abs(x - W / 2) < 512) {
     gameMode = Math.max(0, Math.min(2, Math.floor((x - MODE_BOX.x + 10) / MODE_BOX.step)));
+  } else if (gameState === 'title') {
+    titleTap(x, y);
   } else if (gameState === 'passNoPass') {
     if (y < CHOICE_BOX.y || y > CHOICE_BOX.y + CHOICE_BOX.h || Math.abs(x - W / 2) > 490) return; // must tap one of the two boxes
     pressed[x < W / 2 ? 'Space' : 'KeyP'] = true;
@@ -618,6 +619,7 @@ function advanceLevel() {
 }
 function continueJourney() {
   if (currentLevel >= CITIES.length - 1) {
+    clearSavedRun();
     gameState = 'victory';
     menuLock = 90; // so tapping jump can't skip the grade
   } else startLevel(currentLevel + 1);

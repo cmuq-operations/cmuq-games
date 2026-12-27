@@ -309,16 +309,16 @@ function svHangarNear(g) { // world-scale fittings behind the action
     g.fillStyle = '#1b3042'; g.beginPath(); g.moveTo(x - 32, 234); g.quadraticCurveTo(x - 24, 206, x, 206); g.quadraticCurveTo(x + 24, 206, x + 32, 234); g.fill(); line(g, '#e0a92f', 3, x - 32, 234, x + 32, 234); disc(g, '#fff6d6', x, 236, 17, 6);
   }
   if (inView(g, SVX.lab0, 640)) svLab(g);
-  for (const lx of [60.6 * T, 62.4 * T, 96.6 * T, 100 * T]) if (inView(g, lx, 10)) for (let y = 440; y < 830; y += 26) line(g, 'rgba(216,166,44,.4)', 3, lx, y, lx, y + 13); // the hoists' paths
+  for (const lx of [60.6 * T, 62.4 * T, 97.4 * T, 100 * T]) if (inView(g, lx, 10)) for (let y = 440; y < 830; y += 26) line(g, 'rgba(216,166,44,.4)', 3, lx, y, lx, y + 13); // the hoists' paths
   // yesterday's machine room, behind the crumbling racks
   const rx = 77.4 * T; if (inView(g, rx, 640)) {
     for (let i = 0; i < 7; i++) svRack(g, rx + i * 78, 470 + (i % 3) * 14, 74, 500, 40 + i);
     box(g, '#0a1622', rx + 86, 404, 372, 58, 7); box(g, '#22384b', rx + 90, 408, 364, 50, 5); svText(g, 'LEGACY SYSTEMS', rx + 272, 434, 25, '#ffc861'); svText(g, 'It works. Nobody knows why.', rx + 272, 453, 16, '#b9d3e2', FB); for (const m of [120, 424]) line(g, '#0a1622', 4, rx + m, 404, rx + m, 124);
   }
+  if (inView(g, a + 60, 260)) { const bx = a + 186; for (const m of [-84, 84]) line(g, '#0a1622', 4, bx + m, 124, bx + m, 420); box(g, '#0a1622', bx - 112, 416, 224, 118, 6); box(g, lin(g, 0, 420, 0, 530, '#2f5268', '#22384b'), bx - 106, 422, 212, 106, 4); svText(g, 'SAFETY FIRST', bx, 462, 29, '#ffd24d'); svText(g, 'Snacks a close second', bx, 491, 19, '#e6f2f6', FB); paw(g, bx, 513, 0.72, '#ff8c9e'); }
   // maintenance bay
   const mx = 87 * T; if (inView(g, mx, 560)) {
     box(g, '#7f2234', mx + 250, 744, 92, 88, 5); for (let i = 0; i < 4; i++) { box(g, '#a63a4d', mx + 255, 750 + i * 19, 82, 15, 2); box(g, '#d9c7a4', mx + 284, 756 + i * 19, 24, 3, 1); } for (const m of [264, 328]) disc(g, '#101c28', mx + m, 832, 7);
-    box(g, '#0d1c2a', mx + 252, 548, 216, 124, 5); box(g, '#2b4a5f', mx + 258, 554, 204, 112, 3); svText(g, 'SAFETY FIRST', mx + 360, 592, 28, '#ffd24d'); svText(g, 'Snacks a close second', mx + 360, 620, 18, '#e6f2f6', FB); paw(g, mx + 360, 644, 0.8, '#ff8c9e');
     line(g, '#27435a', 6, mx + 392, 832, mx + 412, 756, mx + 450, 832); disc(g, '#27435a', mx + 414, 716, 45); disc(g, '#4a6b80', mx + 414, 716, 34); for (let i = 0; i < 9; i++) { const q = i / 9 * TAU; g.save(); g.translate(mx + 414, 716); g.rotate(q); box(g, '#5f8196', -7, -52, 14, 26, 3); for (let j = 0; j < 3; j++) box(g, '#1d3345', -8, -50 + j * 7, 16, 2.5); g.restore(); } disc(g, '#8ea9b8', mx + 414, 716, 11); // a radial engine on its stand
   }
   if (inView(g, 58 * T, 260)) { const bx = 59.9 * T; box(g, '#22384b', bx - 60, 700, 120, 132, 4); for (let j = 0; j < 3; j++) { box(g, '#3b5c74', bx - 56, 742 + j * 42, 112, 5); for (let i = 0; i < 4; i++) box(g, ['#a05a44', '#5f8196', '#c9a24a', '#4f7f6a'][(i + j) % 4], bx - 50 + i * 26, 742 + j * 42 - 20 - (i * 7 % 12), 20, 20 + (i * 7 % 12), 2); } }
@@ -631,7 +631,7 @@ function svDraft(g, w, h, t) { // rising air, with somebody's lecture notes in i
   const air = sprite('svAir', 80, 180, q => { q.fillStyle = lin(q, 0, -90, 0, 90, 'rgba(160,236,255,0)', 'rgba(160,236,255,.2)', 'rgba(160,236,255,.5)'); q.fillRect(-40, -90, 80, 180); q.globalCompositeOperation = 'destination-in'; q.fillStyle = lin(q, -40, 0, 40, 0, [0, 'rgba(0,0,0,0)'], [0.25, '#000'], [0.75, '#000'], [1, 'rgba(0,0,0,0)']); q.fillRect(-40, -90, 80, 180); });
   g.save(); g.globalCompositeOperation = 'screen'; g.drawImage(air.c, 0, 0, w, h); g.restore();
   for (let i = 0; i < 16; i++) { const x = 16 + (i * 97 % 100) / 100 * (w - 32), sp = 6 + i % 4 * 1.6, l = 46 + (i * 31 % 50), y = h - ((t * sp + i * 131) % (h + 60)); g.globalAlpha = 0.75 * Math.max(0, Math.min(1, y / 120, (h - y) / 60)); line(g, 'rgba(24,60,84,.5)', 6, x, y, x + Math.sin(y * 0.02 + i) * 4, y + l); line(g, i % 3 ? '#e9fbff' : '#8fe9ff', 2.8, x, y, x + Math.sin(y * 0.02 + i) * 4, y + l); }
-  for (let i = 0; i < 3; i++) { const y = h * 0.78 - ((t * 1.6 + i * 78) % 234); g.globalAlpha = 0.6 * Math.sin(Math.PI * (h * 0.78 - y) / 234); g.strokeStyle = '#ffd24d'; g.lineWidth = 11; g.beginPath(); g.moveTo(w / 2 - 38, y + 24); g.lineTo(w / 2, y); g.lineTo(w / 2 + 38, y + 24); g.stroke(); } // this way up
+  for (let i = 0; i < 3; i++) { const y = h * 0.78 - ((t * 1.6 + i * 78) % 234); g.globalAlpha = 0.9 * Math.sin(Math.PI * (h * 0.78 - y) / 234); g.strokeStyle = '#ffd24d'; g.lineWidth = 11; g.beginPath(); g.moveTo(w / 2 - 38, y + 24); g.lineTo(w / 2, y); g.lineTo(w / 2 + 38, y + 24); g.stroke(); } // this way up
   for (let i = 0; i < 4; i++) { const y = h - ((t * 3.4 + i * 197) % (h + 40)), x = w * (0.2 + i * 0.2) + Math.sin(t * 0.03 + i * 2) * 24; g.globalAlpha = Math.max(0, Math.min(1, y / 120, (h - y) / 60)); g.save(); g.translate(x, y); g.rotate(Math.sin(t * 0.06 + i) * 0.9); g.scale(1, 0.55 + 0.45 * Math.cos(t * 0.09 + i)); box(g, '#33506a', -11, -14, 22, 28, 2); box(g, '#fffdf4', -9.5, -12.5, 19, 25, 1.5); for (let j = 0; j < 4; j++) box(g, '#8fb0c4', -6, -8 + j * 5, 12, 1.8); g.restore(); } g.globalAlpha = 1;
 }
 function svSign(g, lines, w, h) { // freeway green
@@ -776,9 +776,9 @@ registerCity({
     '000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000',
     '000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000',
     '000000000000000000000000000000000000000000000000000000000000000000003030000000000030300000000000000000000000000000000000000000000000000000000000000000000000000000000',
-    '0000000000000000R0030000000000000000000000000000000000000000000000002220000000000022200000000000000000000000000000000000000000000000000000000000000000000000000000000',
-    '0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000R0000000000000000000000000000000000000000000',
-    '000000000000000000000000003030000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000022000000030000000000000000000000000000000000',
+    '0000000000000000000000000000000000000000000000000000000000000000000022200000000000222000000000000000000000000000000000000R0000000000000000000000000000000000000000000',
+    '0000000000000000R0030000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000022000000000000000000000000000000000000000000',
+    '000000000000000000000000003030000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000030000000000000000000000000000000000',
     '000000000000000000000000002220000000000000000030000000000000000000000004000000000000000000000000300000300000000000000000000000300111000001100000000000000000000000000',
     '000000000000000000000000000000000000000000000222000000000000000118822222222000000000000000000000000001110000000000000000000000000111003001100000000000000000000000000',
     '000000000000000000000000000000000000000000000000000e000000000001100000000000000003000000000000000000011100000000033000000000000001110000011000e0000000000000000000000',
@@ -791,10 +791,10 @@ registerCity({
   ],
   movers: [
     { c: 28.6, r: 12, w: 4, dc: 4.6, period: 440, skin: 'drone' },
-    { c: 22, r: 5.4, dc: -6.5, period: 520, skin: 'drone' },
+    { c: 22, r: 6.3, dc: -6.5, period: 520, skin: 'drone' },
     { c: 60, r: 12.6, dr: -5.8, period: 500, skin: 'crane' },
     { c: 71, r: 3, dc: 8, period: 480, skin: 'crane' },
-    { c: 95.5, r: 12.6, dc: 2.4, dr: -5.6, period: 540, skin: 'crane' },
+    { c: 96.4, r: 12.6, dc: 1.5, dr: -5.6, period: 540, skin: 'crane' },
     { c: 106.4, r: 11, w: 4, dc: 7, period: 520, skin: 'car' },
   ],
   drafts: [{ c: 124, r: 3, w: 5, h: 12 }, { c: 132, r: 3, w: 5, h: 12 }],
@@ -818,7 +818,7 @@ registerCity({
     const mid = player.x + 24, inside = mid > SVX.lab0 && mid < SVX.lab1 && player.y > 8.4 * T;
     svState.cover += ((inside ? 0 : 1) - svState.cover) * 0.13;
     if (player.dead || gameMode === 2 || mid < SVX.inlet + 100 || mid > SVX.outlet) return; // a steady headwind in the tunnel
-    const push = player.onGround ? (player.vx > 0.5 ? 2 : 0) : 2.3; // standing still, he digs his paws in
+    const push = player.onGround ? (player.vx > 0.5 ? 2.4 : 0) : 2.6; // standing still, he digs his paws in
     player.x -= push;
     if (isSolid(player.x, player.y + 4) || isSolid(player.x, player.y + player.h - 6)) player.x += push;
   },

@@ -5,6 +5,8 @@ const u = 'file://' + build(); const b = await launch(); const errs = []; let fa
 const ok = (n, c, x = '') => { if (!c) fail++; console.log(c ? 'PASS' : 'FAIL', n, c ? '' : String(x).slice(0, 400)); };
 const mk = async (o = {}) => { const c = await b.newContext({ viewport: { width: 1600, height: 960 }, ...o }); const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); return p; };
 const E2 = (p, f) => p.evaluate(f);
+// wait for the result itself rather than a fixed time, so a busy machine cannot cause false alarms
+const soon = (p, f) => p.waitForFunction(f, null, { timeout: 6000, polling: 16 }).then(() => true, () => false);
 async function rules() {
   let p = await mk(); await p.addInitScript(() => { window.requestAnimationFrame = f => { window.__loop = f; return 0; }; }); await p.goto(u); await p.waitForTimeout(500);
   await p.evaluate('muted = true; reducedMotion || 0');
@@ -40,11 +42,11 @@ p=await mk();await p.goto(u);await p.waitForTimeout(100);for(const k of['ArrowRi
 p=await mk();await p.addInitScript(()=>{delete window.AudioContext;delete window.webkitAudioContext;window.AudioContext=undefined});await p.goto(u);await p.keyboard.press('Space');await p.waitForTimeout(100);ok('plays without Web Audio',await E2(p,()=>gameState)==='levelIntro');
 // touch
 for(const[n,w,h]of[['landscape',844,390],['portrait',390,844],['small phone',667,375],['tablet',1024,768]]){p=await mk({viewport:{width:w,height:h},hasTouch:true,isMobile:true});await p.goto(u);await p.waitForTimeout(150);const cdp=await p.context().newCDPSession(p);const t=(type,pts)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map((q,i)=>({x:q[0],y:q[1],id:q[2]??i}))});
-const at=(x,y)=>p.evaluate(([x,y])=>{const r=canvas.getBoundingClientRect();return[r.left+x*r.width/W,r.top+y*r.height/H]},[x,y]);const tap=async q=>{await t('touchStart',[q]);await t('touchEnd',[]);await p.waitForTimeout(80)};const g=f=>p.evaluate(f);
+const at=(x,y)=>p.evaluate(([x,y])=>{const r=canvas.getBoundingClientRect();return[r.left+x*r.width/W,r.top+y*r.height/H]},[x,y]);const tap=async q=>{const n=await p.evaluate(()=>frameCount);await t('touchStart',[q]);await t('touchEnd',[]);await p.waitForFunction(n=>frameCount>n+4,n,{timeout:6000}).catch(()=>{})};const g=f=>p.evaluate(f);
 await tap(await at(800,425));const a=await g(()=>gameMode===1);await tap(await at(460,425));const no=await g(()=>gameMode===1);await tap(await at(800,580));const s1=await g(()=>gameState);await tap(await at(800,400));const s2=await g(()=>gameState);await p.waitForTimeout(100);
 const box=async k=>{const q=await p.locator(`[data-key=${k}]`).boundingBox();return[q.x+q.width/2,q.y+q.height/2,undefined,q.width]};const L=await box('ArrowLeft'),R=await box('ArrowRight'),J=await box('Space');
-await t('touchStart',[[R[0],R[1],1]]);await p.waitForTimeout(150);const right=await g(()=>player.vx>0);await t('touchStart',[[R[0],R[1],1],[J[0],J[1],2]]);await p.waitForTimeout(60);const both=await g(()=>player.vx>0&&player.vy<0);await t('touchEnd',[[R[0],R[1],1]]);await t('touchStart',[[R[0],R[1],1],[J[0],J[1],3]]);await p.waitForTimeout(50);const dj=await g(()=>player.jumps===2);await t('touchEnd',[[R[0],R[1],1]]);
-await t('touchMove',[[L[0],L[1],1]]);await p.waitForTimeout(80);const slid=await g(()=>player.vx<0&&!keys.ArrowRight);await t('touchEnd',[]);const clean=await g(()=>!keys.ArrowLeft&&!keys.ArrowRight&&!keys.Space);
+await t('touchStart',[[R[0],R[1],1]]);const right=await soon(p,()=>player.vx>0);await t('touchStart',[[R[0],R[1],1],[J[0],J[1],2]]);const both=await soon(p,()=>player.vx>0&&player.vy<0);await t('touchEnd',[[R[0],R[1],1]]);await t('touchStart',[[R[0],R[1],1],[J[0],J[1],3]]);const dj=await soon(p,()=>player.jumps===2);await t('touchEnd',[[R[0],R[1],1]]);
+await t('touchMove',[[L[0],L[1],1]]);const slid=await soon(p,()=>player.vx<0&&!keys.ArrowRight);await t('touchEnd',[]);const clean=await soon(p,()=>!keys.ArrowLeft&&!keys.ArrowRight&&!keys.ArrowUp);
 await g(()=>{startLevel(1);gameState='bossFight';spawnBoss();gameState='passNoPass';menuLock=0});await p.waitForTimeout(80);await tap(await at(800,900));const stay=await g(()=>gameState);await tap(await at(1050,560));const pnp=await g(()=>gameState==='bossDefeated'&&usedPassNoPass[1]);
 await g(()=>{resetGame();gameState='gameover';menuLock=0});await tap(await at(800,500));const re=await g(()=>gameState);const res={a,no,s1,s2,right,both,dj,slid,clean,stay,pnp,re,btn:[L[3],J[3]]};
 ok('touch '+n,a&&!no&&s1==='levelIntro'&&s2==='playing'&&right&&both&&dj&&slid&&clean&&stay==='passNoPass'&&pnp&&re==='levelIntro'&&L[3]>=44,JSON.stringify(res))}

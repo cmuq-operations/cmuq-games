@@ -13,7 +13,7 @@ STATES.commencement = {
   update() {
     const t = ++commence.timer, over = t >= (reducedMotion ? 420 : CEREMONY.end);
     if (!reducedMotion) { if (t === CEREMONY.give + 40) playSound('relic'); if (t === CEREMONY.toss) playSound('bossDefeat'); }
-    if (over || pressed.Space || pressed.Enter) { gameState = 'victory'; menuLock = 90; }
+    if (over || pressed.Space || pressed.Enter) { clearSavedRun(); gameState = 'victory'; menuLock = 90; }
   },
   draw() { drawCommencement(reducedMotion ? CEREMONY.toss + 96 : commence.timer); },
 };
