@@ -461,7 +461,8 @@ function loreStep(dir) { // turns pages, or goes from photo to photo while one i
 STATES.scrapbook = {
   music: 'scrapbook',
   update() {
-    const b = loreBook; b.t++;
+    const b = loreBook, up = loreUpright(); b.t++;
+    if (b.up !== up) { b.up = up; loreDrop(); b.sel = up ? Math.max(0, b.sel) : -1; if (b.turn) b.next = b.sel; menuVersion++; } // the phone was turned: upright, one story is always open underneath
     if (pressed.loreClose || pressed.Space || pressed.Enter || pressed.KeyL) { if (b.sel >= 0 && !loreUpright()) lorePick(-1); else closeScrapbook(); return; }
     const city = ROUTE.findIndex((_, i) => pressed['loreCity' + (i + 1)]);
     if (city >= 0) { if (city + 1 === b.page) lorePick(0); else loreTurn(city + 1, 0); }

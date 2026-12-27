@@ -55,7 +55,7 @@ Extra screens: `STATES.name = { update, draw, tap?(x,y), menu?(go), music?, pads
 ## Relics and the scrapbook (85_lore)
 `RELICS[cityId]` holds exactly three entries, in the order the player meets them from left to right:
 `{ title, year, text, short, hint, sky: [top, bottom], art(g) }`. `text` is the card in the scrapbook, `short` the line shown on pick-up, `hint` the teaser
-on an empty page. Every fact needs a source you have read; keep dates and numbers exactly as the source gives them. What a visitor has found stays in their
+on an empty page. Every fact needs a source you have read (listed in SOURCES.md); keep dates and numbers exactly as the source gives them. What a visitor has found stays in their
 browser (`localStorage`, keys starting `scottyRun.`), as does a saved run between cities.
 
 ## Jump numbers
@@ -67,3 +67,13 @@ plus a double jump. Players are mostly newcomers: ask for a double jump over at 
 - `node tools/play.mjs doha 12 [--boss] [--sharp]` plays it with a clumsy, slow-reacting bot: finish rate, time, hits, where damage happens.
 - `node tools/shots.mjs doha out/ 1400` photographs the whole level; `--eval "js" file.png [w h]` photographs any state.
 - `node tools/regress.mjs` general rules that must always hold.
+- `node tools/journey.mjs out/ 0 [seed] [--sharp] [--reload]` plays everything from the title to the diploma in mode 0 (Normal), 1 (Assist) or
+  2 (Invincible), takes pictures on the way, and with `--reload` closes the page after two cities and goes on with Continue.
+
+The tools need Node and Playwright with Chromium. Run `check` and `play` for a city you changed, and `regress` before publishing. A push to `main`
+publishes `../scotty-run.html` as it is, so build it first and commit both.
+
+## Modes, lives and grades (90_main)
+Normal: 5 lives, letter grade. Assist: cannot die, at most a C. Invincible: flies with a shield, grade P. Modes may be changed on the way (pause, game over,
+title); the gentlest one used decides the grade (`journeyMode()`). Passing a boss Pass/No-Pass makes the grade P. A retry after a game over gives 5 fresh
+lives but rules out an A+. Relics (250 each) and the buggy race (up to 2,000) are extra credit: they add to the score, not to the total it is measured against.

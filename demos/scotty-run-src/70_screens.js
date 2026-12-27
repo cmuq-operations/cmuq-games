@@ -174,7 +174,7 @@ function modeIcon(i, x, y) {
 }
 // Where the title's buttons are; `resume` and `book` only when there is something to open
 function titleButtons(run) {
-  const y = 540, h = 78;
+  const y = 536, h = 86;
   return {
     resume: run ? { x: W / 2 - 500, y, w: 560, h } : null, start: run ? { x: W / 2 + 90, y, w: 410, h } : { x: W / 2 - 230, y, w: 460, h },
     book: typeof loreCount === 'function' && typeof openScrapbook === 'function' ? { x: 1312, y: 690, w: 272, h: 212 } : null,
@@ -186,24 +186,30 @@ function titleTap(x, y) { // a tap on the title that did not land on a mode
   if (hit(b.book, 8)) pressed.KeyL = true;
   else if (hit(b.paper, 8)) openDiploma();
   else if (hit(b.resume, 14)) pressed.KeyC = true;
-  else if (!b.resume || hit(b.start, 14)) pressed.Space = true; // with a saved game, a stray tap must not start a new one
+  else if (!b.resume) pressed.Space = true;
+  else if (hit(b.start, 14)) pressed.KeyN = true; // with a saved game, a stray tap must not start a new one
 }
 function titleMenu(go) { // the same choices as full-size buttons, for phones held upright
-  const run = savedRun(), info = ['5 lives. Play for an A+', 'You can\u2019t die. Best grade: C', 'Fly with a shield. Grade: Pass'], on = i => gameMode === i ? 'on' : '';
+  const run = savedRun(), info = [run && bestGrade(run, 0) !== 'A+' ? '5 lives. A+ in a new game' : '5 lives. Play for an A+', 'You can\u2019t die. Best grade: C', 'Fly with a shield. Grade: Pass'], on = i => gameMode === i ? 'on' : '';
   const modes = innerHeight > 750 ? MODE_NAMES.map((n, i) => `<button data-tap="mode${i}" class="${on(i)}"><b>${n}</b>${info[i]}</button>`).join('')
     : '<div style="display:flex;gap:8px">' + MODE_NAMES.map((n, i) => `<button data-tap="mode${i}" class="${on(i)}" style="flex:1 1 auto;padding:8px 4px"><b style="font-size:19px">${n}</b></button>`).join('') + `</div><p>${info[gameMode]}</p>`;
   const paper = keptDiploma(), extra = [[titleButtons(run).book, 'KeyL', () => 'Scrapbook ' + loreCount() + '/15'], [paper, 'diploma', () => 'Diploma ' + paper.grade]].filter(e => e[0]);
-  return (run ? `<button class="go" data-tap="KeyC" style="background:#ffc93c;border-color:#fff0b8;color:${INK};font-size:24px">Continue: ${CITIES[run.level].short}<span style="display:block;font:600 15px Fredoka,sans-serif">${runWords(run)}</span></button>` : '') + modes + go(run ? 'New game' : 'Start')
+  return (run ? `<button class="go" data-tap="KeyC" style="background:#ffc93c;border-color:#fff0b8;color:${INK};font-size:24px">Continue: ${CITIES[run.level].short}<span style="display:block;font:600 15px Fredoka,sans-serif">${runWords(run)}</span></button>` : '') + modes + (run ? '<button class="go" data-tap="KeyN">New game</button>' : go('Start'))
     + (extra.length ? '<div style="display:flex;gap:8px">' + extra.map(([, tap, text]) => `<button data-tap="${tap}" style="flex:1 1 auto;min-height:48px;padding:8px 6px"><b style="font-size:19px">${text()}</b></button>`).join('') + '</div>' : '');
 }
-function runWords(run) { return MODE_NAMES[run.mode] + ' mode' + (run.mode ? '' : '  \u2022  ' + run.lives + (run.lives === 1 ? ' life' : ' lives')) + '  \u2022  ' + run.score + ' points'; }
+// The best grade a saved journey can still reach if it goes on in this mode
+function bestGrade(run, mode) { const soft = Math.max(run.easiest || 0, run.mode, mode); return run.pnp.some(v => v) || soft === 2 ? 'P' : soft ? 'C' : run.over || run.retried ? 'A' : 'A+'; }
+function runWords(run) { // what Continue will do: the mode is the one highlighted now
+  const n = run.over ? Math.max(run.lives, 5) : run.lives, best = bestGrade(run, gameMode);
+  return MODE_NAMES[gameMode] + ' mode' + (gameMode ? '' : '  \u2022  ' + n + (n === 1 ? ' life' : ' lives')) + '  \u2022  ' + (best === ['A+', 'C', 'P'][gameMode] ? run.score + ' points' : 'best grade: ' + best);
+}
 function bigButton(b, text, sub, key, cols, ink, beat) {
   const p = beat ? 1 + breathe(0.09) * 0.022 : 1, w = b.w, h = b.h;
   ctx.save(); ctx.translate(b.x + w / 2, b.y + h / 2); ctx.scale(p, p);
   box(ctx, cols[2], -w / 2, -h / 2 + 6, w, h + 4, h / 2); box(ctx, lin(ctx, 0, -h / 2, 0, h / 2, cols[0], cols[1]), -w / 2, -h / 2, w, h, h / 2); box(ctx, 'rgba(255,255,255,.32)', -w / 2 + 24, -h / 2 + 7, w - 48, 11, 5.5);
-  let x = 0, room = w - 56;
+  let x = 0, room = w - 56; const tall = h > 100, fit = (t, size, f) => { ctx.font = (f === FD ? '' : '600 ') + size + 'px ' + f; return Math.min(size, size * room / ctx.measureText(t).width); };
   if (key && !isTouchUI()) { const kw = keycap(key, -w / 2 + 26 + (key.length > 1 ? 50 : 22), 2, 44); x = (kw + 14) / 2; room -= kw + 14; }
-  label(text, x, sub ? 5 : 14, sub ? 36 : 40, ink, { font: FD, max: room }); if (sub) label(sub, x, 31, 23, ink, { max: room });
+  label(text, x, sub ? (tall ? 0 : 4) : 14, fit(text, sub && !tall ? 36 : 42, FD), ink, { font: FD }); if (sub) label(sub, x, tall ? 38 : 31, fit(sub, tall ? 28 : 24, FB), ink);
   ctx.restore();
 }
 function scrapbook(b, found) { // a tartan album standing in the corner
@@ -257,8 +263,9 @@ function drawTitle() {
   const lg = logo(), bob = breathe(0.04) * 4; ctx.drawImage(lg, W / 2 - 600, 2 + bob, 1200, 280);
   routeRibbon(258, S.city, S.x / span);
 
+  if (t - S.asked > 30 || t < S.asked) { S.run = savedRun(); S.asked = t; }
   const touch = isTouchUI(), modes = [
-    { name: 'NORMAL', color: GOLD, info: ['5 lives', 'Play for an A+'] },
+    { name: 'NORMAL', color: GOLD, info: ['5 lives', S.run && bestGrade(S.run, 0) !== 'A+' ? 'A+ in a new game' : 'Play for an A+'] },
     { name: 'ASSIST', color: '#7ff0cf', info: ['You can\u2019t die', 'Best grade: C'] },
     { name: 'INVINCIBLE', color: '#b9c8ff', info: ['Fly with a shield', 'Grade: Pass'] },
   ];
@@ -269,15 +276,14 @@ function drawTitle() {
     ctx.globalAlpha = on ? 1 : 0.84; modeIcon(i, x + 50, y + 54);
     label(m.name, x + 92, y + 66, 35, on ? m.color : '#fff', { font: FD, align: 'left', max: 212 }); label(m.info[0], x + MODE_BOX.w / 2, y + 118, 28, '#fff'); label(m.info[1], x + MODE_BOX.w / 2, y + 153, 28, '#e3dbf5'); ctx.globalAlpha = 1;
   });
-  if (t - S.asked > 30 || t < S.asked) { S.run = savedRun(); S.asked = t; }
   const b = titleButtons(S.run), red = ['#ff5a6e', '#c41230', '#6d0a1c'];
   if (b.resume) {
-    bigButton(b.resume, 'CONTINUE: ' + CITIES[S.run.level].short.toUpperCase(), runWords(S.run), 'C', ['#ffe58a', '#f0a51e', '#8a5205'], INK, true);
-    bigButton(b.start, 'NEW GAME', '', 'SPACE', red, '#fff');
+    bigButton(b.resume, 'CONTINUE: ' + CITIES[S.run.level].short.toUpperCase(), runWords(S.run), 'SPACE', ['#ffe58a', '#f0a51e', '#8a5205'], INK, true);
+    bigButton(b.start, 'NEW GAME', '', 'N', red, '#fff');
   } else bigButton(b.start, touch ? 'TAP TO START' : 'PRESS SPACE', '', '', red, '#fff', true);
   if (b.book) scrapbook(b.book, loreCount());
   if (b.paper) diplomaButton(b.paper, keptDiploma().grade);
-  const how = gameMode === 2 ? (touch ? 'Hold UP or DOWN to fly' : 'Arrow keys fly   \u2022   ESC pause   \u2022   M mute') : (touch ? 'Tap JUMP again in the air to double jump' : '\u2190 \u2192 move   \u2022   SPACE jump, twice to double jump   \u2022   ESC pause   \u2022   M mute');
+  const how = gameMode === 2 ? (touch ? 'Hold UP or DOWN to fly' : 'Arrow keys fly   \u2022   ESC pause   \u2022   M sound') : (touch ? 'Tap JUMP again in the air to double jump' : '\u2190 \u2192 move   \u2022   SPACE jump, twice to double jump   \u2022   ESC pause   \u2022   M sound');
   panel(W / 2 - 440, 890, 880, 52, 26); label(how, W / 2, 925, 27, CREAM, { max: 840 });
 }
 
@@ -334,7 +340,7 @@ function warmCity() { // while the map is up, paint the city below a few slices 
   for (const L of [scene.sky, ...scene.layers.map(l => l.img), scene.terrain, ...scene.front.map(l => l.img)]) if (L) for (let i = 0; i <= Math.min(Math.ceil(L.w / SLICE) - 1, Math.floor(W / SLICE) + 1); i++) if (!L.slices.has(i)) { paintSlice(L, i); if (performance.now() - start > 5) return; }
 }
 function drawLevelIntro() {
-  const v = Math.min(currentLevel, LEGS.length - 1), info = city(), fl = flavour(), age = 150 - levelIntroTimer, scale = Math.min(renderScale, 1.25);
+  const v = Math.min(currentLevel, LEGS.length - 1), info = city(), fl = flavour(), age = INTRO_FRAMES - levelIntroTimer, scale = Math.min(renderScale, 1.25);
   camera.x = 0;
   if (!mapArt || mapArt.level !== v || Math.abs(mapArt.scale - scale) > 0.05) {
     freeMap(); const c = document.createElement('canvas'); c.width = Math.round(W * scale); c.height = Math.round(H * scale); const g = c.getContext('2d'); g.scale(scale, scale); paintMap(g, v); mapArt = { level: v, scale, c };
@@ -401,14 +407,39 @@ function drawBossIntro() {
   ctx.restore();
 }
 
-// --- Paused: carry on, or leaf through the scrapbook ------------------------------
-const PAUSE_BOOK = { x: W / 2 - 230, y: 640, w: 460, h: 82 };
+// --- Ways on and ways out: the pause and game over screens -------------------------------
+const TONES = { go: [['#ff5a6e', '#c41230', '#6d0a1c'], '#fff'], gold: [['#ffe58a', '#f0a51e', '#8a5205'], INK], mint: [['#b4f9e2', '#4fcfa9', '#1c7a62'], INK], plain: [['#75659f', '#4b3b78', '#241748'], '#fff'] };
 function hasScrapbook() { return typeof openScrapbook === 'function' && typeof loreCount === 'function'; }
-function pauseTap(x, y) { // anywhere but the scrapbook button carries on
-  const b = PAUSE_BOOK; pressed[hasScrapbook() && x > b.x - 16 && x < b.x + b.w + 16 && y > b.y - 14 && y < b.y + b.h + 18 ? 'KeyL' : 'Space'] = true;
-}
-function pauseMenu(go) { return go('Continue') + (hasScrapbook() ? `<button data-tap="KeyL"><b>Scrapbook ${loreCount()}/15</b>Relics found, and hints for the rest</button>` : ''); }
 function openPauseBook() { if (hasScrapbook()) openScrapbook(currentLevel + 1); } // at this city's page; closing it returns to the pause
+function menuGrid(first, y, list) { // the main choice across the top, the others in pairs under it
+  const w = 500, h = 112, gap = 20; list.forEach((b, i) => Object.assign(b, { x: i === list.length - 1 && !(i % 2) ? W / 2 - w / 2 : W / 2 - w - gap / 2 + (i % 2) * (w + gap), y: y + (1 + Math.floor(i / 2)) * (h + gap), w, h }));
+  return [{ ...first, x: W / 2 - w - gap / 2, y, w: w * 2 + gap, h }, ...list];
+}
+function assistOffer(text) { return gameMode ? [] : [{ text, sub: 'You can\u2019t die' + (usedPassNoPass.some(v => v) ? '' : '. Best grade: C'), tap: 'KeyA', key: 'A', tone: 'mint' }]; }
+function titleOffer() { // says truthfully what will be waiting there
+  const kept = savedRun(), race = gameState === 'buggy', same = kept && kept.level === currentLevel + (race ? 1 : 0);
+  return { text: 'TITLE SCREEN', sub: !same ? CITIES[0].short + ' will start again' : race ? 'Continue later in ' + CITIES[kept.level].short : 'Continue later from this city', tap: 'KeyT', key: 'T', tone: 'plain' };
+}
+function pauseButtons() {
+  return menuGrid({ text: 'CONTINUE', sub: '', tap: 'Space', key: 'SPACE', tone: 'go' }, 312, [
+    ...(hasScrapbook() ? [{ text: 'SCRAPBOOK ' + loreCount() + '/15', sub: 'Stories, and hints for the rest', tap: 'KeyL', key: 'L', tone: 'gold' }] : []),
+    { text: 'MUSIC: ' + (musicOn() ? 'ON' : 'OFF'), sub: musicOn() ? 'Turn the tune off' : 'Turn the tune on', tap: 'music', key: 'N', tone: 'plain' },
+    ...assistOffer('SWITCH TO ASSIST'), titleOffer()]);
+}
+function overButtons() {
+  return menuGrid({ text: 'TRY ' + city().short.toUpperCase() + ' AGAIN', sub: Math.max(run ? run.lives : 0, 5) + ' lives, from the start of the city', tap: 'Space', key: 'SPACE', tone: 'go' }, 460, [...assistOffer('TRY IN ASSIST MODE'), titleOffer()]);
+}
+function drawButtons(list) { for (const b of list) bigButton(b, b.text, b.sub, b.key, ...TONES[b.tone]); }
+function tapButtons(list, x, y) { const b = list.find(q => x > q.x - 10 && x < q.x + q.w + 10 && y > q.y - 10 && y < q.y + q.h + 10); if (b) MENU_ACTS[b.tap] ? MENU_ACTS[b.tap]() : pressed[b.tap] = true; }
+function pauseTap(x, y) { tapButtons(pauseButtons(), x, y); }
+STATES.gameover = { tap(x, y) { tapButtons(overButtons(), x, y); } }; // its picture is wanted for the contest, so a stray tap does nothing
+// The same buttons under the picture, on phones held upright
+function uprightButtons(list) {
+  const [first, ...rest] = list, name = t => t[0] + t.slice(1).toLowerCase().replace(/\b(assist|silicon|valley|kigali|miami|doha|pittsburgh)\b/g, w => w[0].toUpperCase() + w.slice(1));
+  return `<button class="go" data-tap="${first.tap}">${name(first.text)}</button><div class="two">` + rest.map(b => `<button data-tap="${b.tap}"><b>${name(b.text)}</b>${b.sub}</button>`).join('') + '</div>';
+}
+function pauseMenu() { return uprightButtons(pauseButtons()); }
+const MENU_ACTS = { music: () => toggleMusic(), diploma: () => openDiploma() }; // choices the core does not know by a key
 
 // --- Banners ----------------------------------------------------------------
 function drawBanner(title, subtitle, dim, color = RED, age = 99) { // `age`: frames since it should appear
@@ -416,7 +447,7 @@ function drawBanner(title, subtitle, dim, color = RED, age = 99) { // `age`: fra
   const k = Math.min(1, age / 12), pop = reducedMotion ? 1 : 1 + Math.pow(1 - k, 2) * 0.7 - Math.sin(k * Math.PI) * 0.08;
   const won = !paused && (gameState === 'levelComplete' || gameState === 'bossDefeated'), id = city().id, [hi, lo] = won ? flavour().ribbon : ['#ff5266', color];
   box(ctx, `rgba(20,8,40,${dim * k})`, 0, 0, W, H);
-  ctx.save(); ctx.globalAlpha = k; ctx.translate(W / 2, H / 2 - 30); ctx.scale(pop, pop); ctx.translate(-W / 2, -H / 2 + 30);
+  ctx.save(); ctx.globalAlpha = k; ctx.translate(W / 2, H / 2 - 30 - (paused ? 246 : 0)); ctx.scale(pop, pop); ctx.translate(-W / 2, -H / 2 + 30);
   ctx.font = '96px ' + FD; const w = Math.min(1300, Math.max(640, ctx.measureText(title).width + 170)), y = H / 2 - 96, x0 = W / 2 - w / 2, tall = won ? 168 : 132, top = won ? y - 18 : y;
   for (const m of [-1, 1]) { const x = W / 2 + m * w / 2; box(ctx, lo, Math.min(x - m * 26, x + m * 60), top + 34, 86, tall - 16); poly(ctx, lo, x + m * 58, top + 34, x + m * 92, top + 34, x + m * 60, top + 26 + tall / 2, x + m * 92, top + tall + 18, x + m * 58, top + tall + 18); box(ctx, 'rgba(20,8,40,.38)', Math.min(x - m * 26, x + m * 60), top + 34, 86, tall - 16); poly(ctx, 'rgba(20,8,40,.38)', x + m * 58, top + 34, x + m * 92, top + 34, x + m * 60, top + 26 + tall / 2, x + m * 92, top + tall + 18, x + m * 58, top + tall + 18); }
   box(ctx, 'rgba(20,8,40,.4)', x0, top + 14, w, tall, 14); box(ctx, lin(ctx, 0, top, 0, top + tall, hi, lo), x0, top, w, tall, 14);
@@ -430,14 +461,16 @@ function drawBanner(title, subtitle, dim, color = RED, age = 99) { // `age`: fra
     drawCoin(W / 2 - 176, y + 324, 1, currentLevel, 0.7); label(got + '/' + collectibles.length, W / 2 - 142, y + 336, 34, '#fff', { font: FD, align: 'left', max: 140 });
     relics.forEach((r, i) => relicPip(W / 2 + 92 + i * 42, y + 324, 17, i < relics.filter(q => q.collected).length));
     line(ctx, 'rgba(255,255,255,.3)', 2, W / 2 + 34, y + 306, W / 2 + 34, y + 342);
-  } else label(subtitle, W / 2, y + 208, 38, '#fff', { outline: 10 });
-  if (paused && hasScrapbook()) bigButton(PAUSE_BOOK, 'SCRAPBOOK  ' + loreCount() + '/15', '', 'L', ['#ffe58a', '#f0a51e', '#8a5205'], INK);
+  } else if (!paused) label(subtitle, W / 2, y + 208, 38, '#fff', { outline: 10 });
   ctx.restore();
+  if (paused) drawButtons(pauseButtons());
 }
-function drawBossDefeated() {
-  drawWorld();
-  const passed = usedPassNoPass[currentLevel], name = (boss ? boss.name : 'Boss').toUpperCase(), next = CITIES[currentLevel + 1];
-  drawBanner(passed ? name + ': PASSED' : flavour().win || name + ' DEFEATED!', !next ? 'Next: commencement!' : AFTER_LEVEL[city().id] ? 'Next: a race to ' + next.short + '!' : 'Next stop: ' + next.name, 0.3, passed ? '#1f7f66' : RED, passed ? 99 : 180 - levelIntroTimer - 50);
+function drawBossDefeated() { // first the boss's goodbye, then the caption: never both
+  const passed = usedPassNoPass[currentLevel], age = passed ? 99 : 180 - levelIntroTimer - 62;
+  if (age >= 0) { usedPassNoPass[currentLevel] = true; if (boss) boss.sayT = 0; } // how the city painters know that there is nothing more to say
+  drawWorld(); usedPassNoPass[currentLevel] = passed;
+  const name = (boss ? boss.name : 'Boss').toUpperCase(), next = CITIES[currentLevel + 1];
+  drawBanner(passed ? name + ': PASSED' : flavour().win || name + ' DEFEATED!', !next ? 'Next: commencement!' : AFTER_LEVEL[city().id] ? 'Next: a race to ' + next.short + '!' : 'Next stop: ' + next.name, 0.3, passed ? '#1f7f66' : RED, age);
   drawParticles();
 }
 
@@ -471,14 +504,13 @@ function drawContest(y) {
 }
 function drawGameOver() {
   drawWorld(); box(ctx, 'rgba(20,8,40,.66)', 0, 0, W, H);
-  const x = W / 2 - 340, y = 84, fl = flavour(); ctx.save(); ctx.translate(W / 2, y + 250); ctx.rotate(-0.02); ctx.translate(-W / 2, -y - 250);
-  card(x, y, 680, 508, 14, CREAM); ctx.save(); roundPath(ctx, x, y, 680, 508, 14); ctx.clip(); cityTrim(city().id, x, y, 680, 28); ctx.restore();
-  for (let i = 0; i < 9; i++) line(ctx, 'rgba(90,140,210,.28)', 2, x, y + 156 + i * 38, x + 680, y + 156 + i * 38); line(ctx, 'rgba(220,60,80,.5)', 2.5, x + 74, y + 28, x + 74, y + 508);
-  label('GAME OVER', W / 2 + 22, y + 124, 92, RED, { font: FD }); label('Reached ' + city().name, W / 2 + 22, y + 184, 37, INK, { max: 560 }); label(String(score), W / 2 + 22, y + 284, 100, INK, { font: FD, max: 560 }); label('points', W / 2 + 22, y + 322, 30, '#7a6993'); label(fl.rest, W / 2 + 22, y + 374, 33, fl.ink, { max: 560 });
-  ctx.save(); ctx.translate(W / 2 + 14, y + 490); ctx.scale(1.2, 1.2); paintScotty(ctx, { t: frameCount, blink: frameCount % 120 < 60, ear: 0.5, scarf: anim.scarf }); ctx.restore(); ctx.restore();
-  const key = !isTouchUI(), text = (key ? 'Try ' : 'Tap to try ') + city().short + ' again with 5 lives'; ctx.font = '600 38px ' + FB; const w = ctx.measureText(text).width + (key ? 150 : 0);
-  if (key) keycap('SPACE', W / 2 - w / 2 + 58, 664, 48); label(text, W / 2 + w / 2, 678, 38, '#fff', { align: 'right', outline: 9 });
-  drawContest(734);
+  const w = 900, h = 402, x = W / 2 - w / 2, y = 26, mid = x + 555, fl = flavour(); ctx.save(); ctx.translate(W / 2, y + h / 2); ctx.rotate(-0.014); ctx.translate(-W / 2, -y - h / 2);
+  card(x, y, w, h, 14, CREAM); ctx.save(); roundPath(ctx, x, y, w, h, 14); ctx.clip(); cityTrim(city().id, x, y, w, 26); ctx.restore();
+  for (let i = 0; i < 7; i++) line(ctx, 'rgba(90,140,210,.28)', 2, x, y + 138 + i * 38, x + w, y + 138 + i * 38); line(ctx, 'rgba(220,60,80,.5)', 2.5, x + 74, y + 26, x + 74, y + h);
+  label('GAME OVER', mid, y + 114, 88, RED, { font: FD }); label('Reached ' + city().name, mid, y + 168, 37, INK, { max: 560 }); label(String(score), mid, y + 266, 100, INK, { font: FD, max: 560 }); label('points', mid, y + 303, 30, '#7a6993'); label(fl.rest, mid, y + 360, 34, fl.ink, { max: 610 });
+  disc(ctx, 'rgba(90,60,20,.14)', x + 172, y + 350, 88, 10); ctx.save(); ctx.translate(x + 168, y + 350); ctx.scale(1.85, 1.85); paintScotty(ctx, { t: frameCount, blink: frameCount % 120 < 60, ear: 0.5, scarf: anim.scarf }); ctx.restore(); ctx.restore();
+  drawButtons(overButtons());
+  drawContest(732);
 }
 function bestBuggyMedal() { // 'gold', 'silver', 'bronze', or null before the first race
   const best = store.get('buggyBest'); if (typeof best !== 'number' || !(best > 0) || typeof BUGGY_MEDALS !== 'object') return null;
@@ -510,10 +542,10 @@ function medalIcon(x, y, r, kind) {
 // The last diploma is kept from the moment the ceremony starts, so neither a stray tap nor a closed page can lose it
 const diploma = { kept: undefined, year: new Date().getFullYear() };
 function keptDiploma() { if (diploma.kept === undefined) { const d = store.get('diploma'); diploma.kept = d && Array.isArray(d.pnp) && MODE_NAMES[d.mode] && typeof d.score === 'number' && typeof d.grade === 'string' ? d : null; } return diploma.kept; }
-function keepDiploma() { diploma.year = new Date().getFullYear(); diploma.kept = { score, lives, mode: gameMode, pnp: usedPassNoPass.slice(), retried, grade: calculateGrade().letter, year: diploma.year }; store.set('diploma', diploma.kept); }
+function keepDiploma() { diploma.year = new Date().getFullYear(); diploma.kept = { score, lives, mode: journeyMode(), pnp: usedPassNoPass.slice(), retried, grade: calculateGrade().letter, year: diploma.year }; store.set('diploma', diploma.kept); }
 function openDiploma() {
   const d = keptDiploma(); if (!d || gameState !== 'title') return;
-  titleShow.mode = gameMode; score = d.score; lives = d.lives; retried = !!d.retried; gameMode = d.mode; usedPassNoPass = ROUTE.map((_, i) => !!d.pnp[i]); diploma.year = d.year;
+  titleShow.mode = gameMode; score = d.score; lives = d.lives; retried = !!d.retried; gameMode = easiest = d.mode; usedPassNoPass = ROUTE.map((_, i) => !!d.pnp[i]); diploma.year = d.year;
   gameState = 'victory'; menuLock = 30; pressed = {}; particles = []; camera.x = 0; playSound('page');
 }
 const PLAY_AGAIN = { x: W / 2 - 200, y: 886, w: 400, h: 56 };
@@ -536,7 +568,7 @@ function drawVictory() {
   label(grade.label, sx, y + 526, 36, INK, { max: 430 });
   // the record
   const rx = x + w - 398, rw = 336; label('FINAL SCORE', rx + rw / 2, y + 248, 26, '#7a6993'); label(String(score), rx + rw / 2, y + 322, 80, INK, { font: FD, max: rw });
-  const rows = [['Mode', MODE_NAMES[gameMode]]]; if (typeof loreCount === 'function') rows.push(['Relics found', loreCount() + ' of 15']); const m = bestBuggyMedal(); if (m) rows.push(['Best buggy', m[0].toUpperCase() + m.slice(1)]);
+  const rows = [['Mode', MODE_NAMES[journeyMode()]]]; if (typeof loreCount === 'function') rows.push(['Relics found', loreCount() + ' of 15']); const m = bestBuggyMedal(); if (m) rows.push(['Best buggy', m[0].toUpperCase() + m.slice(1)]);
   rows.forEach(([k, v], i) => { const ry = y + 382 + i * 54; line(ctx, 'rgba(201,154,46,.55)', 2, rx, ry - 38, rx + rw, ry - 38); label(k, rx + 4, ry, 29, '#6d5c86', { align: 'left' }); label(v, rx + rw - 4, ry + 1, 33, INK, { font: FD, align: 'right' }); if (k === 'Best buggy') medalIcon(rx + rw - 30 - ctx.measureText(v).width, ry - 7, 15, m); });
   CITIES.forEach((c, i) => putSprite(ctx, inkStamp(i, !!usedPassNoPass[i]), x + w / 2 + (i - 2) * 238, y + 632));
   drawContest(784);
@@ -547,7 +579,7 @@ function drawVictory() {
 // --- Keyboard and assistive technology ------------------------------------------------
 // Buttons under the picture answer to Enter, Space and a plain click(), and Enter works wherever Space does on a menu.
 function pressMenu(btn) {
-  const tap = btn.dataset.tap; if (tap === 'diploma') openDiploma(); else tapMenu(btn);
+  const tap = btn.dataset.tap; if (MENU_ACTS[tap]) MENU_ACTS[tap](); else tapMenu(btn);
   setTimeout(() => { const b = document.querySelector(`.menu [data-tap="${tap}"]`); if (b && document.activeElement === document.body) b.focus(); }, 80); // the menu is rebuilt: keep the place
 }
 window.addEventListener('keydown', e => {
@@ -559,4 +591,12 @@ window.addEventListener('keydown', e => {
   else if (e.code === 'KeyP' && gameState === 'title') openDiploma();
 }, true);
 document.querySelector('.menu').addEventListener('click', e => { const btn = e.target.closest('[data-tap]'); if (btn && e.detail === 0) pressMenu(btn); });
-for (const type of ['touchstart', 'mousedown']) document.querySelector('.menu').addEventListener(type, e => { if (e.target.closest('[data-tap=diploma]')) openDiploma(); }, { passive: true });
+for (const type of ['touchstart', 'mousedown']) document.querySelector('.menu').addEventListener(type, e => { const btn = e.target.closest('[data-tap]'); if (btn && MENU_ACTS[btn.dataset.tap]) MENU_ACTS[btn.dataset.tap](); }, { passive: true });
+window.addEventListener('resize', () => { menuVersion++; }); // the menu is laid out for the height of the screen
+// The core rebuilds the menu whenever the screen changes: a good moment to add what it leaves out
+function menuChanged() {
+  const pads = STATES[gameState] && STATES[gameState].pads, menu = document.querySelector('.menu');
+  document.body.classList.toggle('hud', paused || isGameplay() || gameState === 'levelComplete' || !!pads); // the sound button keeps clear of the bar at the top
+  if (!paused && gameState === 'gameover' && !menu.querySelector('.two')) { menu.querySelector('button').remove(); menu.insertAdjacentHTML('afterbegin', uprightButtons(overButtons())); }
+}
+{ const eye = new MutationObserver(menuChanged); eye.observe(document.querySelector('.menu'), { childList: true }); eye.observe(document.body, { attributes: true, attributeFilter: ['class'] }); }

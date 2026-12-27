@@ -41,6 +41,10 @@ function drawIris() { // opening circle whenever a new scene begins
   ctx.fillStyle = '#1a0b26'; ctx.beginPath(); ctx.rect(-20, -20, W + 40, H + 40); ctx.arc(x, y, r, 0, TAU, true); ctx.fill('evenodd');
   ctx.strokeStyle = GOLD; ctx.lineWidth = 8; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
 }
+function drawSaid() {
+  ctx.font = '600 32px ' + FB; const w = ctx.measureText(said.text).width + 64, a = Math.min(1, (said.until - performance.now()) / 250);
+  ctx.globalAlpha = a; box(ctx, 'rgba(26,11,46,.88)', W / 2 - w / 2, 866, w, 60, 30); label(said.text, W / 2, 907, 32, '#fff8e8'); ctx.globalAlpha = 1;
+}
 function draw() {
   ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
   ctx.globalAlpha = 1;
@@ -66,6 +70,7 @@ function draw() {
   else if (STATES[gameState]) STATES[gameState].draw();
   if (typeof drawLore === 'function') drawLore();
   drawIris();
+  if (performance.now() < said.until) drawSaid();
   if (paused) drawBanner('PAUSED', isTouchUI() ? 'Tap to continue' : 'Press SPACE or ESC to continue', 0.55);
   ctx.restore();
 }

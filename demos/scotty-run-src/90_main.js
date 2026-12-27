@@ -20,16 +20,19 @@ function calculateGrade() {
   else if (pct >= 0.45) grade = { letter: 'C+', label: 'Good Standing', color: '#ccc' };
   else grade = { letter: 'C', label: 'Satisfactory', color: '#ccc' };
 
-  if (gameMode === 2) return { letter: 'P', label: 'Pass', color: '#88f' };
-  if (gameMode === 1) return { letter: 'C', label: 'Satisfactory', color: '#ccc' };
+  if (journeyMode() === 2) return { letter: 'P', label: 'Pass', color: '#88f' };
+  if (journeyMode() === 1) return { letter: 'C', label: 'Satisfactory', color: '#ccc' };
   return grade;
 }
 
 // ============================================================
 // MAIN GAME LOOP
 // ============================================================
+let easiest = 0; // the gentlest mode used on this journey: modes may be changed on the way, and this one decides the grade
+function journeyMode() { return Math.max(easiest, gameMode); }
 function resetGame() {
   score = 0;
+  easiest = gameMode;
   lives = 5;
   retried = false;
   camera.x = 0;
@@ -41,26 +44,45 @@ function resetGame() {
 }
 
 // The journey is remembered at the start of each city, so nobody has to replay from Doha
-let run = null; // how this city began: { level, score, lives, mode, pnp, retried }
+let run = null; // how this city began: { level, score, lives, mode, easiest, pnp, retried, over }
 let retried = false; // tried a city again after a game over, with fresh lives: everything but an A+ is still possible
 function saveRun() {
-  run = { level: currentLevel, score, lives, mode: gameMode, pnp: usedPassNoPass.slice(), retried };
+  run = { level: currentLevel, score, lives, mode: gameMode, easiest: journeyMode(), pnp: usedPassNoPass.slice(), retried };
   if (currentLevel > 0) store.set('run', run);
 }
-function resumeRun(from, again) { // again: after a game over, rather than coming back later
-  score = from.score; gameMode = from.mode; usedPassNoPass = ROUTE.map((_, i) => !!from.pnp[i]);
+function resumeRun(from, again) { // again: after a game over, rather than coming back later. Goes on in the mode now chosen
+  again = again || from.over;
+  score = from.score; usedPassNoPass = ROUTE.map((_, i) => !!from.pnp[i]);
+  easiest = Math.max(from.easiest || 0, from.mode, gameMode);
   lives = again ? Math.max(from.lives, 5) : from.lives; retried = !!(again || from.retried);
   bossDeathCount = 0; screenShake = 0; bossIntroTimer = 0;
   startLevel(from.level);
 }
 function clearSavedRun() { store.set('run', null); } // graduated: the next journey starts fresh
-function savedRun() { const r = store.get('run'); return r && CITIES[r.level] && Array.isArray(r.pnp) ? r : null; }
+function savedRun() { // null unless it makes sense in every part: storage can hold anything
+  const r = store.get('run'), int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
+  return r && int(r.level, 1, CITIES.length - 1) && int(r.score, 0, 1e6) && int(r.lives, 1, 7) && int(r.mode, 0, 2) && Array.isArray(r.pnp) ? r : null;
+}
+// Ways out: back to the title (the journey is kept from the start of this city), or on in Assist mode
+function quitToTitle() {
+  if (gameState === 'buggy') { buggyFree(); buggy = null; }
+  paused = false; pressed = {}; boss = null; bossProjectiles = []; particles = []; screenShake = 0; bossIntroTimer = 0; menuLock = 20;
+  resetPlayer(); camera.x = 0; gameState = 'title'; menuVersion++;
+}
+function switchToAssist() {
+  gameMode = clickedMode = 1; easiest = Math.max(easiest, 1); assistBossHits = 0; paused = false; pressed = {}; menuVersion++;
+  if (gameState === 'gameover') resumeRun(run, true);
+  say('Assist mode: you can\u2019t die');
+}
+// A short message at the foot of the picture, e.g. after the mute key; keeps its own time, so it also works while paused
+let said = { text: '', until: 0 };
+function say(text) { said = { text, until: performance.now() + 1500 }; }
 
 const MENU_SCREENS = ['title', 'levelIntro', 'passNoPass', 'gameover', 'victory'];
 let clickedMode = 0; // the mode last shown on the title, so that choosing another one clicks
 function update() {
   if (paused) {
-    if (pressed.Space) paused = false; else if (pressed.KeyL) openPauseBook();
+    if (pressed.Space) paused = false; else if (pressed.KeyL) openPauseBook(); else if (pressed.KeyT) quitToTitle(); else if (pressed.KeyA && !gameMode) switchToAssist();
     pressed = {};
     return;
   }
@@ -95,8 +117,9 @@ function updateState() {
     updateParticles();
     if (pressed.ArrowLeft || pressed.KeyA) gameMode = Math.max(0, gameMode - 1);
     if (pressed.ArrowRight || pressed.KeyD) gameMode = Math.min(2, gameMode + 1);
-    if (pressed.Space) resetGame();
-    else if (pressed.KeyC && savedRun()) resumeRun(savedRun(), false);
+    const kept = savedRun(); // with a journey under way, going on is the easy choice and starting over a deliberate one
+    if (kept ? pressed.KeyN : pressed.Space) resetGame();
+    else if (kept && (pressed.KeyC || pressed.Space)) resumeRun(kept, false);
     else if (pressed.KeyL && typeof openScrapbook === 'function') openScrapbook();
   } else if (gameState === 'levelIntro') {
     levelIntroTimer--;
@@ -153,8 +176,10 @@ function updateState() {
     if (levelIntroTimer <= 0) {
       advanceLevel();
     }
-  } else if (gameState === 'gameover' && pressed.Space) {
-    resumeRun(run, true); // try this city again
+  } else if (gameState === 'gameover' && (pressed.Space || pressed.KeyA && !gameMode)) {
+    if (pressed.Space) resumeRun(run, true); else switchToAssist(); // try this city again
+  } else if (gameState === 'gameover' && pressed.KeyT) {
+    quitToTitle();
   } else if (gameState === 'gameover' || gameState === 'victory') {
     updateParticles();
     if (pressed.Space) {
@@ -199,6 +224,7 @@ function gameLoop(now) {
 }
 
 // Initialize and start
+{ const kept = savedRun(); if (kept) gameMode = clickedMode = kept.mode; } // the title opens on the mode of the journey under way
 loadLevel(0);
 initEntities();
 resetPlayer();

@@ -101,12 +101,12 @@ function startBuggyRace() {
   buggy.camY = buggy.leg.y(buggy.x) - BUGGY_BASE;
   gameState = 'buggy';
   saveBuggyRun();
-  menuLock = 30; // a player still hammering jump should see the opening
+  menuLock = 70; // a player still hammering jump should see the opening and what to do
   menuVersion++;
 }
 AFTER_LEVEL.miami = startBuggyRace;
 
-function saveBuggyRun() { store.set('run', { level: currentLevel + 1, score, lives, mode: gameMode, pnp: usedPassNoPass.slice(), retried }); } // a reload now goes on to Pittsburgh, not back to Miami
+function saveBuggyRun() { store.set('run', { level: currentLevel + 1, score, lives, mode: gameMode, easiest: journeyMode(), pnp: usedPassNoPass.slice(), retried }); } // a reload now goes on to Pittsburgh, not back to Miami
 function buggyPhase(p) { buggy.phase = p; buggy.t = 0; menuVersion++; }
 function buggyLeave() {
   buggyFree();

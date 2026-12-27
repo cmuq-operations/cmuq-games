@@ -697,7 +697,7 @@ function setMusic(track) {
   Sound.wish(track, !paused && !muted && soundMode !== 'effects');
 }
 
-// M or the sound button: everything -> silent -> effects only -> everything. The choice is remembered.
+// M or the sound button: sound on and off. N or the pause screen: music on and off. The choice is remembered.
 const SOUND_LABEL = { all: ['SND', 'Sound on'], silent: ['OFF', 'Sound off'], effects: ['SFX', 'Effects only'] };
 let soundMode = 'all';
 function setSoundMode(mode) {
@@ -707,8 +707,17 @@ function setSoundMode(mode) {
   btn.textContent = SOUND_LABEL[soundMode][0];
   btn.setAttribute('aria-label', SOUND_LABEL[soundMode][1] + ', tap to change');
 }
+let soundBefore = 'all'; // what unmuting returns to
 function toggleMute() {
-  setSoundMode({ all: 'silent', silent: 'effects', effects: 'all' }[muted ? 'silent' : soundMode]);
-  store.set('sound', soundMode);
+  if (!muted) soundBefore = soundMode === 'effects' ? 'effects' : 'all';
+  setSoundMode(muted ? soundBefore : 'silent');
+  store.set('sound', soundMode); store.set('soundBefore', soundBefore);
+  say(SOUND_LABEL[soundMode][1]); menuVersion++;
 }
-setSoundMode(store.get('sound'));
+function musicOn() { return !muted && soundMode !== 'effects'; }
+function toggleMusic() {
+  setSoundMode(musicOn() ? 'effects' : 'all');
+  store.set('sound', soundMode);
+  say(musicOn() ? 'Music on' : 'Music off'); menuVersion++;
+}
+setSoundMode(store.get('sound')); if (store.get('soundBefore') === 'effects') soundBefore = 'effects';

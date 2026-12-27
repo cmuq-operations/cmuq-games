@@ -45,6 +45,7 @@ let score = 0;
 let lives = 5;
 let camera = { x: 0 };
 let frameCount = 0;
+const INTRO_FRAMES = 210; // how long a boarding pass stays by itself
 let levelIntroTimer = 0;
 let usedPassNoPass = ROUTE.map(() => false); // track P/NP per level
 let bossDeathCount = 0; // deaths during current boss fight
@@ -59,7 +60,7 @@ const reducedMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: 
 // Input: `keys` holds the directions held down, `pressed` is what was newly pressed since the last update
 const keys = {};
 let pressed = {};
-const GAME_KEYS = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'KeyP', 'KeyS', 'KeyM', 'KeyL', 'KeyC', 'Escape'];
+const GAME_KEYS = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'KeyP', 'KeyS', 'KeyM', 'KeyN', 'KeyL', 'KeyC', 'KeyT', 'Escape'];
 
 // Up/W also jump and A/D also move
 const KEY_ALIAS = { ArrowUp: 'Space', KeyW: 'Space', KeyA: 'ArrowLeft', KeyD: 'ArrowRight' };
@@ -78,6 +79,7 @@ function syncHeld() {
 
 function pressKey(code) {
   if (code === 'KeyM') toggleMute();
+  else if (code === 'KeyN' && gameState !== 'title') toggleMusic(); // on the title, N is New game
   else if (code === 'Escape') setPaused(!paused);
   else pressed[code] = true;
 }
@@ -457,6 +459,7 @@ function updatePlayer() {
       } else if (lives <= 0) {
         gameState = 'gameover';
         menuLock = 40;
+        if (run) { run.over = true; if (currentLevel > 0) store.set('run', run); }
       } else if (checkpointAt >= 0) {
         placePlayer(checkpoints[checkpointAt]);
       } else {
@@ -549,7 +552,7 @@ function updatePlayer() {
 
   if (gameMode === 2) {
     // The shield keeps Scotty on screen, even over a pit
-    const y = Math.max(64, Math.min(player.y, LEVEL_H * T - player.h));
+    const y = Math.max(70, Math.min(player.y, LEVEL_H * T - player.h)); // high enough to pass over a platform in row 2
     if (y !== player.y) { player.y = y; player.vy = 0; }
   }
 
@@ -641,7 +644,8 @@ function startLevel(idx) {
   camera.x = 0;
   if (city().start) city().start();
   gameState = 'levelIntro';
-  levelIntroTimer = 150; // ~2.5 seconds
+  levelIntroTimer = INTRO_FRAMES;
+  menuLock = 45; // someone still hammering jump should see where they are going
   saveRun();
 }
 
@@ -813,7 +817,7 @@ function updateBoss() {
       }
       // Stomp boss (the Invincible shield hurts it on any contact)
       boss.hp--;
-      boss.hitFlash = gameMode === 2 ? 30 : 24;
+      boss.hitFlash = gameMode === 2 ? 48 : 24;
       player.vy = gameMode === 2 ? -6 : -12;
       boss.guard = city().boss.guard || 0;
       if (boss.hp > 0 && city().boss.stomped) city().boss.stomped(boss);
