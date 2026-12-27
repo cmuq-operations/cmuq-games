@@ -14,18 +14,58 @@
     min-height: 100vh;
     overflow: hidden;
   }
+  html, body { height: 100%; overscroll-behavior: none; }
+  body { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  /* Sized so the element box always matches the picture: pointer coordinates need no letterbox maths */
   canvas {
-    border: 2px solid #333;
-    image-rendering: pixelated;
-    image-rendering: crisp-edges;
+    display: block;
     width: 100vw;
-    height: 100vh;
-    object-fit: contain;
+    width: min(100vw, calc(100vh * 1600 / 960));
+    width: min(100vw, calc(100dvh * 1600 / 960));
+    aspect-ratio: 1600 / 960;
+  }
+  .pad { display: none; }
+  .touch .pad {
+    position: fixed; bottom: max(18px, env(safe-area-inset-bottom)); z-index: 1;
+    display: flex; gap: 10px;
+  }
+  .pad.move { left: max(12px, env(safe-area-inset-left)); }
+  .pad.act { right: max(12px, env(safe-area-inset-right)); }
+  .pad.sys { top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); bottom: auto !important; }
+  .pad button {
+    width: 68px; height: 68px; border-radius: 50%; border: 2px solid rgba(255,255,255,.7);
+    background: rgba(20,20,40,.55); color: #fff; font: bold 26px monospace; touch-action: none;
+  }
+  .pad.act button { width: 84px; height: 84px; font-size: 17px; background: rgba(196,18,48,.6); }
+  .pad.sys button { width: 48px; height: 48px; font-size: 11px; border-radius: 10px; }
+  .pad button.down { background: rgba(255,215,0,.75); color: #111; }
+  .touch:not(.ingame) .pad { display: none; }
+  .floatOnly { display: none; }
+  .float .floatOnly { display: inline-block; }
+  .hint { display: none; }
+  @media (orientation: landscape) and (max-height: 500px) {
+    .touch .pad.sys { flex-direction: column; }
+    .touch.float .pad.act { flex-direction: column-reverse; }
+    /* Leave side gutters on phones, so the buttons don't sit on top of Scotty */
+    .touch canvas { width: min(calc(100vw - 200px), calc(100dvh * 1600 / 960)); }
+  }
+  @media (orientation: portrait) {
+    .touch { align-items: flex-start; }
+    .touch canvas { margin-top: 64px; }
+    .touch .pad.move, .touch .pad.act { bottom: 16vh; }
+    .touch .hint {
+      display: block; position: fixed; left: 0; right: 0; bottom: 5vh; text-align: center;
+      color: #cfcfe6; font: 16px sans-serif; pointer-events: none;
+    }
   }
 </style>
 </head>
 <body>
-<canvas id="game"></canvas>
+<canvas id="game" role="img" aria-label="Scotty Run, a platform game. Arrow keys move, Space jumps, Escape pauses, M mutes. On the title screen, Left and Right choose Normal, Assist or Invincible mode.">Scotty Run needs a browser with canvas support.</canvas>
+<div class="pad sys"><button data-key="Escape" aria-label="Pause">II</button><button data-key="KeyM" id="muteBtn" aria-label="Mute sound">SND</button></div>
+<div class="pad move"><button data-key="ArrowLeft" aria-label="Move left">&#9664;&#xFE0E;</button><button data-key="ArrowRight" aria-label="Move right">&#9654;&#xFE0E;</button></div>
+<div class="hint">Turn your phone sideways for a bigger picture</div>
+<div class="pad act"><button data-key="ArrowDown" class="floatOnly" aria-label="Float down">DOWN</button><button data-key="Space" aria-label="Jump">JUMP</button></div>
 <script>
 // ============================================================
 // SCOTTY RUN — A CMU Global Platformer (4 Levels)
@@ -141,7 +181,7 @@ function loadLevel(idx) {
 // ============================================================
 // GAME STATE
 // ============================================================
-let gameState = 'title'; // title, levelIntro, playing, bossFight, bossDefeated, passNoPass, gameover, victory
+let gameState = 'title'; // title, levelIntro, playing, levelComplete, bossFight, bossDefeated, passNoPass, gameover, victory
 let score = 0;
 let lives = 5;
 let camera = { x: 0 };
@@ -150,104 +190,263 @@ let levelIntroTimer = 0;
 let usedPassNoPass = [false, false, false, false]; // track P/NP per level
 let bossDeathCount = 0; // deaths during current boss fight
 let gameMode = 0; // 0=Normal, 1=Assist (can't die), 2=Invincible (shield + float)
-let titleSelection = 0; // which mode is highlighted on title screen
-let screenShake = 0; // visual polish: shake frames remaining
-let screenShakeX = 0;
-let screenShakeY = 0;
+let screenShake = 0;
+let bossIntroTimer = 0;
+let menuLock = 0;    // frames during which menu screens ignore input, so mashing jump can't skip them
+let paused = false;
+let muted = false;
+const reducedMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// Input
+// Input: `keys` holds the directions held down, `pressed` is what was newly pressed since the last update
 const keys = {};
+let pressed = {};
+const GAME_KEYS = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyP', 'KeyS', 'KeyM', 'Escape'];
+
+// Up/W also jump and A/D also move
+const KEY_ALIAS = { ArrowUp: 'Space', KeyW: 'Space', KeyA: 'ArrowLeft', KeyD: 'ArrowRight' };
+
+const downKeys = new Set(); // physical keys currently down
+
+// Directions follow whatever is physically held: either key, or any finger on a button
+function syncHeld() {
+  const touching = Object.values(activeTouches);
+  keys.ArrowLeft = downKeys.has('ArrowLeft') || downKeys.has('KeyA') || touching.includes('ArrowLeft');
+  keys.ArrowRight = downKeys.has('ArrowRight') || downKeys.has('KeyD') || touching.includes('ArrowRight');
+  // Up and down only matter when floating in Invincible mode
+  keys.ArrowUp = downKeys.has('ArrowUp') || downKeys.has('KeyW') || downKeys.has('Space') || touching.includes('Space');
+  keys.ArrowDown = downKeys.has('ArrowDown') || downKeys.has('KeyS') || touching.includes('ArrowDown');
+}
+
+function pressKey(code) {
+  if (code === 'KeyM') toggleMute();
+  else if (code === 'Escape') setPaused(!paused);
+  else pressed[code] = true;
+}
+
+function isGameplay() {
+  return gameState === 'playing' || gameState === 'bossFight';
+}
+
+function setPaused(on) {
+  paused = on && (isGameplay() || gameState === 'levelIntro');
+  pressed = {};
+}
+
 window.addEventListener('keydown', e => {
-  keys[e.code] = true;
-  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyP'].includes(e.code)) {
-    e.preventDefault();
-  }
+  if (e.ctrlKey || e.metaKey || e.altKey) return; // leave browser shortcuts alone
+  if (!GAME_KEYS.includes(e.code) && !KEY_ALIAS[e.code]) return;
+  e.preventDefault();
+  if (e.repeat) return;
+  downKeys.add(e.code);
+  syncHeld();
+  pressKey((isGameplay() && !paused && KEY_ALIAS[e.code]) || e.code);
+  initAudio();
 });
-window.addEventListener('keyup', e => { keys[e.code] = false; });
+window.addEventListener('keyup', e => {
+  downKeys.delete(e.code);
+  syncHeld();
+});
+
+// Leaving the window never delivers keyup, so let go of everything and pause
+function onLeave() {
+  downKeys.clear();
+  for (const id in activeTouches) delete activeTouches[id];
+  syncTouchButtons();
+  setPaused(true);
+}
+window.addEventListener('blur', onLeave);
+document.addEventListener('visibilitychange', () => { if (document.hidden) onLeave(); });
 
 // ============================================================
-// SOUND EFFECTS (Web Audio API)
+// AUDIO — Web Audio API synthesized sounds
 // ============================================================
 let audioCtx = null;
 function initAudio() {
-  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!audioCtx && AC) audioCtx = new AC();
+    if (audioCtx && audioCtx.state !== 'running') audioCtx.resume().catch(() => {});
+  } catch (err) {
+    audioCtx = null; // no sound available: the game still plays
+  }
 }
-
+function toggleMute() {
+  muted = !muted;
+  document.getElementById('muteBtn').textContent = muted ? 'MUTE' : 'SND';
+}
 function playSound(type) {
-  if (!audioCtx) return;
-  const now = audioCtx.currentTime;
+  if (!audioCtx || muted) return;
+  const t = audioCtx.currentTime;
   const g = audioCtx.createGain();
   g.connect(audioCtx.destination);
 
   if (type === 'jump') {
     const o = audioCtx.createOscillator();
     o.type = 'sine';
-    o.frequency.setValueAtTime(300, now);
-    o.frequency.linearRampToValueAtTime(500, now + 0.1);
-    g.gain.setValueAtTime(0.15, now);
-    g.gain.linearRampToValueAtTime(0, now + 0.1);
-    o.connect(g); o.start(now); o.stop(now + 0.1);
-  } else if (type === 'doublejump') {
+    o.frequency.setValueAtTime(200, t);
+    o.frequency.linearRampToValueAtTime(400, t + 0.1);
+    g.gain.setValueAtTime(0.15, t);
+    g.gain.linearRampToValueAtTime(0, t + 0.1);
+    o.connect(g); o.start(t); o.stop(t + 0.1);
+  } else if (type === 'doubleJump') {
     const o = audioCtx.createOscillator();
     o.type = 'sine';
-    o.frequency.setValueAtTime(500, now);
-    o.frequency.linearRampToValueAtTime(800, now + 0.08);
-    g.gain.setValueAtTime(0.12, now);
-    g.gain.linearRampToValueAtTime(0, now + 0.08);
-    o.connect(g); o.start(now); o.stop(now + 0.08);
+    o.frequency.setValueAtTime(400, t);
+    o.frequency.linearRampToValueAtTime(600, t + 0.08);
+    g.gain.setValueAtTime(0.15, t);
+    g.gain.linearRampToValueAtTime(0, t + 0.08);
+    o.connect(g); o.start(t); o.stop(t + 0.08);
   } else if (type === 'coin') {
     const o = audioCtx.createOscillator();
     o.type = 'sine';
-    o.frequency.setValueAtTime(880, now);
-    o.frequency.setValueAtTime(1100, now + 0.07);
-    g.gain.setValueAtTime(0.15, now);
-    g.gain.linearRampToValueAtTime(0, now + 0.15);
-    o.connect(g); o.start(now); o.stop(now + 0.15);
-  } else if (type === 'health') {
+    o.frequency.setValueAtTime(800, t);
+    o.frequency.linearRampToValueAtTime(1200, t + 0.08);
+    o.frequency.linearRampToValueAtTime(800, t + 0.15);
+    g.gain.setValueAtTime(0.12, t);
+    g.gain.linearRampToValueAtTime(0, t + 0.15);
+    o.connect(g); o.start(t); o.stop(t + 0.15);
+  } else if (type === 'shield') {
     const o = audioCtx.createOscillator();
     o.type = 'sine';
-    o.frequency.setValueAtTime(400, now);
-    o.frequency.linearRampToValueAtTime(900, now + 0.3);
-    g.gain.setValueAtTime(0.15, now);
-    g.gain.linearRampToValueAtTime(0, now + 0.3);
-    o.connect(g); o.start(now); o.stop(now + 0.3);
+    o.frequency.setValueAtTime(300, t);
+    o.frequency.linearRampToValueAtTime(800, t + 0.3);
+    g.gain.setValueAtTime(0.15, t);
+    g.gain.linearRampToValueAtTime(0, t + 0.3);
+    o.connect(g); o.start(t); o.stop(t + 0.3);
   } else if (type === 'stomp') {
     const o = audioCtx.createOscillator();
     o.type = 'square';
-    o.frequency.setValueAtTime(150, now);
-    o.frequency.linearRampToValueAtTime(50, now + 0.1);
-    g.gain.setValueAtTime(0.2, now);
-    g.gain.linearRampToValueAtTime(0, now + 0.1);
-    o.connect(g); o.start(now); o.stop(now + 0.1);
+    o.frequency.setValueAtTime(100, t);
+    o.frequency.linearRampToValueAtTime(50, t + 0.1);
+    g.gain.setValueAtTime(0.2, t);
+    g.gain.linearRampToValueAtTime(0, t + 0.1);
+    o.connect(g); o.start(t); o.stop(t + 0.1);
   } else if (type === 'hit') {
     const o = audioCtx.createOscillator();
     o.type = 'sawtooth';
-    o.frequency.setValueAtTime(100, now);
-    o.frequency.linearRampToValueAtTime(60, now + 0.2);
-    g.gain.setValueAtTime(0.15, now);
-    g.gain.linearRampToValueAtTime(0, now + 0.2);
-    o.connect(g); o.start(now); o.stop(now + 0.2);
-  } else if (type === 'bossstomp') {
+    o.frequency.setValueAtTime(80, t);
+    g.gain.setValueAtTime(0.18, t);
+    g.gain.linearRampToValueAtTime(0, t + 0.2);
+    o.connect(g); o.start(t); o.stop(t + 0.2);
+  } else if (type === 'bossHit') {
     const o = audioCtx.createOscillator();
     o.type = 'square';
-    o.frequency.setValueAtTime(200, now);
-    o.frequency.linearRampToValueAtTime(40, now + 0.2);
-    g.gain.setValueAtTime(0.25, now);
-    g.gain.linearRampToValueAtTime(0, now + 0.2);
-    o.connect(g); o.start(now); o.stop(now + 0.2);
-  } else if (type === 'bossdefeat') {
-    [523, 659, 784, 1047].forEach((freq, i) => {
+    o.frequency.setValueAtTime(150, t);
+    o.frequency.linearRampToValueAtTime(50, t + 0.15);
+    g.gain.setValueAtTime(0.22, t);
+    g.gain.linearRampToValueAtTime(0, t + 0.15);
+    o.connect(g); o.start(t); o.stop(t + 0.15);
+  } else if (type === 'bossDefeat') {
+    // C-E-G-C triumphant arpeggio
+    const notes = [261.6, 329.6, 392, 523.3];
+    notes.forEach((freq, i) => {
       const o = audioCtx.createOscillator();
-      const gn = audioCtx.createGain();
+      const ng = audioCtx.createGain();
       o.type = 'sine';
-      o.frequency.setValueAtTime(freq, now + i * 0.12);
-      gn.gain.setValueAtTime(0.15, now + i * 0.12);
-      gn.gain.linearRampToValueAtTime(0, now + i * 0.12 + 0.15);
-      o.connect(gn); gn.connect(audioCtx.destination);
-      o.start(now + i * 0.12); o.stop(now + i * 0.12 + 0.15);
+      o.frequency.setValueAtTime(freq, t + i * 0.12);
+      ng.gain.setValueAtTime(0.15, t + i * 0.12);
+      ng.gain.linearRampToValueAtTime(0, t + i * 0.12 + 0.2);
+      o.connect(ng); ng.connect(audioCtx.destination);
+      o.start(t + i * 0.12); o.stop(t + i * 0.12 + 0.2);
     });
   }
 }
+
+// ============================================================
+// MOBILE TOUCH CONTROLS
+// In play, fingers drive the on-screen buttons (sliding between them works).
+// On every other screen, tapping the canvas picks the option under the finger.
+// ============================================================
+const activeTouches = {}; // touch id -> key code it is holding, or null
+
+function syncTouchButtons() {
+  syncHeld();
+  const held = Object.values(activeTouches);
+  for (const b of document.querySelectorAll('.pad button')) {
+    b.classList.toggle('down', held.includes(b.dataset.key));
+  }
+}
+
+function setTouchKey(id, code) {
+  const prev = activeTouches[id];
+  if (prev === code) return;
+  activeTouches[id] = code;
+  if (code) pressKey(code);
+}
+
+function buttonAt(touch) {
+  const el = document.elementFromPoint(touch.clientX, touch.clientY);
+  const btn = el && el.closest('.pad button');
+  return btn ? btn.dataset.key : null;
+}
+
+function tapScreen(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  const x = (clientX - rect.left) * (W / rect.width);
+  const y = (clientY - rect.top) * (H / rect.height);
+  if (paused) {
+    pressed.Space = true;
+  } else if (gameState === 'title' && y > modeBoxTop() - 15 && y < modeBoxTop() + modeBoxHeight() + 15 && Math.abs(x - W / 2) < 480) {
+    gameMode = Math.max(0, Math.min(2, Math.floor((x - (W / 2 - 480)) / 320)));
+  } else if (gameState === 'passNoPass') {
+    if (y < H / 2 - 60 || y > H / 2 + 180 || Math.abs(x - W / 2) > 490) return; // must tap one of the two boxes
+    pressed[x < W / 2 ? 'Space' : 'KeyP'] = true;
+  } else if (!isGameplay()) {
+    pressed.Space = true;
+  }
+}
+
+if (window.matchMedia && matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
+
+window.addEventListener('touchstart', e => {
+  e.preventDefault();
+  document.body.classList.add('touch');
+  for (const t of e.changedTouches) {
+    const code = buttonAt(t);
+    if (code) setTouchKey(t.identifier, code);
+    else {
+      activeTouches[t.identifier] = null;
+      tapScreen(t.clientX, t.clientY);
+    }
+  }
+  syncTouchButtons();
+  initAudio();
+}, { passive: false });
+
+window.addEventListener('touchmove', e => {
+  e.preventDefault();
+  for (const t of e.changedTouches) {
+    const code = buttonAt(t);
+    // Pause and mute only react to a fresh tap, not to a finger sliding over them
+    setTouchKey(t.identifier, code === 'Escape' || code === 'KeyM' ? null : code);
+  }
+  syncTouchButtons();
+}, { passive: false });
+
+function endTouch(e) {
+  e.preventDefault();
+  for (const t of e.changedTouches) {
+    setTouchKey(t.identifier, null);
+    delete activeTouches[t.identifier];
+  }
+  syncTouchButtons();
+  initAudio(); // iOS only unlocks sound on touchend
+}
+window.addEventListener('touchend', endTouch, { passive: false });
+window.addEventListener('touchcancel', endTouch, { passive: false });
+
+// Mouse or trackpad: same buttons, same menus
+window.addEventListener('mousedown', e => {
+  if (e.button !== 0) return;
+  const code = buttonAt(e);
+  if (code) { setTouchKey('mouse', code); syncTouchButtons(); }
+  else if (e.target === canvas) tapScreen(e.clientX, e.clientY);
+  initAudio();
+});
+window.addEventListener('mouseup', () => {
+  delete activeTouches.mouse;
+  syncTouchButtons();
+});
 
 // ============================================================
 // PLAYER
@@ -265,7 +464,8 @@ const player = {
   deadTimer: 0,
   jumps: 0,
   maxJumps: 2,
-  jumpPressed: false,
+  jumpBuffer: 0,      // frames left in which an early jump press still counts
+  safeX: 128, safeY: 0, // last solid footing, for Assist Mode rescues
 };
 
 function resetPlayer() {
@@ -279,7 +479,34 @@ function resetPlayer() {
   player.dead = false;
   player.deadTimer = 0;
   player.jumps = 0;
-  player.jumpPressed = false;
+  player.jumpBuffer = 0;
+  player.safeX = player.x;
+  player.safeY = player.y;
+}
+
+// Nearest column at or left of `c` with two tiles of open, solid ground to stand on
+function findGround(c) {
+  const open = i => level[13][i] === 1 && level[12][i] === 0 && level[11][i] === 0;
+  while (c > 2 && !(open(c) && open(c + 1))) c--;
+  return c;
+}
+
+function placePlayer(col) {
+  resetPlayer();
+  player.x = col * T;
+  player.y = 13 * T - player.h;
+  player.safeX = player.x;
+  player.safeY = player.y;
+  player.invincible = 120;
+}
+
+// After a boss-fight death, return to the arena instead of the far end of the level
+function respawnInArena() {
+  placePlayer(findGround(Math.floor(boss.startX / T) - 5));
+  // Clear the landing spot, so nothing walks into you as the grace period ends
+  for (const e of enemies) if (Math.abs(e.x - player.x) < 200) e.alive = false;
+  bossProjectiles = [];
+  camera.x = Math.max(0, Math.min(player.x - W / 3, LEVEL_W * T - W));
 }
 
 // ============================================================
@@ -290,6 +517,9 @@ let enemies = [];
 let healthPickups = [];
 let particles = [];
 let goalX = 0;
+let checkpointCol = 0;
+let checkpointReached = false;
+let assistBossHits = 0; // Assist Mode can't die, so hits decide when to offer Pass/No-Pass
 
 // Boss state
 let boss = null;
@@ -313,16 +543,22 @@ function initEntities() {
         healthPickups.push({ x: c * T + 8, y: r * T + 8, w: 48, h: 48, collected: false, bobOffset: Math.random() * Math.PI * 2 });
         level[r][c] = 0;
       } else if (tile === 4) {
+        // Some level data puts enemies over a pit or on a sliver of ground:
+        // move those to the nearest spot with room to walk
+        const roomy = i => [i - 1, i, i + 1].every(k => groundBelow(k * T + T / 2, r * T));
+        let ec = c;
+        for (let d = 1; !roomy(ec) && d < LEVEL_W; d++) ec = roomy(c - d) ? c - d : c + d;
         enemies.push({
-          x: c * T, y: r * T + 8, w: 56, h: 56,
+          x: ec * T + 4, y: r * T + 8, w: 56, h: 56,
           vx: (Math.random() > 0.5 ? -1 : 1) * (2 + currentLevel * 0.5 + Math.random()),
           alive: true,
           type: enemies.length % 2 === 0 ? 'deadline' : 'profRedPen',
           animTimer: Math.random() * 100,
-          startX: c * T,
+          startX: ec * T,
           patrol: 160 + currentLevel * 20,
           jumpTimer: Math.floor(Math.random() * 120),
           vy: 0,
+          onGround: false,
         });
         level[r][c] = 0;
       } else if (tile === 5) {
@@ -337,8 +573,8 @@ function spawnBoss() {
   const info = levelInfo[currentLevel];
   if (!info.boss) return;
   boss = {
-    x: goalX - 120,
-    y: 12 * T - 88,
+    x: goalX - 440, // far side of the arena, so the fight never opens on top of the player
+    y: 13 * T - 88,
     w: 80, h: 88,
     vx: 2 + currentLevel * 0.5,
     hp: info.bossHP,
@@ -377,6 +613,12 @@ function isSolid(px, py) {
   return t === 1 || t === 2;
 }
 
+// Is there anything to land on in the column under this point?
+function groundBelow(px, py) {
+  for (let y = py; y < LEVEL_H * T; y += T) if (isSolid(px, y)) return true;
+  return isSolid(px, LEVEL_H * T - 1);
+}
+
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 }
@@ -387,25 +629,23 @@ function updatePlayer() {
     player.vy += GRAVITY;
     player.y += player.vy;
     if (player.deadTimer > 60) {
-      lives--;
-      if (lives <= 0) {
-        if (gameState === 'bossFight') {
-          // Offer Pass/No-Pass option instead of game over
-          bossDeathCount++;
-          lives = 1; // give them a life back for the prompt
+      lives = Math.max(lives - (player.lifeTaken ? 0 : 1), 0);
+      player.lifeTaken = false;
+      if (gameState === 'bossFight') {
+        bossDeathCount++;
+        respawnInArena();
+        // Out of lives, or 2 deaths on this boss: offer Pass/No-Pass instead of game over
+        if (lives <= 0 || bossDeathCount >= 2) {
+          lives = Math.max(lives, 1);
           gameState = 'passNoPass';
-          resetPlayer();
-        } else {
-          gameState = 'gameover';
+          menuLock = 40;
         }
+      } else if (lives <= 0) {
+        gameState = 'gameover';
+        menuLock = 40;
+      } else if (checkpointReached) {
+        placePlayer(checkpointCol);
       } else {
-        if (gameState === 'bossFight') {
-          bossDeathCount++;
-          // After 2 deaths on a boss, offer P/NP
-          if (bossDeathCount >= 2) {
-            gameState = 'passNoPass';
-          }
-        }
         resetPlayer();
       }
     }
@@ -425,23 +665,22 @@ function updatePlayer() {
   }
 
   // Jump (double jump)
-  if (keys['Space'] && !player.jumpPressed) {
-    if (player.jumps < player.maxJumps) {
-      player.vy = player.jumps === 0 ? JUMP_FORCE : JUMP_FORCE * 0.9;
-      playSound(player.jumps === 0 ? 'jump' : 'doublejump');
-      player.jumps++;
-      player.onGround = false;
-      player.jumpPressed = true;
-    }
+  if (pressed.Space) player.jumpBuffer = 8;
+  else if (player.jumpBuffer > 0) player.jumpBuffer--;
+  if (gameMode !== 2 && player.jumpBuffer > 0 && player.jumps < player.maxJumps) {
+    player.vy = player.jumps === 0 ? JUMP_FORCE : JUMP_FORCE * 0.9;
+    playSound(player.jumps === 0 ? 'jump' : 'doubleJump');
+    player.jumps++;
+    player.onGround = false;
+    player.jumpBuffer = 0;
   }
-  if (!keys['Space']) player.jumpPressed = false;
 
-  // Gravity — invincible mode: float (up/down controls)
+  // Gravity
   if (gameMode === 2) {
-    if (keys['ArrowUp']) player.vy = -MOVE_SPEED;
-    else if (keys['ArrowDown']) player.vy = MOVE_SPEED;
-    else player.vy *= 0.8;
-    if (Math.abs(player.vy) < 0.1) player.vy = 0;
+    // Invincible: float with up/down
+    if (keys.ArrowUp) player.vy = -MOVE_SPEED;
+    else if (keys.ArrowDown) player.vy = MOVE_SPEED;
+    else player.vy = Math.abs(player.vy) < 0.1 ? 0 : player.vy * 0.8;
   } else {
     player.vy += GRAVITY;
     if (player.vy > MAX_FALL) player.vy = MAX_FALL;
@@ -476,6 +715,10 @@ function updatePlayer() {
       player.vy = 0;
       player.onGround = true;
       player.jumps = 0;
+      if (isSolid(player.x + 2, player.y + player.h + 2) && isSolid(player.x + player.w - 2, player.y + player.h + 2)) {
+        player.safeX = player.x;
+        player.safeY = player.y;
+      }
     }
   } else if (player.vy < 0) {
     if (isSolid(player.x + 2, player.y) || isSolid(player.x + player.w - 2, player.y)) {
@@ -484,18 +727,30 @@ function updatePlayer() {
     }
   }
 
+  if (gameMode === 2) {
+    // The shield keeps Scotty on screen, even over a pit
+    const y = Math.max(64, Math.min(player.y, LEVEL_H * T - player.h));
+    if (y !== player.y) { player.y = y; player.vy = 0; }
+  }
+
   // Fall off screen
   if (player.y > LEVEL_H * T + 50) {
-    if (gameMode === 2) {
-      player.y = LEVEL_H * T - 50; // bounce back up
-      player.vy = -5;
+    if (gameMode === 1) {
+      player.x = player.safeX;
+      player.y = player.safeY;
+      player.vx = 0;
+      player.vy = 0;
+      player.jumps = 0;
+      player.invincible = 90;
+      playSound('hit');
+      noteAssistSetback();
     } else {
       player.dead = true;
-      player.deadTimer = 30;
+      player.deadTimer = 0;
+      player.vy = -17; // pop back into view so the fall reads as a death
+      playSound('hit');
     }
   }
-  // Keep invincible player on screen vertically
-  if (gameMode === 2 && player.y < 0) { player.y = 0; player.vy = 0; }
 
   // Invincibility countdown
   if (player.invincible > 0) player.invincible--;
@@ -512,17 +767,25 @@ function updatePlayer() {
     player.animTimer = 0;
   }
 
+  if (!checkpointReached && gameState === 'playing' && player.onGround && player.x > checkpointCol * T) {
+    checkpointReached = true;
+    playSound('shield');
+    spawnParticles(checkpointCol * T + 20, 11 * T, '#FFD700', 14);
+  }
+
   // Check goal — in playing mode, reaching goal triggers next level or boss
   if (gameState === 'playing' && player.x + player.w / 2 > goalX && goalX > 0) {
     if (levelInfo[currentLevel].boss) {
-      // Start boss fight with dramatic entrance
-      gameState = 'bossEntrance';
+      // Start boss fight
+      gameState = 'bossFight';
       bossDeathCount = 0;
-      levelIntroTimer = 90; // 1.5 second entrance
+      assistBossHits = 0;
       spawnBoss();
+      bossIntroTimer = 60;
     } else {
-      // No boss — advance level
-      advanceLevel();
+      gameState = 'levelComplete';
+      levelIntroTimer = 130;
+      playSound('bossDefeat');
     }
   }
 }
@@ -530,6 +793,7 @@ function updatePlayer() {
 function advanceLevel() {
   if (currentLevel >= 3) {
     gameState = 'victory';
+    menuLock = 90; // so tapping jump can't skip the grade
   } else {
     currentLevel++;
     startLevel(currentLevel);
@@ -540,6 +804,8 @@ function startLevel(idx) {
   loadLevel(idx);
   initEntities();
   resetPlayer();
+  checkpointCol = findGround(Math.floor(LEVEL_W / 2));
+  checkpointReached = false;
   camera.x = 0;
   gameState = 'levelIntro';
   levelIntroTimer = 150; // ~2.5 seconds
@@ -552,25 +818,30 @@ function updateEnemies() {
   for (const e of enemies) {
     if (!e.alive) continue;
 
-    // Horizontal movement
-    e.x += e.vx;
-    if (e.x < e.startX - e.patrol || e.x > e.startX + e.patrol) {
-      e.vx *= -1;
+    // Squish animation countdown
+    if (e.squishTimer > 0) {
+      e.squishTimer--;
+      if (e.squishTimer <= 0) e.alive = false;
+      continue;
     }
 
-    const nextX = e.x + (e.vx > 0 ? e.w : 0);
-    if (isSolid(nextX, e.y + e.h - 2)) {
-      e.vx *= -1;
-    }
-    const footX = e.vx > 0 ? e.x + e.w + 2 : e.x - 2;
-    if (!isSolid(footX, e.y + e.h + 2) && e.vy === 0) {
-      e.vx *= -1;
+    // Horizontal movement
+    e.x += e.vx;
+    if (e.x < e.startX - e.patrol) e.vx = Math.abs(e.vx);
+    else if (e.x > e.startX + e.patrol) e.vx = -Math.abs(e.vx);
+
+    // Turn around at walls and pit edges, on foot or in mid-hop
+    const dir = Math.sign(e.vx);
+    const front = dir > 0 ? e.x + e.w : e.x;
+    if ((e.onGround && isSolid(front, e.y + e.h - 4)) || !groundBelow(front, e.y + e.h + 2)) {
+      e.x -= e.vx;
+      e.vx = -e.vx;
     }
 
     // Vertical — jumping enemies (deadline clocks hop around)
     if (e.type === 'deadline') {
       e.jumpTimer--;
-      if (e.jumpTimer <= 0 && e.vy === 0) {
+      if (e.jumpTimer <= 0 && e.onGround) {
         e.vy = -8;
         e.jumpTimer = 80 + Math.floor(Math.random() * 60);
       }
@@ -578,59 +849,63 @@ function updateEnemies() {
     // Gravity for enemies
     e.vy = (e.vy || 0) + 0.4;
     if (e.vy > 8) e.vy = 8;
+    const feetBefore = e.y + e.h;
     e.y += e.vy;
+    e.onGround = false;
     // Land on ground
-    if (isSolid(e.x + e.w / 2, e.y + e.h + 1)) {
-      e.y = Math.floor((e.y + e.h) / T) * T - e.h;
+    const top = Math.floor((e.y + e.h) / T) * T;
+    if (e.vy > 0 && feetBefore <= top && (isSolid(e.x + 4, e.y + e.h) || isSolid(e.x + e.w - 4, e.y + e.h))) {
+      e.y = top - e.h;
       e.vy = 0;
+      e.onGround = true;
     }
     // Fall off check
     if (e.y > LEVEL_H * T + 100) { e.alive = false; continue; }
 
     e.animTimer++;
 
-    if (player.dead || player.invincible > 0) continue;
+    if (player.dead) continue;
     if (rectsOverlap(player, e)) {
-      if (gameMode === 2) {
-        // Invincible shield destroys enemies on contact
-        e.alive = false;
-        e.squish = 5;
+      if (gameMode === 2 || (player.vy > 0 && player.y + player.h - 16 < e.y + e.h / 2)) {
+        e.squishTimer = 8;
+        if (gameMode !== 2) player.vy = -10;
         score += 200;
         playSound('stomp');
-        spawnParticles(e.x + e.w / 2, e.y + e.h / 2, '#4af', 8);
-        continue;
-      }
-      if (player.vy > 0 && player.y + player.h - 16 < e.y + e.h / 2) {
-        e.alive = false;
-        e.squish = 5; // squish animation frames
-        player.vy = -10;
-        score += 200;
-        playSound('stomp');
-        screenShake = 3;
-        spawnParticles(e.x + e.w / 2, e.y + e.h / 2, '#ff4444', 8);
-      } else {
+        spawnParticles(e.x + e.w / 2, e.y + e.h / 2, gameMode === 2 ? '#4af' : '#ff4444', 8);
+      } else if (player.invincible <= 0) {
         playerHit();
       }
     }
   }
 }
 
+// In Assist Mode, every 8th hit or fall in a boss fight offers a way past the boss
+function noteAssistSetback() {
+  if (gameState !== 'bossFight') return;
+  assistBossHits++;
+  if (assistBossHits % 8 === 0) {
+    gameState = 'passNoPass';
+    menuLock = 40;
+  }
+}
+
 function playerHit() {
-  if (gameMode === 2) return; // Invincible mode: no effect at all
+  if (gameMode === 2) return; // the shield absorbs everything
+  playSound('hit');
+  screenShake = reducedMotion ? 0 : 6;
   player.invincible = 90;
   player.vy = -8;
   player.vx = player.facing * -5;
-  screenShake = 6;
-  playSound('hit');
   if (gameMode === 1) {
-    // Assist: knockback and flash but no damage
-    spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#ffffff', 5);
-    return;
-  }
-  lives--;
-  if (lives <= 0) {
-    player.dead = true;
-    player.vy = -12;
+    noteAssistSetback();
+  } else {
+    lives--;
+    if (lives <= 0) {
+      player.dead = true;
+      player.deadTimer = 0;
+      player.lifeTaken = true;
+      player.vy = -12;
+    }
   }
   spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#ffffff', 5);
 }
@@ -646,15 +921,19 @@ function updateBoss() {
 
   // Movement — pace back and forth
   boss.x += boss.vx;
-  if (boss.x < boss.startX - boss.patrol || boss.x > boss.startX + boss.patrol) {
-    boss.vx *= -1;
-  }
+  if (boss.x < boss.startX - boss.patrol) boss.vx = Math.abs(boss.vx);
+  else if (boss.x > boss.startX + boss.patrol) boss.vx = -Math.abs(boss.vx);
 
   // Attack — throw projectiles
   boss.attackTimer++;
   if (boss.attackTimer >= boss.attackCooldown) {
-    boss.attackTimer = 0;
-    fireBossProjectile();
+    // Hold fire at close range: a point-blank shot lands before anyone could react
+    if (Math.abs((player.x + player.w / 2) - (boss.x + boss.w / 2)) < 250) {
+      boss.attackTimer = boss.attackCooldown;
+    } else {
+      boss.attackTimer = 0;
+      fireBossProjectile();
+    }
   }
 
   // Enrage at low HP — faster movement and attacks
@@ -665,51 +944,29 @@ function updateBoss() {
   }
 
   // Collision with player
-  if (!player.dead && rectsOverlap(player, boss)) {
-    if (gameMode === 2) {
-      // Invincible mode: any contact damages boss (with cooldown via hitFlash)
-      if (boss.hitFlash <= 0) {
-        boss.hp--;
-        boss.hitFlash = 30;
-        player.vy = -6;
-        score += 500;
-        playSound('bossstomp');
-        screenShake = 8;
-        spawnParticles(boss.x + boss.w / 2, boss.y + 10, '#FFD700', 10);
-        if (boss.hp <= 0) {
-          boss.alive = false;
-          score += 2000;
-          playSound('bossdefeat');
-          screenShake = 15;
-          spawnParticles(boss.x + boss.w / 2, boss.y + boss.h / 2, '#C41230', 20);
-          spawnParticles(boss.x + boss.w / 2, boss.y + boss.h / 2, '#FFD700', 20);
-          gameState = 'bossDefeated';
-          levelIntroTimer = 180;
-        }
+  // hitFlash doubles as a grace period, so bouncing off the boss never counts as being hit
+  if (!player.dead && boss.hitFlash <= 0 && rectsOverlap(player, boss)) {
+    if (gameMode === 2 || (player.vy > 0 && player.y + player.h - 16 < boss.y + boss.h / 2)) {
+      // Stomp boss (the Invincible shield hurts it on any contact)
+      boss.hp--;
+      boss.hitFlash = gameMode === 2 ? 30 : 24;
+      player.vy = gameMode === 2 ? -6 : -12;
+      score += 500;
+      playSound('bossHit');
+      screenShake = reducedMotion ? 0 : 8;
+      spawnParticles(boss.x + boss.w / 2, boss.y + 10, '#FFD700', 10);
+      if (boss.hp <= 0) {
+        boss.alive = false;
+        score += 2000;
+        playSound('bossDefeat');
+        spawnParticles(boss.x + boss.w / 2, boss.y + boss.h / 2, '#C41230', 20);
+        spawnParticles(boss.x + boss.w / 2, boss.y + boss.h / 2, '#FFD700', 20);
+        gameState = 'bossDefeated';
+        levelIntroTimer = 180;
+        bossProjectiles = [];
       }
     } else if (player.invincible <= 0) {
-      if (player.vy > 0 && player.y + player.h - 16 < boss.y + boss.h / 2) {
-        // Stomp boss
-        boss.hp--;
-        boss.hitFlash = 15;
-        player.vy = -12;
-        score += 500;
-        playSound('bossstomp');
-        screenShake = 8;
-        spawnParticles(boss.x + boss.w / 2, boss.y + 10, '#FFD700', 10);
-        if (boss.hp <= 0) {
-          boss.alive = false;
-          score += 2000;
-          playSound('bossdefeat');
-          screenShake = 15;
-          spawnParticles(boss.x + boss.w / 2, boss.y + boss.h / 2, '#C41230', 20);
-          spawnParticles(boss.x + boss.w / 2, boss.y + boss.h / 2, '#FFD700', 20);
-          gameState = 'bossDefeated';
-          levelIntroTimer = 180;
-        }
-      } else {
-        playerHit();
-      }
+      playerHit();
     }
   }
 }
@@ -772,6 +1029,8 @@ function updateCollectibles() {
       score += 100;
       playSound('coin');
       spawnParticles(c.x + c.w / 2, c.y + c.h / 2, '#FFD700', 6);
+      // Expanding ring effect
+      particles.push({ x: c.x + c.w / 2, y: c.y + c.h / 2, vx: 0, vy: 0, life: 30, color: '#FFD700', size: 0, ring: true });
     }
   }
 }
@@ -784,7 +1043,7 @@ function updateHealthPickups() {
       h.collected = true;
       lives = Math.min(lives + 2, 7);
       score += 250;
-      playSound('health');
+      playSound('shield');
       spawnParticles(h.x + h.w / 2, h.y + h.h / 2, '#C41230', 10);
       spawnParticles(h.x + h.w / 2, h.y + h.h / 2, '#FFD700', 10);
     }
@@ -804,12 +1063,25 @@ function spawnParticles(x, y, color, count) {
   }
 }
 
+// Fireworks for finishing a level
+function updateFireworks() {
+  if (frameCount % 14 !== 0) return;
+  const colors = ['#C41230', '#FFD700', '#ffffff', '#4fc3f7', '#00e676'];
+  const x = camera.x + W * (0.15 + Math.random() * 0.7);
+  const y = H * (0.12 + Math.random() * 0.4);
+  const color = colors[Math.floor(Math.random() * colors.length)];
+  for (let i = 0; i < 28; i++) {
+    const a = (i / 28) * Math.PI * 2, v = 3 + Math.random() * 3;
+    particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 35 + Math.random() * 15, color, size: 6 });
+  }
+}
+
 function updateParticles() {
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
     p.x += p.vx;
     p.y += p.vy;
-    p.vy += 0.1;
+    if (!p.ring) p.vy += 0.1;
     p.life--;
     if (p.life <= 0) particles.splice(i, 1);
   }
@@ -829,10 +1101,11 @@ function updateCamera() {
 // DRAWING — SCOTTY
 // ============================================================
 function drawScotty(x, y, facing, animFrame, invincible) {
-  if (invincible > 0 && Math.floor(invincible / 4) % 2 === 0) return;
+  if (!player.dead && invincible > 0 && Math.floor(invincible / 4) % 2 === 0) return;
 
   ctx.save();
   ctx.translate(x + 24, y + 28);
+  if (player.dead) ctx.rotate(player.deadTimer * 0.15 * facing);
   ctx.scale(facing * 2, 2);
   ctx.translate(-12, -14);
 
@@ -891,15 +1164,15 @@ function drawScotty(x, y, facing, animFrame, invincible) {
 
   // === SNOUT — long scottie snout ===
   ctx.fillStyle = '#1a1a1a';
-  ctx.fillRect(10, 3, 6, 7);
+  ctx.fillRect(25, 3, 7, 6);
   // Beard (scottie characteristic)
   ctx.fillStyle = '#2a2a2a';
-  ctx.fillRect(10, 7, 6, 4);
-  ctx.fillRect(9, 8, 3, 3);
+  ctx.fillRect(24, 8, 7, 4);
+  ctx.fillRect(25, 11, 4, 2);
 
   // === NOSE ===
-  ctx.fillStyle = '#333';
-  ctx.fillRect(9, 3, 3, 3);
+  ctx.fillStyle = '#555';
+  ctx.fillRect(31, 2, 3, 3);
 
   // === EYES — bright and alert ===
   ctx.fillStyle = '#fff';
@@ -947,6 +1220,11 @@ function drawScottyHead(x, y, size) {
   const s = size / 16;
   ctx.save();
   ctx.translate(x, y);
+  // Light disc so the black dog shows up on the dark bar
+  ctx.fillStyle = '#f0e6d0';
+  ctx.beginPath();
+  ctx.arc(size * 0.6, size * 0.5, size * 0.78, 0, Math.PI * 2);
+  ctx.fill();
   ctx.scale(s, s);
   // Head
   ctx.fillStyle = '#1a1a1a';
@@ -959,12 +1237,12 @@ function drawScottyHead(x, y, size) {
   ctx.fillRect(1, 0, 2, 2);
   // Snout
   ctx.fillStyle = '#1a1a1a';
-  ctx.fillRect(-2, 6, 5, 6);
+  ctx.fillRect(15, 6, 6, 5);
   ctx.fillStyle = '#2a2a2a';
-  ctx.fillRect(-2, 9, 5, 4);
+  ctx.fillRect(14, 10, 6, 4);
   // Nose
   ctx.fillStyle = '#333';
-  ctx.fillRect(-3, 6, 3, 3);
+  ctx.fillRect(20, 5, 3, 3);
   // Eye
   ctx.fillStyle = '#fff';
   ctx.fillRect(7, 4, 5, 5);
@@ -977,7 +1255,6 @@ function drawScottyHead(x, y, size) {
   ctx.fillRect(2, 14, 14, 3);
   ctx.fillStyle = '#2d6b2d';
   ctx.fillRect(5, 14, 2, 3);
-  ctx.fillStyle = '#2d6b2d';
   ctx.fillRect(10, 14, 2, 3);
   ctx.restore();
 }
@@ -1227,27 +1504,19 @@ function drawBossProjectile(p) {
 // DRAWING — ENEMIES & COLLECTIBLES
 // ============================================================
 function drawEnemy(e) {
-  // Squish animation for stomped enemies
-  if (e.squish > 0) {
-    e.squish--;
-    const x = e.x - camera.x;
-    const y = e.y;
-    ctx.save();
-    ctx.translate(x + e.w / 2, y + e.h);
-    ctx.scale(2 + (5 - e.squish) * 0.3, 0.3);
-    ctx.translate(-(e.w / 2), -(e.h));
-    ctx.fillStyle = '#888';
-    ctx.fillRect(0, 0, 28, 28);
-    ctx.restore();
-    return;
-  }
   if (!e.alive) return;
   const x = e.x - camera.x;
   const y = e.y;
 
   ctx.save();
   ctx.translate(x, y);
-  ctx.scale(2, 2);
+  if (e.squishTimer > 0) {
+    // Squish: compress vertically, stretch horizontally
+    ctx.translate(-e.w * 0.15, e.h * 0.7);
+    ctx.scale(2 * 1.3, 2 * 0.3);
+  } else {
+    ctx.scale(2, 2);
+  }
 
   if (e.type === 'deadline') {
     // Deadline alarm clock — hops around
@@ -1356,77 +1625,99 @@ function drawEnemy(e) {
   ctx.restore();
 }
 
+// Themed Scotty portrait for the coin face, drawn around the origin in a ~36px box, facing right
+function drawCoinScotty(theme) {
+  const px = (color, ...rects) => {
+    ctx.fillStyle = color;
+    for (const [x, y, w, h] of rects) ctx.fillRect(x, y, w, h);
+  };
+  // Scottie head: short pricked ears, flat skull, bushy brow, long muzzle with a square beard
+  if (theme === 1 || theme === 2) ctx.translate(0, -3); // make room for the drum / laptop
+  ctx.fillStyle = '#151515';
+  ctx.beginPath();
+  ctx.moveTo(-11, -9); ctx.lineTo(-9, -18); ctx.lineTo(-4, -9);
+  ctx.moveTo(-3, -9); ctx.lineTo(1, -18); ctx.lineTo(4, -9);
+  ctx.fill();
+  px('#151515',
+    [-11, -10, 16, 15],                  // skull
+    [4, -4, 13, 8], [6, 4, 11, 5], [8, 9, 8, 4], // muzzle, beard
+    [-10, 4, 13, 14]);                   // neck
+  px('#fff', [0, -5, 4, 4]);
+  px('#151515', [2, -4, 2, 2]);
+  px('#555', [0, -8, 6, 2], [8, 6, 1, 5], [11, 6, 1, 6], [14, 6, 1, 5]); // brow, beard strands
+  px('#777', [15, -5, 3, 3]);            // nose
+
+  if (theme === 0) {
+    // Doha: white keffiyeh with a fine red check, draped to the shoulder under a double black agal
+    const cloth = [[-13, -16, 18, 9], [-17, -9, 9, 27], [-9, 8, 12, 10]];
+    px('#fff', ...cloth);
+    ctx.fillStyle = '#C41230';
+    for (const [cx, cy, cw, ch] of cloth) {
+      for (let j = 0; j < ch - 1; j += 2) {
+        for (let i = (j / 2) % 2 * 2; i < cw - 1; i += 4) ctx.fillRect(cx + i, cy + j, 2, 2);
+      }
+    }
+    px('#151515', [-14, -12, 20, 2], [-14, -9, 20, 2]);
+  } else if (theme === 1) {
+    // Rwanda: ingoma drum in front, with sticks
+    px('#7a3b10', [-12, 9, 24, 13]);
+    px('#fff', [-14, 6, 28, 4]);
+    px('#C41230', [-10, 11, 4, 10], [-2, 11, 4, 10], [6, 11, 4, 10]);
+    ctx.strokeStyle = '#7a3b10';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-20, -7); ctx.lineTo(-10, 6);
+    ctx.moveTo(22, 1); ctx.lineTo(11, 7);
+    ctx.stroke();
+  } else if (theme === 2) {
+    // Silicon Valley: open laptop with code on screen
+    px('#37474f', [-13, 3, 26, 14]);
+    px('#4fc3f7', [-11, 5, 22, 10]);
+    px('#fff', [-9, 7, 9, 2], [-6, 10, 13, 2]);
+    px('#90a4ae', [-17, 16, 34, 3]);
+  } else {
+    // Pittsburgh: orange hard hat with brim and ridge
+    ctx.fillStyle = '#ff7a00';
+    ctx.beginPath();
+    ctx.arc(-2, -9, 11, Math.PI, 0);
+    ctx.fill();
+    px('#ff7a00', [-14, -10, 27, 4]);
+    px('#b34700', [-14, -7, 27, 1.5]);
+    px('#ffd0a0', [-4, -20, 4, 10]);
+  }
+}
+
 function drawCollectible(c) {
   if (c.collected) return;
   const x = c.x - camera.x;
+  if (x < -80 || x > W + 80) return;
   const y = c.y + Math.sin(c.bobOffset) * 5;
-
-  // Spinning coin effect — squish horizontally
-  const spin = Math.abs(Math.cos(frameCount * 0.06 + c.bobOffset));
-  const coinW = 20 * spin; // width squishes as it "spins"
+  // Mostly face-on with a quick turn, so the portrait stays readable
+  const turn = Math.cos(frameCount * 0.045 + c.x);
+  const spin = Math.sign(turn || 1) * Math.max(Math.pow(Math.abs(turn), 0.45), 0.08);
 
   ctx.save();
-  ctx.translate(x + 24, y + 24);
-  ctx.scale(2, 2);
+  ctx.translate(x + 24, y + 20);
 
-  // Coin body
+  ctx.globalAlpha = 0.22;
   ctx.fillStyle = '#FFD700';
   ctx.beginPath();
-  ctx.ellipse(0, 0, coinW / 2, 11, 0, 0, Math.PI * 2);
+  ctx.arc(0, 0, 36, 0, Math.PI * 2);
   ctx.fill();
+  ctx.globalAlpha = 1;
 
-  // Dark edge
-  ctx.strokeStyle = '#DAA520';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, coinW / 2, 11, 0, 0, Math.PI * 2);
-  ctx.stroke();
-
-  // Inner circle
-  if (spin > 0.3) {
-    ctx.fillStyle = '#C41230';
+  // The portrait never mirrors: Scotty always faces right, like a coin struck on both sides
+  ctx.scale(Math.abs(spin), 1);
+  for (const [radius, color] of [[30, '#8a6508'], [28.5, '#FFD700'], [25, '#C41230'], [23, currentLevel === 0 ? '#e9a13b' : '#ffeeb0']]) {
+    ctx.fillStyle = color;
     ctx.beginPath();
-    ctx.ellipse(0, 0, coinW / 2 - 2, 8, 0, 0, Math.PI * 2);
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
     ctx.fill();
-
-    // Themed Scotty silhouette (only when coin faces forward enough)
-    if (spin > 0.5) {
-      ctx.fillStyle = '#1a1a1a';
-      const sw = coinW / 20; // scale with spin
-      if (currentLevel === 0) {
-        // Doha: Scotty with keffiyeh — head + small triangle cloth
-        ctx.fillRect(-3 * sw, -4, 6 * sw, 5); // head
-        ctx.fillRect(-2 * sw, 1, 4 * sw, 3);  // body
-        ctx.fillStyle = '#fff';
-        ctx.fillRect(-4 * sw, -5, 8 * sw, 2); // keffiyeh band
-        ctx.fillRect(-3 * sw, -6, 2 * sw, 2); // keffiyeh drape
-      } else if (currentLevel === 1) {
-        // Rwanda: Scotty with drum
-        ctx.fillRect(-3 * sw, -4, 5 * sw, 5); // head
-        ctx.fillRect(-2 * sw, 1, 4 * sw, 3);  // body
-        ctx.fillStyle = '#DAA520';
-        ctx.fillRect(1 * sw, 0, 3 * sw, 4);   // drum
-        ctx.fillStyle = '#8B4513';
-        ctx.fillRect(1 * sw, -1, 3 * sw, 1);  // drum top
-      } else if (currentLevel === 2) {
-        // Silicon Valley: Scotty with laptop
-        ctx.fillRect(-3 * sw, -4, 5 * sw, 5); // head
-        ctx.fillRect(-2 * sw, 1, 4 * sw, 3);  // body
-        ctx.fillStyle = '#aaa';
-        ctx.fillRect(-1 * sw, 2, 5 * sw, 2);  // laptop base
-        ctx.fillStyle = '#6af';
-        ctx.fillRect(-1 * sw, 0, 5 * sw, 2);  // laptop screen
-      } else {
-        // Pittsburgh: Scotty with hard hat
-        ctx.fillRect(-3 * sw, -3, 5 * sw, 5); // head
-        ctx.fillRect(-2 * sw, 2, 4 * sw, 3);  // body
-        ctx.fillStyle = '#FFD700';
-        ctx.fillRect(-4 * sw, -5, 8 * sw, 3); // hard hat
-        ctx.fillRect(-3 * sw, -6, 6 * sw, 2); // hat dome
-      }
-    }
   }
-
+  ctx.beginPath();
+  ctx.arc(0, 0, 23, 0, Math.PI * 2);
+  ctx.clip();
+  drawCoinScotty(currentLevel);
   ctx.restore();
 }
 
@@ -1529,11 +1820,11 @@ function drawBG_Doha() {
   // Crescent moon
   ctx.fillStyle = '#FFD700';
   ctx.beginPath();
-  ctx.arc(680, 60, 20, 0, Math.PI * 2);
+  ctx.arc(1180, 150, 34, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#0a0a2e';
   ctx.beginPath();
-  ctx.arc(690, 55, 18, 0, Math.PI * 2);
+  ctx.arc(1196, 142, 30, 0, Math.PI * 2);
   ctx.fill();
 
   const parallax = camera.x * 0.15;
@@ -1620,14 +1911,14 @@ function drawBG_Rwanda() {
   // Full moon
   ctx.fillStyle = '#eee';
   ctx.beginPath();
-  ctx.arc(150, 70, 22, 0, Math.PI * 2);
+  ctx.arc(150, 160, 22, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#ddd';
   ctx.beginPath();
-  ctx.arc(145, 65, 5, 0, Math.PI * 2);
+  ctx.arc(145, 155, 5, 0, Math.PI * 2);
   ctx.fill();
   ctx.beginPath();
-  ctx.arc(158, 75, 3, 0, Math.PI * 2);
+  ctx.arc(158, 165, 3, 0, Math.PI * 2);
   ctx.fill();
 
   const parallax = camera.x * 0.12;
@@ -1974,7 +2265,7 @@ function drawGoal() {
   ctx.scale(2, 2);
   const oY = 40;
   ctx.fillStyle = '#ccc';
-  ctx.fillRect(14, oY, 4, 14 * 32 / 2 - oY);
+  ctx.fillRect(14, oY, 4, (13 * T - (H - 14 * T)) / 2 - oY); // pole reaches the ground
   ctx.fillStyle = '#C41230';
   ctx.fillRect(18, oY + 2, 30, 20);
   ctx.fillStyle = '#FFD700';
@@ -1987,6 +2278,52 @@ function drawGoal() {
   ctx.fillRect(6, oY - 8, 2, 10);
   ctx.fillRect(3, oY, 6, 3);
   ctx.restore();
+}
+
+// Glowing shield around Scotty in Invincible mode
+function drawShield() {
+  const sx = player.x - camera.x + player.w / 2;
+  const sy = player.y + player.h / 2;
+  const pulse = Math.sin(frameCount * 0.1) * 0.15 + 0.35;
+  ctx.fillStyle = `rgba(100, 150, 255, ${pulse * 0.6})`;
+  ctx.beginPath();
+  ctx.arc(sx, sy, 50, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = `rgba(150, 200, 255, ${pulse + 0.3})`;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(sx, sy, 44, 0, Math.PI * 2);
+  ctx.stroke();
+}
+
+// Half-way flag: grey until reached, then CMU red
+function drawCheckpoint() {
+  const x = checkpointCol * T + 16 - camera.x;
+  if (x < -100 || x > W) return;
+  ctx.fillStyle = '#ccc';
+  ctx.fillRect(x, 13 * T - 130, 6, 130);
+  ctx.fillStyle = checkpointReached ? '#C41230' : '#777';
+  ctx.beginPath();
+  ctx.moveTo(x + 6, 13 * T - 130);
+  ctx.lineTo(x + 62, 13 * T - 108);
+  ctx.lineTo(x + 6, 13 * T - 86);
+  ctx.fill();
+}
+
+// The first pit is too wide for a single jump, so teach the double jump right there
+function drawHints() {
+  if (currentLevel !== 0 || gameMode === 2) return;
+  const x = 16.5 * T - camera.x;
+  if (x < -300) return;
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 24px monospace';
+  ctx.fillStyle = 'rgba(10,10,30,0.75)';
+  ctx.fillRect(x - 185, 10 * T - 32, 370, 76);
+  ctx.fillStyle = '#FFD700';
+  ctx.fillText('Wide gap ahead!', x, 10 * T);
+  ctx.fillStyle = '#fff';
+  ctx.fillText('Jump, then jump again', x, 10 * T + 30);
+  ctx.textAlign = 'left';
 }
 
 function drawHUD() {
@@ -2008,18 +2345,39 @@ function drawHUD() {
   ctx.fillText(info.subtitle, W / 2, 48);
   ctx.textAlign = 'left';
 
+  // Assist mode indicator
+  if (gameMode > 0) {
+    ctx.fillStyle = gameMode === 1 ? '#6fdcc0' : '#99f';
+    ctx.font = 'bold 18px monospace';
+    ctx.fillText(gameMode === 1 ? '[ASSIST]' : '[INVINCIBLE]', 280, 39);
+    ctx.textAlign = 'right';
+    ctx.fillText(gameMode === 1 ? 'CAN\'T DIE' : 'SHIELD ON', W - 24, 39);
+    ctx.textAlign = 'left';
+    return;
+  }
+
   // Lives
   for (let i = 0; i < lives; i++) {
-    drawScottyHead(W - 55 - i * 45, 12, 36);
+    drawScottyHead(W - 50 - i * 46, 18, 26);
   }
 }
 
 function drawParticles() {
   for (const p of particles) {
     const alpha = p.life / 50;
-    ctx.fillStyle = p.color;
     ctx.globalAlpha = alpha;
-    ctx.fillRect(p.x - camera.x, p.y, p.size, p.size);
+    if (p.ring) {
+      // Expanding golden ring
+      const radius = (30 - p.life) * 1.5;
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(p.x - camera.x, p.y, radius, 0, Math.PI * 2);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.x - camera.x, p.y, p.size, p.size);
+    }
   }
   ctx.globalAlpha = 1;
 }
@@ -2027,6 +2385,10 @@ function drawParticles() {
 // ============================================================
 // SCREENS
 // ============================================================
+function isTouchUI() { return document.body.classList.contains('touch'); }
+function modeBoxTop() { return H / 2 + (isTouchUI() ? 165 : 128); }
+function modeBoxHeight() { return isTouchUI() ? 120 : 70; }
+
 function drawTitle() {
   currentLevel = 0;
   drawBG_Doha();
@@ -2034,79 +2396,59 @@ function drawTitle() {
   ctx.fillStyle = '#C41230';
   ctx.font = 'bold 80px monospace';
   ctx.textAlign = 'center';
-  ctx.fillText('SCOTTY RUN', W / 2, H / 2 - 150);
+  ctx.fillText('SCOTTY RUN', W / 2, H / 2 - 130);
 
   ctx.fillStyle = '#FFD700';
   ctx.font = 'bold 28px monospace';
-  ctx.fillText('A CMU Global Adventure', W / 2, H / 2 - 90);
+  ctx.fillText('A CMU Global Adventure', W / 2, H / 2 - 70);
 
   ctx.fillStyle = '#fff';
   ctx.font = '22px monospace';
-  ctx.fillText('Doha \u2022 Kigali \u2022 Silicon Valley \u2022 Pittsburgh', W / 2, H / 2 - 55);
+  ctx.fillText('Doha \u2022 Kigali \u2022 Silicon Valley \u2022 Pittsburgh', W / 2, H / 2 - 30);
 
-  drawScotty(W / 2 - 24, H / 2 - 20, 1, Math.floor(frameCount / 15) % 2, 0);
+  drawScotty(W / 2 - 24, H / 2 + 10, 1, Math.floor(frameCount / 15) % 2, 0);
 
-  // Mode selection — 3 boxes, arrow keys to choose
-  const modes = [
-    { name: 'Normal', desc: 'Full challenge', desc2: 'Earn letter grades', color: '#FFD700', bg: 'rgba(50,50,80,' },
-    { name: 'Assist', desc: 'Can\'t die, knockback', desc2: 'Max grade: C', color: '#4a9', bg: 'rgba(50,80,50,' },
-    { name: 'Invincible', desc: 'Shield + float', desc2: 'Grade: Pass', color: '#88f', bg: 'rgba(50,50,100,' },
-  ];
-  const boxW = 230;
-  const boxH = 70;
-  const gap = 20;
-  const totalW = modes.length * boxW + (modes.length - 1) * gap;
-  const startX = W / 2 - totalW / 2;
-  const boxY = H / 2 + 45;
-
-  for (let i = 0; i < modes.length; i++) {
-    const m = modes[i];
-    const bx = startX + i * (boxW + gap);
-    const sel = titleSelection === i;
-
-    // Box background
-    ctx.fillStyle = m.bg + (sel ? '0.9)' : '0.4)');
-    ctx.fillRect(bx, boxY, boxW, boxH);
-
-    // Border
-    ctx.strokeStyle = sel ? m.color : '#555';
-    ctx.lineWidth = sel ? 3 : 1;
-    ctx.strokeRect(bx, boxY, boxW, boxH);
-
-    // Selection arrow
-    if (sel) {
-      ctx.fillStyle = m.color;
-      ctx.font = 'bold 20px monospace';
-      ctx.fillText('\u25B6', bx + 12, boxY + 30);
-    }
-
-    // Mode name
-    ctx.fillStyle = sel ? m.color : '#888';
-    ctx.font = 'bold 22px monospace';
-    ctx.fillText(m.name, bx + boxW / 2, boxY + 28);
-
-    // Description
-    ctx.fillStyle = sel ? '#ccc' : '#666';
-    ctx.font = '12px monospace';
-    ctx.fillText(m.desc, bx + boxW / 2, boxY + 47);
-    ctx.fillText(m.desc2, bx + boxW / 2, boxY + 62);
+  const touch = isTouchUI();
+  ctx.fillStyle = '#fff';
+  ctx.font = touch ? 'bold 44px monospace' : 'bold 30px monospace';
+  if (Math.sin(frameCount * 0.06) > -0.5) {
+    ctx.fillText(touch ? 'Tap here to Start' : '\u2190 \u2192 Choose mode, then press SPACE to Start', W / 2, H / 2 + (touch ? 125 : 105));
   }
 
-  // Arrow hint
-  ctx.fillStyle = '#888';
-  ctx.font = '16px monospace';
-  ctx.fillText('\u2190 \u2192 Select Mode', W / 2, boxY + boxH + 25);
+  // Mode selection (hit areas are in tapScreen)
+  const top = modeBoxTop(), boxH = modeBoxHeight(), boxW = 310;
+  const modes = [
+    { name: 'Normal', color: '#FFD700', info: '5 lives. Play for an A+.' },
+    { name: 'Assist', color: '#6fdcc0', info: 'You can\'t die. Final grade is capped at C.' },
+    { name: 'Invincible', color: '#99f', info: 'Fly with a shield. Final grade is Pass.' },
+  ];
+  modes.forEach((m, i) => {
+    const x = W / 2 - 475 + i * 320, on = gameMode === i;
+    ctx.fillStyle = 'rgba(10,10,30,0.75)';
+    ctx.fillRect(x, top, boxW, boxH);
+    ctx.strokeStyle = on ? m.color : '#777';
+    ctx.lineWidth = on ? 5 : 2;
+    ctx.strokeRect(x, top, boxW, boxH);
+    ctx.fillStyle = on ? m.color : '#bbb';
+    ctx.font = touch ? 'bold 44px monospace' : 'bold 30px monospace';
+    ctx.fillText(m.name, x + boxW / 2, top + boxH / 2 + (touch ? 15 : 10));
+  });
 
-  // Start prompt
-  const blink = Math.sin(frameCount * 0.06) > 0;
-  ctx.font = '24px monospace';
+  const infoTop = top + boxH + 16;
+  ctx.fillStyle = 'rgba(10,10,30,0.75)';
+  ctx.fillRect(W / 2 - 500, infoTop, 1000, 146);
+  ctx.fillStyle = modes[gameMode].color;
+  ctx.font = touch ? 'bold 34px monospace' : 'bold 24px monospace';
+  ctx.fillText(modes[gameMode].info, W / 2, infoTop + (touch ? 42 : 36));
   ctx.fillStyle = '#fff';
-  if (blink) ctx.fillText('Press SPACE to Start', W / 2, boxY + boxH + 60);
-
-  ctx.fillStyle = '#888';
-  ctx.font = '16px monospace';
-  ctx.fillText('Controls: \u2190 \u2192 Move   SPACE Jump (x2 Double Jump!)', W / 2, boxY + boxH + 90);
-  ctx.fillText('Stomp enemies & bosses! Collect Scotty coins!', W / 2, boxY + boxH + 112);
+  ctx.font = touch ? '32px monospace' : '24px monospace';
+  ctx.fillText('Jump on enemies and bosses. Collect Scotty coins!', W / 2, infoTop + (touch ? 84 : 74));
+  ctx.fillStyle = '#ddd';
+  ctx.font = touch ? '32px monospace' : '22px monospace';
+  const how = gameMode === 2
+    ? (touch ? 'Hold UP or DOWN to fly' : 'Arrow keys Fly   ESC Pause   M Mute')
+    : (touch ? 'Tap JUMP again in the air to double jump' : '\u2190 \u2192 Move   SPACE Jump (twice: double jump)   ESC Pause   M Mute');
+  ctx.fillText(how, W / 2, infoTop + (touch ? 126 : 118));
 
   ctx.textAlign = 'left';
 }
@@ -2147,11 +2489,11 @@ function drawLevelIntro() {
 function drawBossDefeated() {
   drawBackground();
   drawTiles();
-  drawParticles();
   drawHUD();
 
   ctx.fillStyle = 'rgba(0,0,0,0.5)';
   ctx.fillRect(0, 0, W, H);
+  drawParticles();
 
   ctx.textAlign = 'center';
   if (usedPassNoPass[currentLevel]) {
@@ -2177,6 +2519,19 @@ function drawBossDefeated() {
   ctx.textAlign = 'left';
 }
 
+function drawBanner(title, subtitle, dim) {
+  ctx.fillStyle = `rgba(0,0,0,${dim})`;
+  ctx.fillRect(0, 0, W, H);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#FFD700';
+  ctx.font = 'bold 64px monospace';
+  ctx.fillText(title, W / 2, H / 2 - 20);
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 28px monospace';
+  ctx.fillText(subtitle, W / 2, H / 2 + 40);
+  ctx.textAlign = 'left';
+}
+
 function drawPassNoPass() {
   drawBackground();
   drawTiles();
@@ -2191,44 +2546,38 @@ function drawPassNoPass() {
 
   ctx.fillStyle = '#FFD700';
   ctx.font = 'bold 48px monospace';
-  ctx.fillText('ACADEMIC OPTIONS', W / 2, H / 2 - 140);
+  ctx.fillText('ACADEMIC OPTIONS', W / 2, H / 2 - 170);
 
   ctx.fillStyle = '#ff6666';
-  ctx.font = '24px monospace';
-  ctx.fillText(bossName + ' is tough! You\'ve died ' + bossDeathCount + ' time(s).', W / 2, H / 2 - 80);
+  ctx.font = '32px monospace';
+  ctx.fillText(bossName + ' is tough! ' + (gameMode === 1 ? 'You\'ve taken ' + assistBossHits + ' hits.' : 'You\'ve died ' + bossDeathCount + ' time(s).'), W / 2, H / 2 - 100);
 
-  // Option box styling
-  ctx.fillStyle = 'rgba(50,50,80,0.8)';
-  ctx.fillRect(W / 2 - 350, H / 2 - 50, 320, 120);
-  ctx.fillRect(W / 2 + 30, H / 2 - 50, 320, 120);
-  ctx.strokeStyle = '#FFD700';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(W / 2 - 350, H / 2 - 50, 320, 120);
-  ctx.strokeStyle = '#4a9';
-  ctx.strokeRect(W / 2 + 30, H / 2 - 50, 320, 120);
+  // Two boxes (hit areas are in tapScreen)
+  const touch = isTouchUI();
+  const options = [
+    { x: W / 2 - 480, color: '#FFD700', title: (touch ? '' : '[SPACE] ') + 'Fight On!',
+      lines: gameMode === 1 ? ['Try the boss again', 'You still can\'t die'] : ['Keep your letter grade', 'At least 3 lives'] },
+    { x: W / 2 + 20, color: '#6fdcc0', title: (touch ? '' : '[P] ') + 'Pass/No-Pass',
+      lines: ['Skip this boss fight', 'Final grade becomes P'] },
+  ];
+  for (const o of options) {
+    ctx.fillStyle = 'rgba(50,50,80,0.8)';
+    ctx.fillRect(o.x, H / 2 - 60, 460, 240);
+    ctx.strokeStyle = o.color;
+    ctx.lineWidth = 4;
+    ctx.strokeRect(o.x, H / 2 - 60, 460, 240);
+    ctx.fillStyle = o.color;
+    ctx.font = 'bold 40px monospace';
+    ctx.fillText(o.title, o.x + 230, H / 2 + 15);
+    ctx.fillStyle = '#eee';
+    ctx.font = '30px monospace';
+    ctx.fillText(o.lines[0], o.x + 230, H / 2 + 75);
+    ctx.fillText(o.lines[1], o.x + 230, H / 2 + 120);
+  }
 
-  // Option 1: Keep fighting
-  ctx.fillStyle = '#FFD700';
-  ctx.font = 'bold 28px monospace';
-  ctx.fillText('[SPACE] Fight On!', W / 2 - 190, H / 2 - 10);
-  ctx.fillStyle = '#ccc';
-  ctx.font = '18px monospace';
-  ctx.fillText('Keep your letter grade', W / 2 - 190, H / 2 + 25);
-  ctx.fillText('Lives restored to 3', W / 2 - 190, H / 2 + 50);
-
-  // Option 2: Pass/No-Pass
-  ctx.fillStyle = '#4a9';
-  ctx.font = 'bold 28px monospace';
-  ctx.fillText('[P] Pass/No-Pass', W / 2 + 190, H / 2 - 10);
-  ctx.fillStyle = '#ccc';
-  ctx.font = '18px monospace';
-  ctx.fillText('Skip this boss fight', W / 2 + 190, H / 2 + 25);
-  ctx.fillText('Max grade becomes P', W / 2 + 190, H / 2 + 50);
-
-  // Warning
-  ctx.fillStyle = '#888';
-  ctx.font = '16px monospace';
-  ctx.fillText('Taking P/NP on any level caps your final grade at "Pass"', W / 2, H / 2 + 120);
+  ctx.fillStyle = '#bbb';
+  ctx.font = '28px monospace';
+  ctx.fillText('Taking P/NP on any level caps your final grade at "Pass"', W / 2, H / 2 + 235);
 
   ctx.textAlign = 'left';
 }
@@ -2237,30 +2586,38 @@ function calculateGrade() {
   const tookPNP = usedPassNoPass.some(v => v);
   if (tookPNP) return { letter: 'P', label: 'Pass', color: '#4a9' };
 
-  // Grade based on score and remaining lives
-  const totalCollectibles = allLevelData.reduce((sum, lvl) => {
-    return sum + lvl.join('').split('').filter(c => c === '3').length;
-  }, 0);
-  const maxScore = totalCollectibles * 100 + 4 * 2000 + 20 * 200 + 3 * 500 * 5;
+  // Grade based on score and remaining lives. Beating the bosses alone scores about 55%,
+  // so anyone who finishes without Pass/No-Pass earns at least a C.
+  // Best possible score, counted from the level data itself
+  const tiles = allLevelData.map(lvl => lvl.join('')).join('');
+  const count = t => tiles.split(t).length - 1;
+  const bosses = levelInfo.filter(l => l.boss);
+  const maxScore = count('3') * 100 + count('6') * 250 + count('4') * 200
+    + bosses.reduce((sum, l) => sum + l.bossHP * 500 + 2000, 0);
   const pct = score / Math.max(maxScore, 1);
 
-  // Assist mode caps grade at C
-  if (gameMode === 1) {
-    if (pct >= 0.25) return { letter: 'C', label: 'Satisfactory (Assist Mode)', color: '#ccc' };
-    return { letter: 'D', label: 'Academic Probation', color: '#ff6666' };
-  }
-  // Invincible mode — just a Pass
-  if (gameMode === 2) {
-    return { letter: 'P', label: 'Pass (Invincible Mode)', color: '#88f' };
-  }
+  let grade;
+  if (pct >= 0.9 && lives >= 4) grade = { letter: 'A+', label: 'Summa Cum Laude', color: '#FFD700' };
+  else if (pct >= 0.85) grade = { letter: 'A', label: 'Magna Cum Laude', color: '#FFD700' };
+  else if (pct >= 0.78) grade = { letter: 'B+', label: 'Cum Laude', color: '#aaa' };
+  else if (pct >= 0.7) grade = { letter: 'B', label: 'Dean\'s List', color: '#aaa' };
+  else if (pct >= 0.62) grade = { letter: 'C+', label: 'Good Standing', color: '#ccc' };
+  else grade = { letter: 'C', label: 'Satisfactory', color: '#ccc' };
 
-  if (pct >= 0.9 && lives >= 4) return { letter: 'A+', label: 'Summa Cum Laude', color: '#FFD700' };
-  if (pct >= 0.8) return { letter: 'A', label: 'Magna Cum Laude', color: '#FFD700' };
-  if (pct >= 0.7) return { letter: 'B+', label: 'Cum Laude', color: '#aaa' };
-  if (pct >= 0.55) return { letter: 'B', label: 'Dean\'s List', color: '#aaa' };
-  if (pct >= 0.4) return { letter: 'C+', label: 'Good Standing', color: '#ccc' };
-  if (pct >= 0.25) return { letter: 'C', label: 'Satisfactory', color: '#ccc' };
-  return { letter: 'D', label: 'Academic Probation', color: '#ff6666' };
+  if (gameMode === 2) return { letter: 'P', label: 'Pass (Invincible Mode)', color: '#88f' };
+  if (gameMode === 1) return { letter: 'C', label: 'Assist Mode (Capped)', color: '#ccc' };
+  return grade;
+}
+
+// Falcon Weekly screenshot contest, shown on both end screens
+function drawContest(y) {
+  ctx.fillStyle = '#FFD700';
+  ctx.font = 'bold 26px monospace';
+  ctx.fillText('\u2B50 Take a screenshot of this screen! \u2B50', W / 2, y);
+  ctx.fillStyle = '#ddd';
+  ctx.font = '24px monospace';
+  ctx.fillText('Send it to falconweekly@andrew.cmu.edu', W / 2, y + 36);
+  ctx.fillText('for a chance to win a prize!', W / 2, y + 68);
 }
 
 function drawGameOver() {
@@ -2283,16 +2640,8 @@ function drawGameOver() {
   ctx.fillStyle = '#fff';
   ctx.font = '24px monospace';
   const blink = Math.sin(frameCount * 0.06) > 0;
-  if (blink) ctx.fillText('Press SPACE to Retry', W / 2, H / 2 + 110);
-
-  // Screenshot contest prompt
-  ctx.fillStyle = '#FFD700';
-  ctx.font = 'bold 18px monospace';
-  ctx.fillText('\u2B50 Take a screenshot of this screen! \u2B50', W / 2, H / 2 + 160);
-  ctx.fillStyle = '#ccc';
-  ctx.font = '16px monospace';
-  ctx.fillText('Send it to falconweekly@andrew.cmu.edu', W / 2, H / 2 + 185);
-  ctx.fillText('for a chance to win a prize!', W / 2, H / 2 + 205);
+  if (blink) ctx.fillText((isTouchUI() ? 'Tap' : 'Press SPACE') + ' to Retry', W / 2, H / 2 + 110);
+  drawContest(H / 2 + 180);
   ctx.textAlign = 'left';
 }
 
@@ -2303,7 +2652,7 @@ function drawVictory() {
   ctx.textAlign = 'center';
 
   // Graduation cap
-  ctx.fillStyle = '#222';
+  ctx.fillStyle = '#C41230';
   ctx.fillRect(W / 2 - 60, H / 2 - 220, 120, 16);
   ctx.fillRect(W / 2 - 40, H / 2 - 240, 80, 28);
   ctx.fillStyle = '#FFD700';
@@ -2339,16 +2688,8 @@ function drawVictory() {
   ctx.fillStyle = '#fff';
   ctx.font = '24px monospace';
   const blink = Math.sin(frameCount * 0.06) > 0;
-  if (blink) ctx.fillText('Press SPACE to Play Again', W / 2, H / 2 + 180);
-
-  // Screenshot contest prompt
-  ctx.fillStyle = '#FFD700';
-  ctx.font = 'bold 18px monospace';
-  ctx.fillText('\u2B50 Take a screenshot of this screen! \u2B50', W / 2, H / 2 + 220);
-  ctx.fillStyle = '#ccc';
-  ctx.font = '16px monospace';
-  ctx.fillText('Send it to falconweekly@andrew.cmu.edu', W / 2, H / 2 + 245);
-  ctx.fillText('for a chance to win a prize!', W / 2, H / 2 + 265);
+  if (blink) ctx.fillText((isTouchUI() ? 'Tap' : 'Press SPACE') + ' to Play Again', W / 2, H / 2 + 180);
+  drawContest(H / 2 + 240);
   ctx.textAlign = 'left';
 
   // Confetti
@@ -2368,27 +2709,32 @@ function resetGame() {
   currentLevel = 0;
   usedPassNoPass = [false, false, false, false];
   bossDeathCount = 0;
+  screenShake = 0;
+  bossIntroTimer = 0;
   startLevel(0);
 }
 
 function update() {
+  if (paused) {
+    if (pressed.Space) paused = false;
+    pressed = {};
+    return;
+  }
   frameCount++;
+  if (screenShake > 0) screenShake--;
+  if (menuLock > 0) { menuLock--; pressed = {}; }
+  updateState();
+  pressed = {}; // a press belongs to one update, so it can't also trigger the next screen
+}
 
+function updateState() {
   if (gameState === 'title') {
-    if (keys['ArrowLeft']) { titleSelection = Math.max(0, titleSelection - 1); keys['ArrowLeft'] = false; }
-    if (keys['ArrowRight']) { titleSelection = Math.min(2, titleSelection + 1); keys['ArrowRight'] = false; }
-    if (keys['Space']) {
-      initAudio();
-      gameMode = titleSelection;
-      resetGame();
-      keys['Space'] = false;
-    }
+    if (pressed.ArrowLeft || pressed.KeyA) gameMode = Math.max(0, gameMode - 1);
+    if (pressed.ArrowRight || pressed.KeyD) gameMode = Math.min(2, gameMode + 1);
+    if (pressed.Space) resetGame();
   } else if (gameState === 'levelIntro') {
     levelIntroTimer--;
-    if (levelIntroTimer <= 0 || keys['Space']) {
-      gameState = 'playing';
-      keys['Space'] = false;
-    }
+    if (levelIntroTimer <= 0 || pressed.Space) gameState = 'playing';
   } else if (gameState === 'playing') {
     updatePlayer();
     updateEnemies();
@@ -2396,31 +2742,27 @@ function update() {
     updateHealthPickups();
     updateParticles();
     updateCamera();
-  } else if (gameState === 'bossEntrance') {
-    levelIntroTimer--;
-    updateCamera();
-    if (levelIntroTimer <= 0) {
-      gameState = 'bossFight';
-    }
   } else if (gameState === 'bossFight') {
+    // Hold the action while the boss is being introduced
+    if (bossIntroTimer > 0) { bossIntroTimer--; updateCamera(); return; }
     updatePlayer();
+    if (gameState !== 'bossFight') return; // died and moved to another screen
     updateEnemies();
-    updateBoss();
-    updateBossProjectiles();
+    if (gameState === 'bossFight') updateBoss();
+    if (gameState === 'bossFight') updateBossProjectiles();
     updateCollectibles();
     updateHealthPickups();
     updateParticles();
     updateCamera();
   } else if (gameState === 'passNoPass') {
     // Waiting for player choice
-    if (keys['Space']) {
-      // Fight on — restore lives
-      lives = 3;
+    if (pressed.Space) {
+      // Fight on — top lives up to 3
+      lives = Math.max(lives, 3);
       bossDeathCount = 0;
       gameState = 'bossFight';
-      resetPlayer();
-      keys['Space'] = false;
-    } else if (keys['KeyP']) {
+      respawnInArena();
+    } else if (pressed.KeyP) {
       // Take Pass/No-Pass — skip boss
       usedPassNoPass[currentLevel] = true;
       if (boss) boss.alive = false;
@@ -2429,9 +2771,9 @@ function update() {
       gameState = 'bossDefeated';
       levelIntroTimer = 150;
       lives = Math.max(lives, 3);
-      keys['KeyP'] = false;
     }
-  } else if (gameState === 'bossDefeated') {
+  } else if (gameState === 'bossDefeated' || gameState === 'levelComplete') {
+    if (gameState === 'levelComplete' || !usedPassNoPass[currentLevel]) updateFireworks();
     updateParticles();
     levelIntroTimer--;
     if (levelIntroTimer <= 0) {
@@ -2439,9 +2781,9 @@ function update() {
     }
   } else if (gameState === 'gameover' || gameState === 'victory') {
     updateParticles();
-    if (keys['Space']) {
+    if (pressed.Space) {
+      resetPlayer(); // clears the death pose, which the title screen would otherwise show
       gameState = 'title';
-      keys['Space'] = false;
     }
   }
 }
@@ -2450,47 +2792,24 @@ function draw() {
   ctx.clearRect(0, 0, W, H);
 
   // Screen shake
-  if (screenShake > 0) {
-    screenShakeX = (Math.random() - 0.5) * screenShake * 2;
-    screenShakeY = (Math.random() - 0.5) * screenShake * 2;
-    screenShake--;
+  const shaking = screenShake > 0;
+  if (shaking) {
     ctx.save();
-    ctx.translate(screenShakeX, screenShakeY);
+    ctx.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 6);
+    // Slight zoom keeps the shifted picture covering the edges
+    ctx.translate(W / 2, H / 2); ctx.scale(1.012, 1.012); ctx.translate(-W / 2, -H / 2);
   }
 
   if (gameState === 'title') {
     drawTitle();
   } else if (gameState === 'levelIntro') {
     drawLevelIntro();
-  } else if (gameState === 'bossEntrance') {
+  } else if (isGameplay() || gameState === 'levelComplete') {
     drawBackground();
     drawTiles();
     drawGoal();
-    for (const c of collectibles) drawCollectible(c);
-    for (const h of healthPickups) drawHealthPickup(h);
-    for (const e of enemies) drawEnemy(e);
-    drawBoss();
-    drawScotty(player.x - camera.x, player.y, player.facing, player.animFrame, player.invincible);
-    drawHUD();
-    // Dramatic overlay
-    const fade = Math.min(1, levelIntroTimer / 60);
-    ctx.fillStyle = `rgba(0,0,0,${fade * 0.6})`;
-    ctx.fillRect(0, 0, W, H);
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#ff4444';
-    ctx.font = 'bold 28px monospace';
-    ctx.fillText('WARNING', W / 2, H / 2 - 50);
-    ctx.fillStyle = '#fff';
-    ctx.font = 'bold 48px monospace';
-    ctx.fillText(boss ? boss.name : 'BOSS', W / 2, H / 2 + 10);
-    ctx.fillStyle = '#aaa';
-    ctx.font = '22px monospace';
-    ctx.fillText(boss ? boss.title : '', W / 2, H / 2 + 45);
-    ctx.textAlign = 'left';
-  } else if (gameState === 'playing' || gameState === 'bossFight') {
-    drawBackground();
-    drawTiles();
-    drawGoal();
+    drawCheckpoint();
+    drawHints();
     for (const c of collectibles) drawCollectible(c);
     for (const h of healthPickups) drawHealthPickup(h);
     for (const e of enemies) drawEnemy(e);
@@ -2498,57 +2817,31 @@ function draw() {
       drawBoss();
       for (const p of bossProjectiles) drawBossProjectile(p);
     }
-    // Shield glow for invincible mode (behind player)
-    if (gameMode === 2) {
-      const sx = player.x - camera.x + player.w / 2;
-      const sy = player.y + player.h / 2;
-      const pulse = Math.sin(frameCount * 0.1) * 0.15 + 0.35;
-      // Outer glow
-      ctx.fillStyle = `rgba(100, 150, 255, ${pulse * 0.3})`;
-      ctx.beginPath();
-      ctx.arc(sx, sy, 50, 0, Math.PI * 2);
-      ctx.fill();
-      // Inner shield
-      ctx.strokeStyle = `rgba(150, 200, 255, ${pulse + 0.3})`;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(sx, sy, 38, 0, Math.PI * 2);
-      ctx.stroke();
-      // Shield shimmer
-      ctx.strokeStyle = `rgba(255, 255, 255, ${pulse * 0.5})`;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.arc(sx, sy, 42, -0.5 + frameCount * 0.05, 0.5 + frameCount * 0.05);
-      ctx.stroke();
-    }
-    // Player — spin if dead
-    if (player.dead) {
-      ctx.save();
-      const px = player.x - camera.x + player.w / 2;
-      const py = player.y + player.h / 2;
-      ctx.translate(px, py);
-      ctx.rotate(player.deadTimer * 0.15);
-      ctx.translate(-px, -py);
-      drawScotty(player.x - camera.x, player.y, player.facing, player.animFrame, player.invincible);
-      ctx.restore();
-    } else {
-      drawScotty(player.x - camera.x, player.y, player.facing, player.animFrame, player.invincible);
-    }
+    if (gameMode === 2) drawShield();
+    drawScotty(player.x - camera.x, player.y, player.facing, player.animFrame, player.invincible);
     drawParticles();
     drawHUD();
-    // Mode indicator
-    if (gameMode === 1) {
-      ctx.fillStyle = 'rgba(74, 153, 100, 0.6)';
-      ctx.font = 'bold 16px monospace';
-      ctx.textAlign = 'right';
-      ctx.fillText('ASSIST MODE', W - 20, H - 20);
-      ctx.textAlign = 'left';
-    } else if (gameMode === 2) {
-      ctx.fillStyle = 'rgba(100, 100, 255, 0.6)';
-      ctx.font = 'bold 16px monospace';
-      ctx.textAlign = 'right';
-      ctx.fillText('INVINCIBLE', W - 20, H - 20);
-      ctx.textAlign = 'left';
+    // Boss entrance overlay
+    if (bossIntroTimer > 0) {
+      const alpha = Math.min(bossIntroTimer / 60, 0.6);
+      ctx.fillStyle = `rgba(0,0,0,${alpha})`;
+      ctx.fillRect(0, 0, W, H);
+      if (boss) {
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#C41230';
+        ctx.font = 'bold 52px monospace';
+        ctx.fillText('WARNING!', W / 2, H / 2 - 90);
+        ctx.fillStyle = '#fff';
+        ctx.fillText(boss.name, W / 2, H / 2 - 20);
+        ctx.fillStyle = '#FFD700';
+        ctx.font = '24px monospace';
+        ctx.fillText(levelInfo[currentLevel].bossTitle || '', W / 2, H / 2 + 20);
+        ctx.textAlign = 'left';
+      }
+    }
+    if (gameState === 'levelComplete') {
+      drawBanner('LEVEL COMPLETE!', 'Next stop: ' + levelInfo[currentLevel + 1].name, 0.35);
+      drawParticles();
     }
   } else if (gameState === 'passNoPass') {
     drawPassNoPass();
@@ -2568,14 +2861,31 @@ function draw() {
     drawVictory();
   }
 
-  if (screenShakeX !== 0 || screenShakeY !== 0) {
+  if (paused) drawBanner('PAUSED', isTouchUI() ? 'Tap to continue' : 'Press SPACE or ESC to continue', 0.6);
+
+  // Reset shake transform
+  if (shaking) {
     ctx.restore();
-    if (screenShake <= 0) { screenShakeX = 0; screenShakeY = 0; }
   }
 }
 
-function gameLoop() {
-  update();
+// Fixed 60 updates per second, so the game runs at the same speed on every display
+const jumpBtn = document.querySelector('[data-key=Space]');
+const STEP = 1000 / 60;
+let lastTime = null;
+let acc = 0;
+
+function gameLoop(now) {
+  if (lastTime !== null) {
+    let dt = now - lastTime;
+    if (Math.abs(dt - STEP) < 1.5) dt = STEP; // absorb timer jitter on 60Hz displays
+    acc = Math.min(acc + dt, STEP * 5);       // after a stall, slow down rather than leap ahead
+  }
+  lastTime = now;
+  while (acc >= STEP - 0.01) { update(); acc -= STEP; }
+  document.body.classList.toggle('ingame', isGameplay() && !paused);
+  document.body.classList.toggle('float', gameMode === 2);
+  jumpBtn.textContent = gameMode === 2 ? 'UP' : 'JUMP';
   draw();
   requestAnimationFrame(gameLoop);
 }
@@ -2584,7 +2894,7 @@ function gameLoop() {
 loadLevel(0);
 initEntities();
 resetPlayer();
-gameLoop();
+requestAnimationFrame(gameLoop);
 </script>
 </body>
 </html>
