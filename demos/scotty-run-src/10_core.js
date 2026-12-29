@@ -277,7 +277,7 @@ function resetPlayer() {
   player.deadTimer = 0;
   player.jumps = 0;
   player.jumpBuffer = 0;
-  player.ride = null;
+  player.ride = player.carry = null;
   player.lifeTaken = false;
   player.safeX = player.x;
   player.safeY = player.y;
@@ -366,7 +366,7 @@ function initEntities() {
     else if (ch === 'v') vents.push({ x: c * T, y: r * T, w: T, h: 200, phase: (c * 37) % VENT_PERIOD });
   }
   relics.sort((a, b) => a.x - b.x || a.y - b.y).forEach((r, i) => { r.index = i; }); // numbered in walking order
-  for (const m of city().movers || []) movers.push({ dc: 0, dr: 0, period: 240, phase: 0, w: 3, ...m, x: 0, y: 0, dx: 0, dy: 0, h: 26, thin: true, wpx: (m.w || 3) * T });
+  for (const m of city().movers || []) movers.push({ dc: 0, dr: 0, period: 240, phase: 0, w: 3, ...m, x: 0, y: 0, dx: 0, dy: 0, h: 26, thin: true, wpx: (m.w || 3) * T, lift: Math.abs(m.dr || 0) >= 3 });
   for (const d of city().drafts || []) drafts.push({ x: d.c * T, y: d.r * T, w: (d.w || 2) * T, h: d.h * T, lift: d.lift || 1.15 });
   moveMovers();
 }
@@ -542,6 +542,7 @@ function updatePlayer() {
         player.safeY = player.y;
       }
       player.onIce = getTile(player.x + player.w / 2, player.y + player.h + 2) === 'i';
+      boardLift();
     } else landOnThin(feetBefore);
   } else if (player.vy < 0) {
     if (isSolid(player.x + 2, player.y) || isSolid(player.x + player.w - 2, player.y)) {

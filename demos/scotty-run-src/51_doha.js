@@ -863,15 +863,15 @@ function dohaDecor(g, width) {
 }
 function dohaCampusFront(g) { // the CMU-Q building, home
   const B = GROUND_Y, x0 = 144 * T, x1 = 161 * T, shade = '#4d3a78', red = 152.55 * T, win = (x, y, s, lit) => { box(g, shade, x - 3, y - 3, s + 6, s + 6); box(g, lit ? lin(g, 0, y, 0, y + s, '#fff0b8', '#ffbf62') : '#3a2c68', x + 5, y + 5, s - 5, s - 5); };
-  box(g, lin(g, x0, 0, x1, 0, '#b08aa0', '#94729c', '#6a5490'), x0, 338, x1 - x0, B - 338); box(g, '#f2e2ea', x0, 338, x1 - x0, 5);
+  box(g, lin(g, x0, 0, x1, 0, '#b08aa0', '#94729c', '#6a5490'), x0, 338, x1 - x0, B - 338); box(g, '#7f6596', x0, 338, x1 - x0, 5);
   for (let x = x0; x < x1; x += 128) box(g, 'rgba(60,30,90,.16)', x, 343, 2, B - 343); for (let y = 440; y < B; y += 100) box(g, 'rgba(60,30,90,.16)', x0, y, x1 - x0, 2);
   const r = seeded(83);
   for (let j = 0; j < 2; j++) for (let i = 0; i < 17; i++) { const x = x0 + 24 + i * 64, y = 372 + j * 78, v = r(); if (x > red - 60 && x < red + 214 || x > 148 * T && x < 151.9 * T) continue; win(x, y, 36, v > 0.32); }
   // the violet stair tower
-  const vx = 148.4 * T; box(g, lin(g, vx, 0, vx + 218, 0, '#8d5fc8', '#6a44a8', '#46308a'), vx, 262, 218, B - 262); box(g, '#f0e2ff', vx, 262, 218, 4);
+  const vx = 148.4 * T; box(g, lin(g, vx, 0, vx + 218, 0, '#8d5fc8', '#6a44a8', '#46308a'), vx, 262, 218, B - 262); box(g, '#5a3c9c', vx, 262, 218, 4);
   for (let j = 0; j < 7; j++) { const y = 296 + j * 70; box(g, '#33246c', vx + 34, y - 4, 150, 46); box(g, lin(g, 0, y, 0, y + 38, '#fff0b8', '#ffb95e'), vx + 40, y + 2, 142, 38); poly(g, 'rgba(110,60,120,.5)', vx + 40, y + 40, vx + 182, y + 40, ...(j % 2 ? [vx + 182, y + 28, vx + 40, y + 4, vx + 40, y + 16] : [vx + 182, y + 16, vx + 182, y + 4, vx + 40, y + 28])); }
   // the red tower and the way in
-  glow(g, red + 106, 300, 330, '#ff6a6a', 0.22); box(g, lin(g, red, 0, red + 212, 0, '#ea3352', '#c41230', '#8d0c28'), red, 206, 212, B - 206); box(g, '#ffd9d0', red, 206, 212, 4);
+  glow(g, red + 106, 300, 330, '#ff6a6a', 0.22); box(g, lin(g, red, 0, red + 212, 0, '#ea3352', '#c41230', '#8d0c28'), red, 206, 212, B - 206); box(g, '#a01030', red, 206, 212, 4);
   for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { box(g, '#640a20', red + 24 + i * 58, 326 + j * 62, 46, 46); box(g, lin(g, 0, 330 + j * 62, 0, 372 + j * 62, '#fff0b8', '#ffbf62'), red + 32 + i * 58, 334 + j * 62, 38, 38); }
   box(g, '#640a20', red + 22, 640, 168, B - 640); box(g, lin(g, 0, 650, 0, B, '#fff0b8', '#ffc878', '#f0955c'), red + 32, 652, 158, B - 652); for (let i = 0; i < 3; i++) box(g, 'rgba(140,50,80,.28)', red + 52 + i * 48, 676, 30, 44); line(g, 'rgba(120,40,70,.5)', 4, red + 111, 730, red + 111, B); line(g, 'rgba(120,40,70,.5)', 4, red + 34, 728, red + 190, 728);
   box(g, '#f2e2ea', red + 6, 584, 200, 40, 6); g.fillStyle = '#8d0c28'; g.font = '24px ' + FD; g.textAlign = 'center'; g.fillText('AHLAN! WELCOME', red + 106, 612, 184);

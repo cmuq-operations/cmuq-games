@@ -479,8 +479,9 @@ function svScreen(g, t) { // the open-air lecture screen; during a quiz it shows
     for (let i = 0; i < 38; i++) box(q, 'rgba(255,255,255,.022)', -w / 2 + i * 20, y, 9, h); q.globalAlpha = 0.07; poly(q, '#fff', -120, y, 120, y, -60, y + h, -300, y + h); q.globalAlpha = 1;
   }), 0, -320);
   if (quiz) {
-    label('POP QUIZ', 0, y + 46, 34, '#ff8fa0', { font: FD }); label(quiz.q, 0, y + 124, 72, '#ffffff', { font: FD, max: w - 60 });
-    quiz.a.forEach((a, i) => { const x = -w / 2 + 128 + i * 252, out = S.clock > svWindup() - 94 && i !== quiz.ok; g.globalAlpha = out ? 0.45 : 1; box(g, SV_ZONE[i], x - 112, y + 160, 224, 118, 14); box(g, 'rgba(255,255,255,.28)', x - 104, y + 165, 208, 8, 4); disc(g, '#14304a', x - 76, y + 219, 27); label('ABC'[i], x - 76, y + 233, 38, SV_ZONE[i], { font: FD }); label(a, x + 32, y + 235, 46, '#14304a', { font: FD, max: 140 }); g.globalAlpha = 1; if (out) { line(g, '#ff4d5e', 9, x - 96, y + 176, x + 96, y + 264); line(g, '#ff4d5e', 9, x + 96, y + 176, x - 96, y + 264); } });
+    label('POP QUIZ', 0, y + 46, 34, '#ff8fa0', { font: FD });
+    { const left = Math.max(0, 1 - S.clock / svWindup()), low = S.clock > svWindup() - SV_REVEAL; box(g, 'rgba(255,255,255,.16)', -w / 2 + 16, y + 142, w - 32, 9, 4.5); if (left > 0.01) box(g, low ? '#ff4d5e' : '#8ff3b0', -w / 2 + 16, y + 142, (w - 32) * left, 9, 4.5); } /* time left */ label(quiz.q, 0, y + 120, 70, '#ffffff', { font: FD, max: w - 60 });
+    quiz.a.forEach((a, i) => { const x = -w / 2 + 128 + i * 252, out = S.clock > svWindup() - SV_REVEAL && i !== quiz.ok; g.globalAlpha = out ? 0.45 : 1; box(g, SV_ZONE[i], x - 112, y + 160, 224, 118, 14); box(g, 'rgba(255,255,255,.28)', x - 104, y + 165, 208, 8, 4); disc(g, '#14304a', x - 76, y + 219, 27); label('ABC'[i], x - 76, y + 233, 38, SV_ZONE[i], { font: FD }); label(a, x + 32, y + 235, 46, '#14304a', { font: FD, max: 140 }); g.globalAlpha = 1; if (out) { line(g, '#ff4d5e', 9, x - 96, y + 176, x + 96, y + 264); line(g, '#ff4d5e', 9, x + 96, y + 176, x - 96, y + 264); } });
   } else if (gameState === 'bossFight' || gameState === 'bossDefeated') {
     const won = gameState === 'bossDefeated', n = boss ? boss.maxHP - Math.max(0, boss.hp) : 0; label(won ? 'CLASS DISMISSED' : boss && boss.phase === 2 ? 'FINALS WEEK' : 'TODAY: DODGING 101', 0, y + 124, 66, won ? '#8ff3b0' : boss && boss.phase === 2 ? '#ff9f7a' : '#8fe6ff', { font: FD, max: w - 60 });
     label(won ? 'Beautifully done.' : 'Lessons learned', 0, y + 178, 32, '#e6f4fa'); for (let i = 0; i < 4; i++) { disc(g, i < n || won ? '#ffd24d' : 'rgba(255,255,255,.16)', -108 + i * 72, y + 232, 24); if (i < n || won) paw(g, -108 + i * 72, y + 232, 1.1, '#7a4a10'); }
@@ -650,7 +651,8 @@ function svSign(g, lines, w, h) { // freeway green
 const SV_SAY = ['', 'Open your books!', 'Required reading!', 'Pop quiz!', 'Excellent footwork!', 'Now show your work!', 'Finals week, everyone!', 'Splendid. Class dismissed!', 'Correct! Full credit!', 'Not quite. Try again!'];
 const SV_COVERS = ['#c41230', '#2f7fc4', '#2f9e5b', '#8a4fb0', '#d9822b'];
 function svSay(i, n = 90) { svState.line = i; svState.lineT = n; }
-const svWindup = () => { const two = boss && boss.phase === 2; return [0, two ? 38 : 46, two ? 68 : 72, two ? 136 : 150][svState.mode]; };
+const SV_REVEAL = 130; // for this last stretch of a quiz the wrong answers are crossed out: enough to run the length of the arena
+const svWindup = () => { const two = boss && boss.phase === 2; return [0, two ? 38 : 46, two ? 68 : 72, two ? 290 : 320][svState.mode]; };
 function svBook(g, w, h, c) { // closed textbook, spine to the left
   box(g, '#ffffff', -w / 2 - 3, -h / 2 - 3, w + 6, h + 6, 6); box(g, svMix(c, '#000000', 0.45), -w / 2, -h / 2, w, h, 4); box(g, '#fff6e2', -w / 2 + 5, -h / 2 + 2.5, w - 7, h - 5, 2); for (let i = 1; i < 4; i++) line(g, 'rgba(150,120,80,.4)', 1, -w / 2 + 6, -h / 2 + 3 + i * (h - 6) / 4, w / 2 - 3, -h / 2 + 3 + i * (h - 6) / 4);
   box(g, c, -w / 2, -h / 2, w - 1, h * 0.26, 3); box(g, c, -w / 2, h / 2 - h * 0.26, w - 1, h * 0.26, 3); box(g, c, -w / 2, -h / 2, w * 0.2, h, 3); box(g, 'rgba(255,255,255,.45)', -w / 2 + 3, -h / 2 + 2, w - 9, 2, 1); box(g, '#ffd76a', -w / 2 + w * 0.06, -h * 0.2, w * 0.07, h * 0.4, 1);
@@ -687,7 +689,7 @@ function svUpdateDudley(b) {
     if (c === ready) { const n = two ? 6 : 8; for (const lean of two ? [S.lean, -S.lean] : [S.lean]) for (let i = 0; i < n; i++) bossShoot({ x: S.base - 20, y: GROUND_Y - 40 - i * 40, w: 40, h: 30, life: 60, kind: 2, base: S.base, lean, i }); playSound('crumble'); screenShake = reducedMotion ? 0 : 3; }
     if (c > ready + 52) svEndLesson(b);
   } else {
-    b.vx = c < 50 ? 0 : S.dir * pace * 0.7; if (b.x <= b.startX - b.patrol) S.dir = 1; else if (b.x >= b.startX + b.patrol) S.dir = -1;
+    b.vx = 0; // he waits for an answer: nobody should be bumped into while reading
     const ok = SV_QUIZ[S.quiz].ok;
     if (c === ready - 26) for (let z = 0; z < 3; z++) if (z !== ok) for (let i = 0; i < 6; i++) bossShoot({ x: svZoneX(z) + 22 + i * 68, y: -60 - (i * 5 % 6) * 16, vy: 9, gravity: 0.55, w: 48, h: 38, life: 90, kind: 3, i: i + z });
     if (c === ready + 17) playSound('crumble');
@@ -708,7 +710,7 @@ function svLessonMarks(g) { // floor markings and the tottering tower; origin at
   if (gameState !== 'bossFight' || !boss || !boss.alive) return;
   const S = svState, X = x => x - SVX.screen, ready = svWindup();
   if (S.mode === 3) {
-    const ok = SV_QUIZ[S.quiz].ok, late = Math.min(1, Math.max(0, (S.clock - ready + 94) / 24)), beat = 0.5 + 0.5 * Math.sin(S.clock * (0.2 + 0.2 * S.clock / ready));
+    const ok = SV_QUIZ[S.quiz].ok, late = Math.min(1, Math.max(0, (S.clock - ready + SV_REVEAL) / 24)), beat = 0.5 + 0.5 * Math.sin(S.clock * 0.16 + late * S.clock * 0.1);
     for (let z = 0; z < 3; z++) {
       const x = X(svZoneX(z)) + 6, w = 420, bad = z !== ok, col = bad && late > 0 ? svMix(SV_ZONE[z], '#ff2d46', late) : SV_ZONE[z], a = bad ? 0.3 + late * beat * 0.35 : 0.34 + late * 0.2;
       g.globalAlpha = a; g.fillStyle = lin(g, 0, -330, 0, 0, alphaHex(col, 0), col); g.fillRect(x, -330, w, 330); g.globalAlpha = 1; box(g, col, x, -10, w, 10, 4);
