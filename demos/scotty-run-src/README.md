@@ -38,6 +38,11 @@ keep them light, build detailed things once with `sprite()`, avoid creating many
   (a city's own `sign` painter receives `lines` untouched, so entries may carry extras such as a `paint` function). `checkpoints: [col, ...]` (default thirds).
 - `props: [{c, y?, w, paint(g,t)}]` live things in the world, origin on the ground. `decor(g, width)` static world-space scenery behind the terrain, cached.
 - `sky(g)`, `layers: [{f, y0, h, paint(g,w)} | {f, live(x0,t)}]` back to front, `foreground: [...]` drawn over Scotty (stay below y 900 or above y 80).
+- A mover that travels 3 tiles or more up or down is a lift: it rests at both ends, never drops its rider, and picks up whoever stands where it lands.
+  Let it come down to a hair above the floor (`r: 12.9` for ground at row 13), not level with it.
+- Two signs mean the same in every city, so keep them free for this: **red outline with a white line inside = it hurts** (`dangerRing`, `dangerColumn`, drawn
+  round every hazard and vent), **golden top edge = safe to stand on** (`safeEdge`, drawn on every block, platform, mover and crumbling ledge).
+  Scenery must not have a bright line along its top.
 - Machinery looks: `mover(g,w,t,m) crumble(g,w,t,wear) bouncer(g,t,squash) hazard(g,t) vent(g,t,state,clock) draft(g,w,h,t) sign(g,lines,w,h) ice`.
   Origins: mover and crumble top-left; bouncer, hazard and vent bottom-centre of the tile; draft top-left of its area.
 - `surface: 'sand' | 'grass' | 'snow'` chooses what feet kick up; `splash: '#hex'` colours the splash of a pit.

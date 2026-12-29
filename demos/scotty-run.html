@@ -399,7 +399,7 @@ function resetPlayer() {
   player.deadTimer = 0;
   player.jumps = 0;
   player.jumpBuffer = 0;
-  player.ride = null;
+  player.ride = player.carry = null;
   player.lifeTaken = false;
   player.safeX = player.x;
   player.safeY = player.y;
@@ -488,7 +488,7 @@ function initEntities() {
     else if (ch === 'v') vents.push({ x: c * T, y: r * T, w: T, h: 200, phase: (c * 37) % VENT_PERIOD });
   }
   relics.sort((a, b) => a.x - b.x || a.y - b.y).forEach((r, i) => { r.index = i; }); // numbered in walking order
-  for (const m of city().movers || []) movers.push({ dc: 0, dr: 0, period: 240, phase: 0, w: 3, ...m, x: 0, y: 0, dx: 0, dy: 0, h: 26, thin: true, wpx: (m.w || 3) * T });
+  for (const m of city().movers || []) movers.push({ dc: 0, dr: 0, period: 240, phase: 0, w: 3, ...m, x: 0, y: 0, dx: 0, dy: 0, h: 26, thin: true, wpx: (m.w || 3) * T, lift: Math.abs(m.dr || 0) >= 3 });
   for (const d of city().drafts || []) drafts.push({ x: d.c * T, y: d.r * T, w: (d.w || 2) * T, h: d.h * T, lift: d.lift || 1.15 });
   moveMovers();
 }
@@ -664,6 +664,7 @@ function updatePlayer() {
         player.safeY = player.y;
       }
       player.onIce = getTile(player.x + player.w / 2, player.y + player.h + 2) === 'i';
+      boardLift();
     } else landOnThin(feetBefore);
   } else if (player.vy < 0) {
     if (isSolid(player.x + 2, player.y) || isSolid(player.x + player.w - 2, player.y)) {
@@ -1094,13 +1095,18 @@ function updateCamera() {
 const VENT_PERIOD = 210, VENT_ON = 80, VENT_WARN = 40;
 const CRUMBLE_HOLD = 34, CRUMBLE_AWAY = 170;
 const BOUNCE_FORCE = -21.5;
+const LIFT_REST = 0.07;  // how much of a lift's travel is spent resting at each end: about a second and a half per stop
+const LIFT_STEP = 34;    // a lift this little above the floor picks up anyone standing there
 
 function moveMovers() {
   for (const m of movers) {
     const a = Math.PI * 2 * (levelClock / m.period + m.phase);
     let nx, ny;
     if (m.path === 'circle') { nx = (m.c + Math.cos(a) * m.radius) * T; ny = (m.r + Math.sin(a) * m.radius) * T; }
-    else { const s = (1 - Math.cos(a)) / 2; nx = (m.c + m.dc * s) * T; ny = (m.r + m.dr * s) * T; } // eases at both ends
+    else { // eases at both ends, and a lift waits there for its passengers
+      let s = (1 - Math.cos(a)) / 2; if (m.lift) s = Math.max(0, Math.min(1, (s - LIFT_REST) / (1 - 2 * LIFT_REST)));
+      nx = (m.c + m.dc * s) * T; ny = (m.r + m.dr * s) * T;
+    }
     m.dx = levelClock ? nx - m.x : 0;
     m.dy = levelClock ? ny - m.y : 0;
     m.x = nx; m.y = ny;
@@ -1135,6 +1141,10 @@ function updateMechanics() {
       if (c.timer >= CRUMBLE_HOLD) { c.gone = CRUMBLE_AWAY; if (player.ride === c) player.ride = null; dust(c.x + T / 2, c.y + 20, 5, 2); }
     }
   }
+  if (player.carry) { // in the air above a lift that also moves sideways: stay over it, unless the player steers
+    if (player.onGround || player.dead || keys.ArrowLeft || keys.ArrowRight) player.carry = null; else player.x += player.carry.dx;
+  }
+  if (!player.dead) hopAboard();
   const mid = player.x + player.w / 2, feet = player.y + player.h;
   for (const b of bouncers) {
     b.squash *= 0.86;
@@ -1169,6 +1179,25 @@ function landOnThin(feetBefore) {
       player.ride = p;
       return;
     }
+  }
+}
+
+// A lift that has come down to the floor: whoever stands there is aboard, without having to hop on
+function boardLift() {
+  if (gameMode === 2 || keys.ArrowDown) return;
+  const feet = player.y + player.h, mid = player.x + player.w / 2;
+  for (const p of movers) if (p.lift && feet >= p.y - 1 && feet - p.y <= LIFT_STEP && mid > p.x + 4 && mid < p.x + p.wpx - 4 && !isSolid(player.x + 4, p.y - player.h) && !isSolid(player.x + player.w - 4, p.y - player.h)) {
+    player.y = p.y - player.h; player.ride = p; player.onIce = false;
+    return;
+  }
+}
+
+function hopAboard() {
+  if (!player.onGround || player.ride || gameMode === 2 || keys.ArrowDown || keys.ArrowLeft || keys.ArrowRight || Math.abs(player.vx) > 0.5) return;
+  const feet = player.y + player.h, mid = player.x + player.w / 2;
+  for (const p of movers) if (p.lift && p.dy < 0 && feet - p.y > LIFT_STEP && feet - p.y < 80 && mid > p.x + 8 && mid < p.x + p.wpx - 8) {
+    player.vy = -12.5; player.onGround = false; player.jumps = 1; player.carry = p; playSound('jump');
+    return;
   }
 }
 
@@ -1235,28 +1264,56 @@ function drawDrafts() {
     for (let i = 0; i < 9; i++) { const x = (i * 53 % 100) / 100 * d.w, y = d.h - ((t * (3 + i % 3) + i * 90) % d.h); ctx.globalAlpha = 0.5 * Math.min(1, y / 90, (d.h - y) / 60); line(ctx, '#fff', 3, x, y, x, y + 34); } ctx.globalAlpha = 1;
   });
 }
+// Red outline = this hurts. The same in every city, with a white line inside it and a slow pulse, so that it never relies on colour alone.
+const DANGER = '#ff1f3d';
+function hazardArt(g) { const c = city(); if (c.hazard) c.hazard(g, 0); else for (let i = -1; i <= 1; i++) poly(g, '#d5122f', i * 19 - 9, 0, i * 19, -38, i * 19 + 9, 0); }
+function dangerRing(g) {
+  const ring = (key, r, color, blur) => sprite('danger' + key + city().id, 190, 190, q => { // the hazard's own silhouette, grown by r
+    const c = document.createElement('canvas'); c.width = c.height = 380; const s = c.getContext('2d'); s.scale(2, 2); s.translate(95, 140); s.lineCap = s.lineJoin = 'round'; hazardArt(s);
+    const px = s.getImageData(0, 0, 380, 380), d = px.data, rgb = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16)); // solid parts only: a fire's glow is not its shape
+    for (let i = 0; i < d.length; i += 4) { d[i] = rgb[0]; d[i + 1] = rgb[1]; d[i + 2] = rgb[2]; d[i + 3] = d[i + 3] > 190 ? 255 : 0; } s.putImageData(px, 0, 0);
+    if (blur) { q.shadowColor = color; q.shadowBlur = blur; }
+    for (let i = 0; i < 20; i++) q.drawImage(c, -95 + Math.cos(i / 20 * TAU) * r, -95 + Math.sin(i / 20 * TAU) * r, 190, 190); freeCanvas(c);
+  });
+  g.save(); g.beginPath(); g.rect(-95, -140, 190, 143); g.clip(); // it stands on the ground, so nothing shows below
+  const beat = reducedMotion ? 0.8 : 0.55 + 0.45 * Math.sin(levelClock * 0.09);
+  g.globalAlpha = 0.35 + beat * 0.5; putSprite(g, ring('Glow', 5, DANGER, 26), 0, -45);
+  g.globalAlpha = 1; putSprite(g, ring('Red', 6.5, DANGER, 0), 0, -45); putSprite(g, ring('White', 2, '#ffffff', 0), 0, -45);
+  g.restore();
+}
+function dangerColumn(g, on, k) { // where a vent blows: dashed while it warns, solid while it hurts
+  const h = 176, w = 25, a = on ? 1 : reducedMotion ? 0.7 : 0.45 + 0.45 * Math.sin(k * 0.45);
+  g.save(); g.globalAlpha = a * (on ? 0.32 : 0.16); g.fillStyle = lin(g, 0, -h, 0, 0, alphaHex(DANGER, 0), DANGER); g.fillRect(-w, -h, w * 2, h);
+  g.globalAlpha = a; g.strokeStyle = lin(g, 0, -h, 0, 0, alphaHex(DANGER, 0), [0.35, DANGER], [1, DANGER]); g.lineWidth = 4.5; if (!on) g.setLineDash([12, 11]);
+  for (const m of [-1, 1]) { g.beginPath(); g.moveTo(m * w, -4); g.lineTo(m * w, -h); g.stroke(); }
+  g.restore();
+}
 function drawMachinery() {
   const c = city(), t = reducedMotion ? 0 : levelClock;
   for (const m of movers) if (onScreen(m.x, m.wpx)) at(m.x, m.y, () => {
     if (c.mover) c.mover(ctx, m.wpx, t, m); else { box(ctx, '#2a1f45', 0, 0, m.wpx, 26, 9); box(ctx, c.rim, 0, 0, m.wpx, 8, 4); }
+    if (m.r < 13.9) safeEdge(ctx, 0, m.wpx, 0);
   });
   for (const k of crumbles) if (onScreen(k.x, k.w)) {
     const falling = k.gone > CRUMBLE_AWAY - 40 ? CRUMBLE_AWAY - k.gone : 0;
     if (k.gone && !falling && k.gone > 24) continue;
     const shake = k.timer && !k.gone ? Math.sin(k.timer * 1.9) * 2.5 : 0;
     at(k.x + shake, k.y + falling * falling * 0.32, () => {
-      ctx.globalAlpha = falling ? 1 - falling / 40 : k.gone ? 1 - k.gone / 24 : 1;
+      const seen = ctx.globalAlpha = falling ? 1 - falling / 40 : k.gone ? 1 - k.gone / 24 : 1;
       if (c.crumble) c.crumble(ctx, k.w, t, k.timer / CRUMBLE_HOLD); else { box(ctx, '#6b4a3a', 1, 0, k.w - 2, 24, 5); box(ctx, c.rim, 1, 0, k.w - 2, 6, 3); line(ctx, 'rgba(0,0,0,.4)', 2, 20, 6, 28, 14, 24, 22); }
+      safeEdge(ctx, 0, k.w, 0, seen * (0.95 - 0.6 * Math.min(1, k.timer / CRUMBLE_HOLD))); // fades as it gives way
     });
   }
   for (const b of bouncers) if (onScreen(b.x, b.w)) at(b.x + T / 2, b.y + T, () => {
     if (c.bouncer) c.bouncer(ctx, t, b.squash); else { const s = 1 - b.squash * 0.4; ctx.scale(1 + b.squash * 0.15, s); box(ctx, '#7a3b1c', -26, -30, 52, 30, 8); disc(ctx, '#fff1d0', 0, -34, 30, 9); }
   });
+  for (const h of hazards) if (onScreen(h.x, h.w)) at(h.x + T / 2, h.y + T, () => dangerRing(ctx)); // all the rings first, so that none covers its neighbour
   for (const h of hazards) if (onScreen(h.x, h.w)) at(h.x + T / 2, h.y + T, () => {
     if (c.hazard) c.hazard(ctx, t); else for (let i = -1; i <= 1; i++) poly(ctx, '#d5122f', i * 19 - 9, 0, i * 19, -38, i * 19 + 9, 0);
   });
   for (const v of vents) if (onScreen(v.x, T)) at(v.x + T / 2, v.y + T, () => {
     const s = ventState(v), k = (levelClock + v.phase) % VENT_PERIOD;
+    if (s !== 'off') dangerColumn(ctx, s === 'on', k);
     if (c.vent) c.vent(ctx, t, s, k); else { box(ctx, '#3b3560', -24, -10, 48, 10, 3); if (s === 'on') for (let i = 0; i < 8; i++) { ctx.globalAlpha = 0.6 - i * 0.06; disc(ctx, '#fff', Math.sin(t * 0.4 + i) * 7, -14 - i * 21, 12 + i * 2.2); } else if (s === 'warn') { ctx.globalAlpha = 0.6; disc(ctx, '#fff', Math.sin(t) * 3, -18, 9); } ctx.globalAlpha = 1; }
   });
 }
@@ -2406,9 +2463,20 @@ function paintTerrain(g, look, scale) {
     }
   }
 }
+// Bright edge = safe to stand on. The same light line, with a dark one under it, along the top of every raised block and platform
+const SAFE_EDGE = '#ffe68c';
+function safeEdge(g, x0, x1, y, k = 1) {
+  g.save(); g.globalAlpha = 0.5 * k; box(g, '#1a0b2e', x0 + 3, y + 3.5, x1 - x0 - 6, 4.5, 2);
+  g.globalAlpha = k; box(g, SAFE_EDGE, x0 + 2, y - 2, x1 - x0 - 4, 5.5, 2.7); g.restore();
+}
 function paintIce(g, x0, x1, y, r) {
   box(g, lin(g, 0, y - 3, 0, y + 15, '#ffffff', '#a9e2ff', '#5fb4e6'), x0 + 2, y - 3, x1 - x0 - 4, 17, 8);
   for (let x = x0 + 16; x < x1 - 30; x += 40 + r() * 50) line(g, 'rgba(255,255,255,.9)', 2.4, x, y + 7, x + 12, y + 2, x + 26, y + 2);
+}
+function paintEdges(g, look) { // painted last, over snow, grass and paint
+  const rows = look.rows;
+  const n = rows[0].length, solid = '12i', open = (r, c) => solid.includes(rows[r][c]) && rows[r][c] !== 'i' && !(r && (solid + '7').includes(rows[r - 1][c])); // only where there is air above to stand in, not under a bounce pad
+  for (let r = 1; r < 13; r++) for (let c = 0; c < n; c++) if (open(r, c)) { const s = c, kind = rows[r][c]; while (c < n && open(r, c) && rows[r][c] === kind) c++; if (inView(g, s * T, (c - s) * T) && !(r < 3 && c - s > 30)) safeEdge(g, s * T, c * T, r * T); c--; }
 }
 function loadScene(idx) { // sets up a city's layers; keeps only one city in memory
   const scale = Math.min(renderScale, 1.25);
@@ -2420,7 +2488,7 @@ function loadScene(idx) { // sets up a city's layers; keeps only one city in mem
     idx, scale,
     sky: makeStream(W, 0, H, g => c.sky(g), Math.min(1, scale)),
     layers: c.layers.map(stream), front: (c.foreground || []).map(stream),
-    terrain: makeStream(width, 0, H, g => paintTerrain(g, c, scale), scale),
+    terrain: makeStream(width, 0, H, g => { paintTerrain(g, c, scale); paintEdges(g, c); }, scale),
     pits: runsInRow(c.rows, 13, '0'),
   };
 }
@@ -4223,15 +4291,15 @@ function dohaDecor(g, width) {
 }
 function dohaCampusFront(g) { // the CMU-Q building, home
   const B = GROUND_Y, x0 = 144 * T, x1 = 161 * T, shade = '#4d3a78', red = 152.55 * T, win = (x, y, s, lit) => { box(g, shade, x - 3, y - 3, s + 6, s + 6); box(g, lit ? lin(g, 0, y, 0, y + s, '#fff0b8', '#ffbf62') : '#3a2c68', x + 5, y + 5, s - 5, s - 5); };
-  box(g, lin(g, x0, 0, x1, 0, '#b08aa0', '#94729c', '#6a5490'), x0, 338, x1 - x0, B - 338); box(g, '#f2e2ea', x0, 338, x1 - x0, 5);
+  box(g, lin(g, x0, 0, x1, 0, '#b08aa0', '#94729c', '#6a5490'), x0, 338, x1 - x0, B - 338); box(g, '#7f6596', x0, 338, x1 - x0, 5);
   for (let x = x0; x < x1; x += 128) box(g, 'rgba(60,30,90,.16)', x, 343, 2, B - 343); for (let y = 440; y < B; y += 100) box(g, 'rgba(60,30,90,.16)', x0, y, x1 - x0, 2);
   const r = seeded(83);
   for (let j = 0; j < 2; j++) for (let i = 0; i < 17; i++) { const x = x0 + 24 + i * 64, y = 372 + j * 78, v = r(); if (x > red - 60 && x < red + 214 || x > 148 * T && x < 151.9 * T) continue; win(x, y, 36, v > 0.32); }
   // the violet stair tower
-  const vx = 148.4 * T; box(g, lin(g, vx, 0, vx + 218, 0, '#8d5fc8', '#6a44a8', '#46308a'), vx, 262, 218, B - 262); box(g, '#f0e2ff', vx, 262, 218, 4);
+  const vx = 148.4 * T; box(g, lin(g, vx, 0, vx + 218, 0, '#8d5fc8', '#6a44a8', '#46308a'), vx, 262, 218, B - 262); box(g, '#5a3c9c', vx, 262, 218, 4);
   for (let j = 0; j < 7; j++) { const y = 296 + j * 70; box(g, '#33246c', vx + 34, y - 4, 150, 46); box(g, lin(g, 0, y, 0, y + 38, '#fff0b8', '#ffb95e'), vx + 40, y + 2, 142, 38); poly(g, 'rgba(110,60,120,.5)', vx + 40, y + 40, vx + 182, y + 40, ...(j % 2 ? [vx + 182, y + 28, vx + 40, y + 4, vx + 40, y + 16] : [vx + 182, y + 16, vx + 182, y + 4, vx + 40, y + 28])); }
   // the red tower and the way in
-  glow(g, red + 106, 300, 330, '#ff6a6a', 0.22); box(g, lin(g, red, 0, red + 212, 0, '#ea3352', '#c41230', '#8d0c28'), red, 206, 212, B - 206); box(g, '#ffd9d0', red, 206, 212, 4);
+  glow(g, red + 106, 300, 330, '#ff6a6a', 0.22); box(g, lin(g, red, 0, red + 212, 0, '#ea3352', '#c41230', '#8d0c28'), red, 206, 212, B - 206); box(g, '#a01030', red, 206, 212, 4);
   for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { box(g, '#640a20', red + 24 + i * 58, 326 + j * 62, 46, 46); box(g, lin(g, 0, 330 + j * 62, 0, 372 + j * 62, '#fff0b8', '#ffbf62'), red + 32 + i * 58, 334 + j * 62, 38, 38); }
   box(g, '#640a20', red + 22, 640, 168, B - 640); box(g, lin(g, 0, 650, 0, B, '#fff0b8', '#ffc878', '#f0955c'), red + 32, 652, 158, B - 652); for (let i = 0; i < 3; i++) box(g, 'rgba(140,50,80,.28)', red + 52 + i * 48, 676, 30, 44); line(g, 'rgba(120,40,70,.5)', 4, red + 111, 730, red + 111, B); line(g, 'rgba(120,40,70,.5)', 4, red + 34, 728, red + 190, 728);
   box(g, '#f2e2ea', red + 6, 584, 200, 40, 6); g.fillStyle = '#8d0c28'; g.font = '24px ' + FD; g.textAlign = 'center'; g.fillText('AHLAN! WELCOME', red + 106, 612, 184);
@@ -5998,8 +6066,9 @@ function svScreen(g, t) { // the open-air lecture screen; during a quiz it shows
     for (let i = 0; i < 38; i++) box(q, 'rgba(255,255,255,.022)', -w / 2 + i * 20, y, 9, h); q.globalAlpha = 0.07; poly(q, '#fff', -120, y, 120, y, -60, y + h, -300, y + h); q.globalAlpha = 1;
   }), 0, -320);
   if (quiz) {
-    label('POP QUIZ', 0, y + 46, 34, '#ff8fa0', { font: FD }); label(quiz.q, 0, y + 124, 72, '#ffffff', { font: FD, max: w - 60 });
-    quiz.a.forEach((a, i) => { const x = -w / 2 + 128 + i * 252, out = S.clock > svWindup() - 94 && i !== quiz.ok; g.globalAlpha = out ? 0.45 : 1; box(g, SV_ZONE[i], x - 112, y + 160, 224, 118, 14); box(g, 'rgba(255,255,255,.28)', x - 104, y + 165, 208, 8, 4); disc(g, '#14304a', x - 76, y + 219, 27); label('ABC'[i], x - 76, y + 233, 38, SV_ZONE[i], { font: FD }); label(a, x + 32, y + 235, 46, '#14304a', { font: FD, max: 140 }); g.globalAlpha = 1; if (out) { line(g, '#ff4d5e', 9, x - 96, y + 176, x + 96, y + 264); line(g, '#ff4d5e', 9, x + 96, y + 176, x - 96, y + 264); } });
+    label('POP QUIZ', 0, y + 46, 34, '#ff8fa0', { font: FD });
+    { const left = Math.max(0, 1 - S.clock / svWindup()), low = S.clock > svWindup() - SV_REVEAL; box(g, 'rgba(255,255,255,.16)', -w / 2 + 16, y + 142, w - 32, 9, 4.5); if (left > 0.01) box(g, low ? '#ff4d5e' : '#8ff3b0', -w / 2 + 16, y + 142, (w - 32) * left, 9, 4.5); } /* time left */ label(quiz.q, 0, y + 120, 70, '#ffffff', { font: FD, max: w - 60 });
+    quiz.a.forEach((a, i) => { const x = -w / 2 + 128 + i * 252, out = S.clock > svWindup() - SV_REVEAL && i !== quiz.ok; g.globalAlpha = out ? 0.45 : 1; box(g, SV_ZONE[i], x - 112, y + 160, 224, 118, 14); box(g, 'rgba(255,255,255,.28)', x - 104, y + 165, 208, 8, 4); disc(g, '#14304a', x - 76, y + 219, 27); label('ABC'[i], x - 76, y + 233, 38, SV_ZONE[i], { font: FD }); label(a, x + 32, y + 235, 46, '#14304a', { font: FD, max: 140 }); g.globalAlpha = 1; if (out) { line(g, '#ff4d5e', 9, x - 96, y + 176, x + 96, y + 264); line(g, '#ff4d5e', 9, x + 96, y + 176, x - 96, y + 264); } });
   } else if (gameState === 'bossFight' || gameState === 'bossDefeated') {
     const won = gameState === 'bossDefeated', n = boss ? boss.maxHP - Math.max(0, boss.hp) : 0; label(won ? 'CLASS DISMISSED' : boss && boss.phase === 2 ? 'FINALS WEEK' : 'TODAY: DODGING 101', 0, y + 124, 66, won ? '#8ff3b0' : boss && boss.phase === 2 ? '#ff9f7a' : '#8fe6ff', { font: FD, max: w - 60 });
     label(won ? 'Beautifully done.' : 'Lessons learned', 0, y + 178, 32, '#e6f4fa'); for (let i = 0; i < 4; i++) { disc(g, i < n || won ? '#ffd24d' : 'rgba(255,255,255,.16)', -108 + i * 72, y + 232, 24); if (i < n || won) paw(g, -108 + i * 72, y + 232, 1.1, '#7a4a10'); }
@@ -6169,7 +6238,8 @@ function svSign(g, lines, w, h) { // freeway green
 const SV_SAY = ['', 'Open your books!', 'Required reading!', 'Pop quiz!', 'Excellent footwork!', 'Now show your work!', 'Finals week, everyone!', 'Splendid. Class dismissed!', 'Correct! Full credit!', 'Not quite. Try again!'];
 const SV_COVERS = ['#c41230', '#2f7fc4', '#2f9e5b', '#8a4fb0', '#d9822b'];
 function svSay(i, n = 90) { svState.line = i; svState.lineT = n; }
-const svWindup = () => { const two = boss && boss.phase === 2; return [0, two ? 38 : 46, two ? 68 : 72, two ? 136 : 150][svState.mode]; };
+const SV_REVEAL = 130; // for this last stretch of a quiz the wrong answers are crossed out: enough to run the length of the arena
+const svWindup = () => { const two = boss && boss.phase === 2; return [0, two ? 38 : 46, two ? 68 : 72, two ? 290 : 320][svState.mode]; };
 function svBook(g, w, h, c) { // closed textbook, spine to the left
   box(g, '#ffffff', -w / 2 - 3, -h / 2 - 3, w + 6, h + 6, 6); box(g, svMix(c, '#000000', 0.45), -w / 2, -h / 2, w, h, 4); box(g, '#fff6e2', -w / 2 + 5, -h / 2 + 2.5, w - 7, h - 5, 2); for (let i = 1; i < 4; i++) line(g, 'rgba(150,120,80,.4)', 1, -w / 2 + 6, -h / 2 + 3 + i * (h - 6) / 4, w / 2 - 3, -h / 2 + 3 + i * (h - 6) / 4);
   box(g, c, -w / 2, -h / 2, w - 1, h * 0.26, 3); box(g, c, -w / 2, h / 2 - h * 0.26, w - 1, h * 0.26, 3); box(g, c, -w / 2, -h / 2, w * 0.2, h, 3); box(g, 'rgba(255,255,255,.45)', -w / 2 + 3, -h / 2 + 2, w - 9, 2, 1); box(g, '#ffd76a', -w / 2 + w * 0.06, -h * 0.2, w * 0.07, h * 0.4, 1);
@@ -6206,7 +6276,7 @@ function svUpdateDudley(b) {
     if (c === ready) { const n = two ? 6 : 8; for (const lean of two ? [S.lean, -S.lean] : [S.lean]) for (let i = 0; i < n; i++) bossShoot({ x: S.base - 20, y: GROUND_Y - 40 - i * 40, w: 40, h: 30, life: 60, kind: 2, base: S.base, lean, i }); playSound('crumble'); screenShake = reducedMotion ? 0 : 3; }
     if (c > ready + 52) svEndLesson(b);
   } else {
-    b.vx = c < 50 ? 0 : S.dir * pace * 0.7; if (b.x <= b.startX - b.patrol) S.dir = 1; else if (b.x >= b.startX + b.patrol) S.dir = -1;
+    b.vx = 0; // he waits for an answer: nobody should be bumped into while reading
     const ok = SV_QUIZ[S.quiz].ok;
     if (c === ready - 26) for (let z = 0; z < 3; z++) if (z !== ok) for (let i = 0; i < 6; i++) bossShoot({ x: svZoneX(z) + 22 + i * 68, y: -60 - (i * 5 % 6) * 16, vy: 9, gravity: 0.55, w: 48, h: 38, life: 90, kind: 3, i: i + z });
     if (c === ready + 17) playSound('crumble');
@@ -6227,7 +6297,7 @@ function svLessonMarks(g) { // floor markings and the tottering tower; origin at
   if (gameState !== 'bossFight' || !boss || !boss.alive) return;
   const S = svState, X = x => x - SVX.screen, ready = svWindup();
   if (S.mode === 3) {
-    const ok = SV_QUIZ[S.quiz].ok, late = Math.min(1, Math.max(0, (S.clock - ready + 94) / 24)), beat = 0.5 + 0.5 * Math.sin(S.clock * (0.2 + 0.2 * S.clock / ready));
+    const ok = SV_QUIZ[S.quiz].ok, late = Math.min(1, Math.max(0, (S.clock - ready + SV_REVEAL) / 24)), beat = 0.5 + 0.5 * Math.sin(S.clock * 0.16 + late * S.clock * 0.1);
     for (let z = 0; z < 3; z++) {
       const x = X(svZoneX(z)) + 6, w = 420, bad = z !== ok, col = bad && late > 0 ? svMix(SV_ZONE[z], '#ff2d46', late) : SV_ZONE[z], a = bad ? 0.3 + late * beat * 0.35 : 0.34 + late * 0.2;
       g.globalAlpha = a; g.fillStyle = lin(g, 0, -330, 0, 0, alphaHex(col, 0), col); g.fillRect(x, -330, w, 330); g.globalAlpha = 1; box(g, col, x, -10, w, 10, 4);
@@ -6850,7 +6920,7 @@ function miaWall(i) {
     }
     if (k >= 1 && !m.board) { const s = t * 0.02 + i; g.globalAlpha = 0.5 + 0.3 * Math.sin(s); for (let n = 0; n < 4; n++) box(g, '#ffffff', x + m.w * (0.14 + n * 0.24), y - 8, 34, 4, 2); g.globalAlpha = 1; }
     // coping, and lamps leaning over the top
-    box(g, lin(g, 0, y - 9, 0, y + 5, '#c9a8e8', '#5a3f98'), x - 7, y - 8, m.w + 14, 13, 4);
+    box(g, lin(g, 0, y - 9, 0, y + 5, '#6d519f', '#3a2872'), x - 7, y - 8, m.w + 14, 13, 4);
     for (let n = 0; n < Math.round(m.w / 190); n++) { const lx = x + (n + 0.5) * m.w / Math.round(m.w / 190); g.strokeStyle = '#2a1f5c'; g.lineWidth = 4; g.beginPath(); g.moveTo(lx, y - 6); g.quadraticCurveTo(lx, y - 30, lx + 16, y - 28); g.stroke(); poly(g, '#3d2f7c', lx + 8, y - 32, lx + 26, y - 30, lx + 30, y - 18, lx + 6, y - 20); glow(g, lx + 18, y - 10, 62, '#ffe2a0', 0.3 + 0.35 * k); }
   } };
 }
@@ -6967,7 +7037,7 @@ function miaHoarding(g, x, y, w, h) { // PROPOSED HOME OF CMU MIAMI
   g.save(); g.shadowColor = 'rgba(8,4,40,.6)'; g.shadowBlur = 20; box(g, '#13204f', x, y - h, w, h, 4); g.restore();
   for (let i = 0; i < w / 100; i++) box(g, lin(g, x + i * 100, 0, x + i * 100 + 100, 0, '#1d3f8f', '#234ca8', '#1a3780'), x + i * 100 + 1, y - h + 2, Math.min(98, w - i * 100 - 2), h - 4, 2);
   g.globalAlpha = 0.28; for (let i = 0; i < w / 25; i++) box(g, '#8fe6ff', x + i * 25, y - h + 26, 1, h - 60); for (let i = 1; i < (h - 60) / 25; i++) box(g, '#8fe6ff', x, y - h + 26 + i * 25, w, 1); g.globalAlpha = 1;
-  g.save(); g.beginPath(); g.rect(x, y - h, w, 24); g.clip(); g.fillStyle = tartanFill(g); g.fillRect(x, y - h, w, 24); g.restore(); box(g, '#ffffff', x, y - h + 24, w, 3);
+  g.save(); g.beginPath(); g.rect(x, y - h, w, 24); g.clip(); g.fillStyle = tartanFill(g); g.fillRect(x, y - h, w, 24); box(g, 'rgba(14,10,50,.55)', x, y - h, w, 24); g.restore(); box(g, '#2c4a96', x, y - h + 24, w, 3);
   g.save(); g.beginPath(); g.rect(x, y - 26, w, 26); g.clip(); box(g, '#ffc62e', x, y - 26, w, 26); for (let i = -1; i < w / 34; i++) poly(g, '#1a1436', x + i * 34, y, x + i * 34 + 17, y, x + i * 34 + 37, y - 26, x + i * 34 + 20, y - 26); g.restore();
   miaText(g, 'PROPOSED HOME OF', x + w / 2, y - h + 62, 31, '#bfeeff', { max: w - 40 }); miaText(g, 'CMU MIAMI', x + w / 2, y - h + 126, 70, '#ffffff', { line: 10, ink: '#0c1c50', max: w - 60 });
   g.setLineDash([9, 8]); g.strokeStyle = '#8fe6ff'; g.lineWidth = 2.5; roundPath(g, x + w / 2 - 176, y - h + 140, 352, 34, 8); g.stroke(); g.setLineDash([]); miaText(g, 'PLANNED CAMPUS, WYNWOOD', x + w / 2, y - h + 165, 23, '#ffe27a', { body: true, max: 330 }); miaText(g, 'Still on the drawing board', x + w / 2, y - h + 204, 24, '#d8fbff', { body: true, max: w - 60 });
@@ -7409,8 +7479,8 @@ registerCity({
   checkpoints: [29, 39, 56, 79, 100, 111, 130],
   movers: [
     { c: 24, r: 13, w: 2, dc: 2, period: 240, look: 'surf' }, { c: 32, r: 13, w: 3, dc: 3, period: 340, look: 'lilo' },
-    { c: 41, r: 13, w: 3, dr: -8, period: 480, look: 'jet' }, { c: 66, r: 13, w: 3, dr: -8, period: 480, look: 'cradle' },
-    { c: 105, r: 13, w: 3, dc: 2, dr: -3, period: 360, look: 'girder' }, { c: 119, r: 13, w: 3, dr: -8, period: 500, look: 'girder' },
+    { c: 41, r: 12.9, w: 3, dr: -7.9, period: 480, look: 'jet' }, { c: 66, r: 12.9, w: 3, dr: -7.9, period: 480, look: 'cradle' },
+    { c: 105, r: 13, w: 3, dc: 2, dr: -3, period: 360, look: 'girder' }, { c: 119, r: 12.9, w: 3, dr: -7.9, period: 500, look: 'girder' },
   ],
   drafts: [{ c: 81, r: 4, w: 2, h: 9 }],
   signs: [

@@ -6,13 +6,18 @@
 const VENT_PERIOD = 210, VENT_ON = 80, VENT_WARN = 40;
 const CRUMBLE_HOLD = 34, CRUMBLE_AWAY = 170;
 const BOUNCE_FORCE = -21.5;
+const LIFT_REST = 0.07;  // how much of a lift's travel is spent resting at each end: about a second and a half per stop
+const LIFT_STEP = 34;    // a lift this little above the floor picks up anyone standing there
 
 function moveMovers() {
   for (const m of movers) {
     const a = Math.PI * 2 * (levelClock / m.period + m.phase);
     let nx, ny;
     if (m.path === 'circle') { nx = (m.c + Math.cos(a) * m.radius) * T; ny = (m.r + Math.sin(a) * m.radius) * T; }
-    else { const s = (1 - Math.cos(a)) / 2; nx = (m.c + m.dc * s) * T; ny = (m.r + m.dr * s) * T; } // eases at both ends
+    else { // eases at both ends, and a lift waits there for its passengers
+      let s = (1 - Math.cos(a)) / 2; if (m.lift) s = Math.max(0, Math.min(1, (s - LIFT_REST) / (1 - 2 * LIFT_REST)));
+      nx = (m.c + m.dc * s) * T; ny = (m.r + m.dr * s) * T;
+    }
     m.dx = levelClock ? nx - m.x : 0;
     m.dy = levelClock ? ny - m.y : 0;
     m.x = nx; m.y = ny;
@@ -47,6 +52,10 @@ function updateMechanics() {
       if (c.timer >= CRUMBLE_HOLD) { c.gone = CRUMBLE_AWAY; if (player.ride === c) player.ride = null; dust(c.x + T / 2, c.y + 20, 5, 2); }
     }
   }
+  if (player.carry) { // in the air above a lift that also moves sideways: stay over it, unless the player steers
+    if (player.onGround || player.dead || keys.ArrowLeft || keys.ArrowRight) player.carry = null; else player.x += player.carry.dx;
+  }
+  if (!player.dead) hopAboard();
   const mid = player.x + player.w / 2, feet = player.y + player.h;
   for (const b of bouncers) {
     b.squash *= 0.86;
@@ -81,6 +90,25 @@ function landOnThin(feetBefore) {
       player.ride = p;
       return;
     }
+  }
+}
+
+// A lift that has come down to the floor: whoever stands there is aboard, without having to hop on
+function boardLift() {
+  if (gameMode === 2 || keys.ArrowDown) return;
+  const feet = player.y + player.h, mid = player.x + player.w / 2;
+  for (const p of movers) if (p.lift && feet >= p.y - 1 && feet - p.y <= LIFT_STEP && mid > p.x + 4 && mid < p.x + p.wpx - 4 && !isSolid(player.x + 4, p.y - player.h) && !isSolid(player.x + player.w - 4, p.y - player.h)) {
+    player.y = p.y - player.h; player.ride = p; player.onIce = false;
+    return;
+  }
+}
+
+function hopAboard() {
+  if (!player.onGround || player.ride || gameMode === 2 || keys.ArrowDown || keys.ArrowLeft || keys.ArrowRight || Math.abs(player.vx) > 0.5) return;
+  const feet = player.y + player.h, mid = player.x + player.w / 2;
+  for (const p of movers) if (p.lift && p.dy < 0 && feet - p.y > LIFT_STEP && feet - p.y < 80 && mid > p.x + 8 && mid < p.x + p.wpx - 8) {
+    player.vy = -12.5; player.onGround = false; player.jumps = 1; player.carry = p; playSound('jump');
+    return;
   }
 }
 
@@ -147,28 +175,56 @@ function drawDrafts() {
     for (let i = 0; i < 9; i++) { const x = (i * 53 % 100) / 100 * d.w, y = d.h - ((t * (3 + i % 3) + i * 90) % d.h); ctx.globalAlpha = 0.5 * Math.min(1, y / 90, (d.h - y) / 60); line(ctx, '#fff', 3, x, y, x, y + 34); } ctx.globalAlpha = 1;
   });
 }
+// Red outline = this hurts. The same in every city, with a white line inside it and a slow pulse, so that it never relies on colour alone.
+const DANGER = '#ff1f3d';
+function hazardArt(g) { const c = city(); if (c.hazard) c.hazard(g, 0); else for (let i = -1; i <= 1; i++) poly(g, '#d5122f', i * 19 - 9, 0, i * 19, -38, i * 19 + 9, 0); }
+function dangerRing(g) {
+  const ring = (key, r, color, blur) => sprite('danger' + key + city().id, 190, 190, q => { // the hazard's own silhouette, grown by r
+    const c = document.createElement('canvas'); c.width = c.height = 380; const s = c.getContext('2d'); s.scale(2, 2); s.translate(95, 140); s.lineCap = s.lineJoin = 'round'; hazardArt(s);
+    const px = s.getImageData(0, 0, 380, 380), d = px.data, rgb = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16)); // solid parts only: a fire's glow is not its shape
+    for (let i = 0; i < d.length; i += 4) { d[i] = rgb[0]; d[i + 1] = rgb[1]; d[i + 2] = rgb[2]; d[i + 3] = d[i + 3] > 190 ? 255 : 0; } s.putImageData(px, 0, 0);
+    if (blur) { q.shadowColor = color; q.shadowBlur = blur; }
+    for (let i = 0; i < 20; i++) q.drawImage(c, -95 + Math.cos(i / 20 * TAU) * r, -95 + Math.sin(i / 20 * TAU) * r, 190, 190); freeCanvas(c);
+  });
+  g.save(); g.beginPath(); g.rect(-95, -140, 190, 143); g.clip(); // it stands on the ground, so nothing shows below
+  const beat = reducedMotion ? 0.8 : 0.55 + 0.45 * Math.sin(levelClock * 0.09);
+  g.globalAlpha = 0.35 + beat * 0.5; putSprite(g, ring('Glow', 5, DANGER, 26), 0, -45);
+  g.globalAlpha = 1; putSprite(g, ring('Red', 6.5, DANGER, 0), 0, -45); putSprite(g, ring('White', 2, '#ffffff', 0), 0, -45);
+  g.restore();
+}
+function dangerColumn(g, on, k) { // where a vent blows: dashed while it warns, solid while it hurts
+  const h = 176, w = 25, a = on ? 1 : reducedMotion ? 0.7 : 0.45 + 0.45 * Math.sin(k * 0.45);
+  g.save(); g.globalAlpha = a * (on ? 0.32 : 0.16); g.fillStyle = lin(g, 0, -h, 0, 0, alphaHex(DANGER, 0), DANGER); g.fillRect(-w, -h, w * 2, h);
+  g.globalAlpha = a; g.strokeStyle = lin(g, 0, -h, 0, 0, alphaHex(DANGER, 0), [0.35, DANGER], [1, DANGER]); g.lineWidth = 4.5; if (!on) g.setLineDash([12, 11]);
+  for (const m of [-1, 1]) { g.beginPath(); g.moveTo(m * w, -4); g.lineTo(m * w, -h); g.stroke(); }
+  g.restore();
+}
 function drawMachinery() {
   const c = city(), t = reducedMotion ? 0 : levelClock;
   for (const m of movers) if (onScreen(m.x, m.wpx)) at(m.x, m.y, () => {
     if (c.mover) c.mover(ctx, m.wpx, t, m); else { box(ctx, '#2a1f45', 0, 0, m.wpx, 26, 9); box(ctx, c.rim, 0, 0, m.wpx, 8, 4); }
+    if (m.r < 13.9) safeEdge(ctx, 0, m.wpx, 0);
   });
   for (const k of crumbles) if (onScreen(k.x, k.w)) {
     const falling = k.gone > CRUMBLE_AWAY - 40 ? CRUMBLE_AWAY - k.gone : 0;
     if (k.gone && !falling && k.gone > 24) continue;
     const shake = k.timer && !k.gone ? Math.sin(k.timer * 1.9) * 2.5 : 0;
     at(k.x + shake, k.y + falling * falling * 0.32, () => {
-      ctx.globalAlpha = falling ? 1 - falling / 40 : k.gone ? 1 - k.gone / 24 : 1;
+      const seen = ctx.globalAlpha = falling ? 1 - falling / 40 : k.gone ? 1 - k.gone / 24 : 1;
       if (c.crumble) c.crumble(ctx, k.w, t, k.timer / CRUMBLE_HOLD); else { box(ctx, '#6b4a3a', 1, 0, k.w - 2, 24, 5); box(ctx, c.rim, 1, 0, k.w - 2, 6, 3); line(ctx, 'rgba(0,0,0,.4)', 2, 20, 6, 28, 14, 24, 22); }
+      safeEdge(ctx, 0, k.w, 0, seen * (0.95 - 0.6 * Math.min(1, k.timer / CRUMBLE_HOLD))); // fades as it gives way
     });
   }
   for (const b of bouncers) if (onScreen(b.x, b.w)) at(b.x + T / 2, b.y + T, () => {
     if (c.bouncer) c.bouncer(ctx, t, b.squash); else { const s = 1 - b.squash * 0.4; ctx.scale(1 + b.squash * 0.15, s); box(ctx, '#7a3b1c', -26, -30, 52, 30, 8); disc(ctx, '#fff1d0', 0, -34, 30, 9); }
   });
+  for (const h of hazards) if (onScreen(h.x, h.w)) at(h.x + T / 2, h.y + T, () => dangerRing(ctx)); // all the rings first, so that none covers its neighbour
   for (const h of hazards) if (onScreen(h.x, h.w)) at(h.x + T / 2, h.y + T, () => {
     if (c.hazard) c.hazard(ctx, t); else for (let i = -1; i <= 1; i++) poly(ctx, '#d5122f', i * 19 - 9, 0, i * 19, -38, i * 19 + 9, 0);
   });
   for (const v of vents) if (onScreen(v.x, T)) at(v.x + T / 2, v.y + T, () => {
     const s = ventState(v), k = (levelClock + v.phase) % VENT_PERIOD;
+    if (s !== 'off') dangerColumn(ctx, s === 'on', k);
     if (c.vent) c.vent(ctx, t, s, k); else { box(ctx, '#3b3560', -24, -10, 48, 10, 3); if (s === 'on') for (let i = 0; i < 8; i++) { ctx.globalAlpha = 0.6 - i * 0.06; disc(ctx, '#fff', Math.sin(t * 0.4 + i) * 7, -14 - i * 21, 12 + i * 2.2); } else if (s === 'warn') { ctx.globalAlpha = 0.6; disc(ctx, '#fff', Math.sin(t) * 3, -18, 9); } ctx.globalAlpha = 1; }
   });
 }

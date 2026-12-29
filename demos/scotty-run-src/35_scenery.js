@@ -71,9 +71,20 @@ function paintTerrain(g, look, scale) {
     }
   }
 }
+// Bright edge = safe to stand on. The same light line, with a dark one under it, along the top of every raised block and platform
+const SAFE_EDGE = '#ffe68c';
+function safeEdge(g, x0, x1, y, k = 1) {
+  g.save(); g.globalAlpha = 0.5 * k; box(g, '#1a0b2e', x0 + 3, y + 3.5, x1 - x0 - 6, 4.5, 2);
+  g.globalAlpha = k; box(g, SAFE_EDGE, x0 + 2, y - 2, x1 - x0 - 4, 5.5, 2.7); g.restore();
+}
 function paintIce(g, x0, x1, y, r) {
   box(g, lin(g, 0, y - 3, 0, y + 15, '#ffffff', '#a9e2ff', '#5fb4e6'), x0 + 2, y - 3, x1 - x0 - 4, 17, 8);
   for (let x = x0 + 16; x < x1 - 30; x += 40 + r() * 50) line(g, 'rgba(255,255,255,.9)', 2.4, x, y + 7, x + 12, y + 2, x + 26, y + 2);
+}
+function paintEdges(g, look) { // painted last, over snow, grass and paint
+  const rows = look.rows;
+  const n = rows[0].length, solid = '12i', open = (r, c) => solid.includes(rows[r][c]) && rows[r][c] !== 'i' && !(r && (solid + '7').includes(rows[r - 1][c])); // only where there is air above to stand in, not under a bounce pad
+  for (let r = 1; r < 13; r++) for (let c = 0; c < n; c++) if (open(r, c)) { const s = c, kind = rows[r][c]; while (c < n && open(r, c) && rows[r][c] === kind) c++; if (inView(g, s * T, (c - s) * T) && !(r < 3 && c - s > 30)) safeEdge(g, s * T, c * T, r * T); c--; }
 }
 function loadScene(idx) { // sets up a city's layers; keeps only one city in memory
   const scale = Math.min(renderScale, 1.25);
@@ -85,7 +96,7 @@ function loadScene(idx) { // sets up a city's layers; keeps only one city in mem
     idx, scale,
     sky: makeStream(W, 0, H, g => c.sky(g), Math.min(1, scale)),
     layers: c.layers.map(stream), front: (c.foreground || []).map(stream),
-    terrain: makeStream(width, 0, H, g => paintTerrain(g, c, scale), scale),
+    terrain: makeStream(width, 0, H, g => { paintTerrain(g, c, scale); paintEdges(g, c); }, scale),
     pits: runsInRow(c.rows, 13, '0'),
   };
 }

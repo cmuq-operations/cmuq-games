@@ -372,7 +372,7 @@ function miaWall(i) {
     }
     if (k >= 1 && !m.board) { const s = t * 0.02 + i; g.globalAlpha = 0.5 + 0.3 * Math.sin(s); for (let n = 0; n < 4; n++) box(g, '#ffffff', x + m.w * (0.14 + n * 0.24), y - 8, 34, 4, 2); g.globalAlpha = 1; }
     // coping, and lamps leaning over the top
-    box(g, lin(g, 0, y - 9, 0, y + 5, '#c9a8e8', '#5a3f98'), x - 7, y - 8, m.w + 14, 13, 4);
+    box(g, lin(g, 0, y - 9, 0, y + 5, '#6d519f', '#3a2872'), x - 7, y - 8, m.w + 14, 13, 4);
     for (let n = 0; n < Math.round(m.w / 190); n++) { const lx = x + (n + 0.5) * m.w / Math.round(m.w / 190); g.strokeStyle = '#2a1f5c'; g.lineWidth = 4; g.beginPath(); g.moveTo(lx, y - 6); g.quadraticCurveTo(lx, y - 30, lx + 16, y - 28); g.stroke(); poly(g, '#3d2f7c', lx + 8, y - 32, lx + 26, y - 30, lx + 30, y - 18, lx + 6, y - 20); glow(g, lx + 18, y - 10, 62, '#ffe2a0', 0.3 + 0.35 * k); }
   } };
 }
@@ -489,7 +489,7 @@ function miaHoarding(g, x, y, w, h) { // PROPOSED HOME OF CMU MIAMI
   g.save(); g.shadowColor = 'rgba(8,4,40,.6)'; g.shadowBlur = 20; box(g, '#13204f', x, y - h, w, h, 4); g.restore();
   for (let i = 0; i < w / 100; i++) box(g, lin(g, x + i * 100, 0, x + i * 100 + 100, 0, '#1d3f8f', '#234ca8', '#1a3780'), x + i * 100 + 1, y - h + 2, Math.min(98, w - i * 100 - 2), h - 4, 2);
   g.globalAlpha = 0.28; for (let i = 0; i < w / 25; i++) box(g, '#8fe6ff', x + i * 25, y - h + 26, 1, h - 60); for (let i = 1; i < (h - 60) / 25; i++) box(g, '#8fe6ff', x, y - h + 26 + i * 25, w, 1); g.globalAlpha = 1;
-  g.save(); g.beginPath(); g.rect(x, y - h, w, 24); g.clip(); g.fillStyle = tartanFill(g); g.fillRect(x, y - h, w, 24); g.restore(); box(g, '#ffffff', x, y - h + 24, w, 3);
+  g.save(); g.beginPath(); g.rect(x, y - h, w, 24); g.clip(); g.fillStyle = tartanFill(g); g.fillRect(x, y - h, w, 24); box(g, 'rgba(14,10,50,.55)', x, y - h, w, 24); g.restore(); box(g, '#2c4a96', x, y - h + 24, w, 3);
   g.save(); g.beginPath(); g.rect(x, y - 26, w, 26); g.clip(); box(g, '#ffc62e', x, y - 26, w, 26); for (let i = -1; i < w / 34; i++) poly(g, '#1a1436', x + i * 34, y, x + i * 34 + 17, y, x + i * 34 + 37, y - 26, x + i * 34 + 20, y - 26); g.restore();
   miaText(g, 'PROPOSED HOME OF', x + w / 2, y - h + 62, 31, '#bfeeff', { max: w - 40 }); miaText(g, 'CMU MIAMI', x + w / 2, y - h + 126, 70, '#ffffff', { line: 10, ink: '#0c1c50', max: w - 60 });
   g.setLineDash([9, 8]); g.strokeStyle = '#8fe6ff'; g.lineWidth = 2.5; roundPath(g, x + w / 2 - 176, y - h + 140, 352, 34, 8); g.stroke(); g.setLineDash([]); miaText(g, 'PLANNED CAMPUS, WYNWOOD', x + w / 2, y - h + 165, 23, '#ffe27a', { body: true, max: 330 }); miaText(g, 'Still on the drawing board', x + w / 2, y - h + 204, 24, '#d8fbff', { body: true, max: w - 60 });
@@ -931,8 +931,8 @@ registerCity({
   checkpoints: [29, 39, 56, 79, 100, 111, 130],
   movers: [
     { c: 24, r: 13, w: 2, dc: 2, period: 240, look: 'surf' }, { c: 32, r: 13, w: 3, dc: 3, period: 340, look: 'lilo' },
-    { c: 41, r: 13, w: 3, dr: -8, period: 480, look: 'jet' }, { c: 66, r: 13, w: 3, dr: -8, period: 480, look: 'cradle' },
-    { c: 105, r: 13, w: 3, dc: 2, dr: -3, period: 360, look: 'girder' }, { c: 119, r: 13, w: 3, dr: -8, period: 500, look: 'girder' },
+    { c: 41, r: 12.9, w: 3, dr: -7.9, period: 480, look: 'jet' }, { c: 66, r: 12.9, w: 3, dr: -7.9, period: 480, look: 'cradle' },
+    { c: 105, r: 13, w: 3, dc: 2, dr: -3, period: 360, look: 'girder' }, { c: 119, r: 12.9, w: 3, dr: -7.9, period: 500, look: 'girder' },
   ],
   drafts: [{ c: 81, r: 4, w: 2, h: 9 }],
   signs: [
